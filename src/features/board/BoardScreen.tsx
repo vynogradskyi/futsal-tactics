@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { config } from '@/core/config';
-import { displayedLayout, initialSession, reduce, stepsOf } from '@/core/session';
+import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf } from '@/core/session';
+import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
 import type { PieceId, Point, ThemeKey } from '@/core/types';
@@ -12,6 +13,8 @@ import { localBoardStore } from '@/adapters/boardStore';
 import { localSettingsStore } from '@/adapters/settingsStore';
 import { t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
+import { PositionsPanel } from '../presets/PositionsPanel';
+import { PresetSnackbar } from '../presets/PresetSnackbar';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GifDialog } from './GifDialog';
@@ -22,6 +25,7 @@ import { Toast } from './Toast';
 import { useServiceWorker } from './useServiceWorker';
 import { effectiveTime, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
+import { useMediaQuery } from './useMediaQuery';
 
 const settingsStore = localSettingsStore();
 const boardStore = localBoardStore();
@@ -35,6 +39,14 @@ export function BoardScreen() {
   const [confirm, setConfirm] = useState<'discard' | 'record' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
   const sw = useServiceWorker();
+
+  // Positions menu (DS 8.17, R36): a persistent rail from 1024 px, a modal drawer or sheet below. Left/Right is kept for the session only.
+  const wide = useMediaQuery(`(min-width: ${config.layout.railMinWidth}px)`);
+  const openByDefault = useMediaQuery(`(min-width: ${config.layout.railOpenMinWidth}px)`);
+  const [railUser, setRailUser] = useState<boolean | null>(() => (session.mode === 'recording' ? false : null));
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [mirrored, setMirrored] = useState(false);
+  const positionsRef = useRef<HTMLButtonElement>(null);
 
   const areaRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -116,11 +128,36 @@ export function BoardScreen() {
   };
 
   // The background is inert while a dialog is open (focus and screen readers stay in the dialog).
-  const modalOpen = settingsOpen || confirm !== null || gifJob !== null;
+  const locked = presetsLocked(session);
+  const hidden = session.mode === 'review' || session.mode === 'playing'; // the menu is hidden in review and playback
+  const showRail = wide && !hidden && (railUser ?? openByDefault);
+  const showOverlay = !wide && !hidden && overlayOpen;
+  const modalOpen = settingsOpen || confirm !== null || gifJob !== null || showOverlay;
   useEffect(() => {
     const el = appRef.current?.querySelectorAll<HTMLElement>('.topbar, .workspace');
     el?.forEach((n) => (modalOpen ? n.setAttribute('inert', '') : n.removeAttribute('inert')));
   }, [modalOpen]);
+
+  // The drawer or sheet gives focus back to the Positions button when it closes (the page is no longer inert by then).
+  const wasOverlay = useRef(false);
+  useEffect(() => {
+    if (wasOverlay.current && !showOverlay) positionsRef.current?.focus();
+    wasOverlay.current = showOverlay;
+  }, [showOverlay]);
+
+  // Recording start collapses the rail to make room for the step list; leaving the recording restores it (AC-S109-8).
+  const prevMode = useRef(session.mode);
+  const railBefore = useRef<boolean | null>(null);
+  useEffect(() => {
+    const prev = prevMode.current;
+    prevMode.current = session.mode;
+    if (prev !== 'recording' && session.mode === 'recording') {
+      railBefore.current = railUser;
+      setRailUser(false);
+    } else if (prev !== 'idle' && session.mode === 'idle') {
+      setRailUser(railBefore.current);
+    }
+  }, [session.mode, railUser]);
 
   const th = THEMES[theme];
   const style = { ...themeCssVars(th), '--area-pad': `${areaPad}px`, '--frame-pad': `${framePad}px` } as CSSProperties;
@@ -143,6 +180,30 @@ export function BoardScreen() {
     </button>
   ) : null;
 
+  const onPositions = () => {
+    if (locked) dispatch({ type: 'presetsRefused' });
+    else if (wide) setRailUser(!(railUser ?? openByDefault));
+    else setOverlayOpen(true);
+  };
+  const onApplyPreset = (id: PresetId) => {
+    dispatch({ type: 'applyPreset', id, mirrored });
+    if (!wide && presetBlock(session, presetById(id)) === null) setOverlayOpen(false); // the drawer or sheet closes on apply; a persistent rail stays
+  };
+  const closePositions = () => {
+    if (wide) {
+      setRailUser(false);
+      positionsRef.current?.focus();
+    } else setOverlayOpen(false);
+  };
+  const undoPreset = useCallback(() => dispatch({ type: 'undoPreset' }), []);
+  const dismissPresetUndo = useCallback(() => dispatch({ type: 'dismissPresetUndo' }), []);
+  const positionsPanel = (variant: 'rail' | 'overlay') => (
+    <PositionsPanel
+      variant={variant} theme={theme} mirrored={mirrored} onMirror={setMirrored} locked={locked}
+      blockOf={(id) => presetBlock(session, presetById(id))} onApply={onApplyPreset} onClose={closePositions}
+    />
+  );
+
   const onRecord = () => (mode === 'review' ? setConfirm('record') : dispatch({ type: 'startRecording' }));
   const dismiss = useCallback(() => dispatch({ type: 'dismissNotice' }), []);
 
@@ -162,8 +223,17 @@ export function BoardScreen() {
       </header>
 
       <div className="workspace">
+        {showRail ? positionsPanel('rail') : null}
         <div className="main-col">
           <div className="toolbar" role="toolbar" aria-label={t('rec.start')}>
+            <button
+              type="button" className="btn" ref={positionsRef} aria-disabled={locked}
+              aria-expanded={wide ? showRail : showOverlay} aria-controls={showRail || showOverlay ? 'positions-panel' : undefined}
+              aria-haspopup={wide ? undefined : 'dialog'} title={locked ? t('presets.reason.afterStep') : undefined}
+              onClick={onPositions} data-testid="positions"
+            >
+              {t('presets.button')}
+            </button>
             {recording ? (
               <button type="button" className="btn stop" onClick={() => dispatch({ type: 'stop' })} data-testid="stop">
                 <span className="sq" aria-hidden="true" />{t('rec.stop')}
@@ -228,6 +298,8 @@ export function BoardScreen() {
         </div>
       ) : null}
       <Toast notice={session.notice} onDone={dismiss} />
+      <PresetSnackbar undo={session.presetUndo} onUndo={undoPreset} onDone={dismissPresetUndo} />
+      {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (

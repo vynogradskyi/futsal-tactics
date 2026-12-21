@@ -66,9 +66,21 @@ export const config = {
     minHitRadius: 24,
     liftScale: 1.12,
     toastMs: 3500,
+    /** Positions menu: persistent left rail from this viewport width, open by default from the second one (DS R36). */
+    railMinWidth: 1024,
+    railOpenMinWidth: 1280,
     focusInset: 4,
     focusRingOuter: 5,
     focusRingInner: 2.5,
+  },
+
+  presets: {
+    /** How long the "Preset applied. Undo" snackbar stays (DS 8.17). */
+    undoMs: 8000,
+    /** Thumbnails are drawn at phone-board size and scaled down by the card, so pieces keep the board's proportions. */
+    thumbWidth: 360,
+    thumbFullHeight: 200,
+    thumbHalfHeight: 300,
   },
 
   drag: {

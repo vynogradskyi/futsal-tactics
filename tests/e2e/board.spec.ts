@@ -18,9 +18,9 @@ test.beforeEach(async ({ page }) => {
 
 test('AC-S002-1 a fresh board shows 11 pieces and a court with correct proportions', async ({ page }) => {
   await expect(page.locator('[data-piece]')).toHaveCount(11);
-  await expect(page.getByRole('button', { name: 'Side 1 goalkeeper 1' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Side 2 goalkeeper 1' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ball' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Side 1 goalkeeper 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Side 2 goalkeeper 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ball', exact: true })).toBeVisible();
   const box = await page.getByTestId('board').boundingBox();
   // Full court incl. 2 m margin all round is 44 x 24 m.
   expect(Math.abs(box!.width / box!.height - 44 / 24)).toBeLessThan(0.02);
