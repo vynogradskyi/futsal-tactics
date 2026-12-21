@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { goalkeeperWarnings, lowContrastThemes, sideWarnings, type ColorWarning } from '@/core/colorCheck';
 import type { ColorChoice } from '@/core/look';
 import { deriveBall, type LookColors } from '@/core/palette';
-import type { LabelMode, ThemeKey } from '@/core/types';
+import type { LabelMode, PieceStyle, ThemeKey } from '@/core/types';
 import { t, type MessageKey } from '@/i18n';
 import { BallCheck } from './BallCheck';
 import { ColorSwatches } from './ColorSwatches';
@@ -19,15 +19,18 @@ interface Props {
   readonly colorsLocked: boolean;
   readonly labels: LabelMode;
   readonly onLabels: (m: LabelMode) => void;
+  readonly pieceStyle: PieceStyle;
   readonly onClose: () => void;
 }
 
 const LABEL_MODES: readonly LabelMode[] = ['numbers', 'numbersNames', 'none'];
+/** Discs is the only style in phase 1; Photos and Stickers are absent, not disabled (AC-S019-1). */
+const PIECE_STYLES: readonly PieceStyle[] = ['discs'];
 
 /** Settings: labels and the board theme (the one place to choose it, decision 12, STORY-013/017/009). */
 const SURFACES = Object.fromEntries(THEME_KEYS.map((k) => [k, { court: THEMES[k].court, key: THEMES[k].key_ }])) as Record<ThemeKey, { court: string; key: string }>;
 
-export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked, colorsLocked, labels, onLabels, onClose }: Props) {
+export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked, colorsLocked, labels, onLabels, pieceStyle, onClose }: Props) {
   const ball = deriveBall(colors);
   // When a colour change moves the ball, say so in the live region (AC-S010-2).
   const [shift, setShift] = useState<{ from: string; to: string } | null>(null);
@@ -104,7 +107,7 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div ref={ref} className="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" onKeyDown={onKey}>
+      <div ref={ref} className="settings settings-panel" role="dialog" data-testid="settings" aria-modal="true" aria-labelledby="settings-title" onKeyDown={onKey}>
         <div className="settings-head">
           <h2 id="settings-title">{t('settings.title')}</h2>
           <button type="button" className="icon-btn" data-close-settings aria-label={t('settings.close')} onClick={onClose}>
@@ -173,6 +176,21 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
             ))}
           </div>
           <p className="note" role="status">{t('settings.theme.note')}</p>
+        </section>
+        <section aria-labelledby="style-title">
+          <h3 id="style-title">{t('settings.style.title')}</h3>
+          <div role="radiogroup" aria-labelledby="style-title" className="label-modes">
+            {PIECE_STYLES.map((k) => (
+              <button key={k} type="button" role="radio" data-style={k} aria-checked={pieceStyle === k} aria-describedby="style-note" className="btn label-mode">
+                {t(`settings.style.${k}`)}
+              </button>
+            ))}
+          </div>
+          <p className="note" id="style-note">{t('settings.style.note')}</p>
+        </section>
+        <section aria-labelledby="device-title">
+          <h3 id="device-title">{t('settings.device.title')}</h3>
+          <p className="note" data-testid="device-note">{t('settings.device.note')}</p>
         </section>
       </div>
     </>

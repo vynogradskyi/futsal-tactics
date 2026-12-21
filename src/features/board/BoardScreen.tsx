@@ -154,6 +154,14 @@ export function BoardScreen() {
     wasOverlay.current = showOverlay;
   }, [showOverlay]);
 
+  // Settings gives focus back to the gear once the page is no longer inert (AC-S013-1).
+  const gearRef = useRef<HTMLButtonElement>(null);
+  const wasSettings = useRef(false);
+  useEffect(() => {
+    if (wasSettings.current && !settingsOpen) gearRef.current?.focus();
+    wasSettings.current = settingsOpen;
+  }, [settingsOpen]);
+
   // Recording start collapses the rail to make room for the step list; leaving the recording restores it (AC-S109-8).
   const prevMode = useRef(session.mode);
   const railBefore = useRef<boolean | null>(null);
@@ -267,7 +275,7 @@ export function BoardScreen() {
             {t('rec.indicator')}
           </span>
         ) : null}
-        <button type="button" className="icon-btn" aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
+        <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>
         </button>
       </header>
@@ -345,7 +353,7 @@ export function BoardScreen() {
             ) : null}
             {editor}
           </main>
-          {playing ? <PlaybackBar playback={playback} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
+          {playing ? <PlaybackBar playback={playback} steps={steps} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
         </div>
 
         {hasRec ? (
@@ -369,12 +377,13 @@ export function BoardScreen() {
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
-      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} onColor={(which, hex) => dispatch({ type: 'setColor', which, hex })} onColorBlocked={(why) => dispatch({ type: 'colorRefused', why })} colorsLocked={recording} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} onColor={(which, hex) => dispatch({ type: 'setColor', which, hex })} onColorBlocked={(why) => dispatch({ type: 'colorRefused', why })} colorsLocked={recording} labels={labels} onLabels={setLabels} pieceStyle={settings.pieceStyle} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
           title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}
           body={confirm === 'reset' ? t('reset.confirm.body', { count: steps.length }) : t('confirm.discard.body', { count: steps.length })}
           confirmLabel={confirm === 'reset' ? t('reset.confirm.yes') : t('confirm.discard.yes')}
+          {...(confirm === 'reset' ? {} : { cancelLabel: t('confirm.keep') })}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             dispatch(confirm === 'record' ? { type: 'startRecording' } : confirm === 'reset' ? { type: 'reset' } : { type: 'discard' });

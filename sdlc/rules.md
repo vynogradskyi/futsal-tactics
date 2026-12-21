@@ -178,3 +178,12 @@ Judgement calls made by the developer role without an owner or PM answer; each i
   - The number text is `#111111` or white, whichever contrasts more; every palette colour and both default goalkeeper blues reach 4.5:1, so the halo of DS 2.5 is not drawn (asserted by a test; add the halo if a colour is ever added that fails it).
   - Colours are part of the guest snapshot (`board.look.colors`), shared by both views, untouched by Reset and presets; the Positions thumbnails use them. The "last used colours as default for new boards" idea of DS 2.5 and the saved-tactic `sideColors` come with STORY-043.
 - Colour lock (STORY-021): the lock applies in the `recording` mode only (from Record until Stop); in review, after Discard and in idle colours change freely, as AC-S021-1 says "after Stop they unlock". Labels and the goalkeeper role are locked in every non-idle mode (see STORY-009 above), the theme and the labels display mode are viewer settings and never locked. A swatch pressed while locked toasts "Colours are locked while there is a recording." instead of doing nothing silently.
+
+## Developer decisions, STORY-004..133 run (21.12.2026, "assumed, to confirm")
+
+Judgement calls made by the developer role without an owner or PM answer; each is the minimal conservative choice and can be changed.
+
+- Settings layout (STORY-013): a right panel (400 px) in landscape or from 1024 px, a bottom sheet (85% height) in portrait below 1024 px (DS 8.13, 10.1); it stays modal with a scrim on every size so Esc and an outside tap close it (AC-S013-1); the DS "non-modal on desktop" is not built.
+- Piece style (STORY-019): stored in `futsal.settings` as `pieceStyle: 'discs'` although it has one value, so the setting is ready for phase 3; the stored value is never trusted.
+- Leaving a recording (STORY-030): "Restore your last board" (AC-S030-2) is automatic with no prompt; browser Back is not intercepted (no routing); the browser's own `beforeunload` prompt covers leaving. The cancel button of the Record and Discard confirmations reads "Keep recording".
+- Playback caption (STORY-033): shown inside the playback bar; the opening hold shows "Start position".

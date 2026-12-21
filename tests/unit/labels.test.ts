@@ -156,7 +156,7 @@ describe('label display (viewer preference) and the scene', () => {
   });
 
   it('the setting is stored per viewer and a bad value falls back', () => {
-    expect(parseSettings(JSON.stringify({ theme: 'blue', labels: 'none' }))).toEqual({ theme: 'blue', labels: 'none' });
+    expect(parseSettings(JSON.stringify({ theme: 'blue', labels: 'none' }))).toEqual({ theme: 'blue', labels: 'none', pieceStyle: 'discs' });
     expect(parseSettings(JSON.stringify({ theme: 'blue', labels: 'bogus' })).labels).toBe(DEFAULT_SETTINGS.labels);
     expect(parseSettings(JSON.stringify({ theme: 'blue' })).labels).toBe('numbers');
   });

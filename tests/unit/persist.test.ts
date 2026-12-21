@@ -93,7 +93,7 @@ describe('stores survive hostile storage (AC-S011-2, AC-S011-3)', () => {
   it('settings store falls back to the defaults', () => {
     const store = localSettingsStore(throwing);
     expect(store.load().theme).toBe('wood');
-    expect(() => store.save({ theme: 'blue', labels: 'numbers' })).not.toThrow();
+    expect(() => store.save({ theme: 'blue', labels: 'numbers', pieceStyle: 'discs' })).not.toThrow();
   });
 
   it('board store round trips through a working storage', () => {

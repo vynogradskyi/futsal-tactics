@@ -1,18 +1,31 @@
 import type { ReactNode } from 'react';
 import { config } from '@/core/config';
+import type { Step } from '@/core/recording';
+import { stepIndexAt } from '@/core/timeline';
 import { t } from '@/i18n';
+import { stepName } from './StepPanel';
 import type { Playback } from './usePlayback';
 
 interface Props {
   readonly playback: Playback;
+  readonly steps: readonly Step[];
   readonly onClose: () => void;
   readonly extra?: ReactNode;
 }
 
-export function PlaybackBar({ playback: pb, onClose, extra }: Props) {
+export function PlaybackBar({ playback: pb, steps, onClose, extra }: Props) {
   const secs = (ms: number) => (ms / 1000).toFixed(1);
+  // The caption names the step the timeline is in (STORY-033): the opening hold is the start position.
+  const index = stepIndexAt(pb.t, steps.length);
+  const step = steps[index];
   return (
-    <div className="playback" role="group" aria-label={t('play.position')}>
+    <div className="playback" role="group" aria-label={t('play.controls')}>
+      <div className="caption" data-testid="play-caption" tabIndex={0} role="region" aria-label={t('play.caption')} aria-live={pb.playing ? 'off' : 'polite'}>
+        <p className="caption-title" data-testid="play-caption-title">
+          {step ? stepName(step, index) : t('step.initial')}
+        </p>
+        {step && step.description !== '' ? <p className="caption-text" data-testid="play-caption-text" dir="auto">{step.description}</p> : null}
+      </div>
       <button type="button" className="btn" onClick={() => pb.jump(-1)} aria-label={t('play.previous')}>⏮</button>
       {pb.stepMode ? (
         <button type="button" className="btn primary" onClick={pb.startAuto} data-testid="play-toggle">{t('play.auto')}</button>

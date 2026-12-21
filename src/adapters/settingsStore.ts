@@ -1,14 +1,16 @@
 import { config } from '@/core/config';
-import type { LabelMode, ThemeKey } from '@/core/types';
+import type { LabelMode, PieceStyle, ThemeKey } from '@/core/types';
 
 /** Per-viewer settings; never part of a tactic (DS 2.6). */
 export interface Settings {
   readonly theme: ThemeKey;
   /** What the pieces show (STORY-009): a viewer choice, not part of a tactic. */
   readonly labels: LabelMode;
+  /** How the pieces are drawn (STORY-019): a viewer preference, never part of a tactic. Discs is the only style in phase 1. */
+  readonly pieceStyle: PieceStyle;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'wood', labels: 'numbers' };
+export const DEFAULT_SETTINGS: Settings = { theme: 'wood', labels: 'numbers', pieceStyle: 'discs' };
 
 export interface SettingsStore {
   load(): Settings;
@@ -23,7 +25,8 @@ export function parseSettings(raw: string | null): Settings {
   if (!raw) return DEFAULT_SETTINGS;
   try {
     const o = JSON.parse(raw) as { theme?: unknown; labels?: unknown };
-    return { theme: isTheme(o.theme) ? o.theme : DEFAULT_SETTINGS.theme, labels: isLabels(o.labels) ? o.labels : DEFAULT_SETTINGS.labels };
+    // Piece style has one value in phase 1, so a stored value is never trusted: anything else is Discs.
+    return { theme: isTheme(o.theme) ? o.theme : DEFAULT_SETTINGS.theme, labels: isLabels(o.labels) ? o.labels : DEFAULT_SETTINGS.labels, pieceStyle: 'discs' };
   } catch {
     return DEFAULT_SETTINGS;
   }

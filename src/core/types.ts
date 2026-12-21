@@ -38,3 +38,6 @@ export interface PieceInfo {
 export type LabelMode = 'numbers' | 'numbersNames' | 'none';
 
 export type Layout = Readonly<Record<PieceId, Point>>;
+
+/** How a piece is drawn. Photos and Stickers arrive with phase 3 and only where available (STORY-019); until then Discs is the only value. */
+export type PieceStyle = 'discs';

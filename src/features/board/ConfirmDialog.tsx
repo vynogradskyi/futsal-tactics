@@ -5,11 +5,13 @@ interface Props {
   readonly title: string;
   readonly body: string;
   readonly confirmLabel: string;
+  /** Defaults to Cancel; leaving a recording says Keep recording (AC-S030-1). */
+  readonly cancelLabel?: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, onConfirm, onCancel }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -30,7 +32,7 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel }
         <h2 id="confirm-title">{title}</h2>
         <p id="confirm-body">{body}</p>
         <div className="row-end">
-          <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>{t('confirm.cancel')}</button>
+          <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>{cancelLabel ?? t('confirm.cancel')}</button>
           <button type="button" className="btn danger" onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>

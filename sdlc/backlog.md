@@ -257,7 +257,7 @@ Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if 
 # EPIC-002 Settings and themes (phase 1)
 
 ### STORY-013 Settings menu shell
-Req B-settings, decision 12. Phase 1. PM P1. Status In progress (partial). Depends STORY-001.
+Req B-settings, decision 12. Phase 1. PM P1. Status On review. Depends STORY-001.
 As a user I want a gear button that opens one Settings menu so that all appearance options are in one place.
 AC:
 - Given board, playback or tactic detail, when I tap the gear, then Settings opens (phone: sheet, desktop: panel) and closes with Esc or outside tap.
@@ -266,8 +266,10 @@ AC:
 Design: DS 8.13; [settings panel].
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
-- Gear button opens a modal Settings dialog (focus moved in and restored, focus trapped, Esc and scrim close). Only the "Board theme" section exists so far. Side colours, GK colour, ball check and labels were added with STORY-014, 010 and 009 (done, see their results); it is still a centred dialog on a phone, not a sheet. Phone sheet layout is a centred dialog for now.
-- Tests: e2e AC-S015-2 opens Settings and closes it with Esc.
+- Settings is one dialog from the gear (topbar, reachable in idle, recording, review and playback). Layout: a right panel (400 px, full height) from landscape or 1024 px wide; a bottom sheet (up to 85% of the height, rounded top) in portrait below 1024 px. Esc, the Close button and a tap on the scrim close it; focus moves to Close on open and returns to the gear on close (this was broken: the page was still inert when the dialog tried to give focus back; the gear now takes it once the page is live again).
+- Sections: Colours (Side 1, Side 2, goalkeeper, derived ball line, Ball check), Labels, Board theme, Piece style (Discs, STORY-019) and a "This device" note (storage can be cleared by the browser, STORY-120).
+- Tests: e2e `shell-settings.spec.ts` AC-S013-1 (open, Esc, outside tap, focus in and back, reachable in every mode, sheet vs panel geometry), AC-S013-2 (sections), AC-S013-3 (DOM scan: no theme, swatch or ball control outside Settings in idle, recording, review, playback), AC-S013-5 (colour section locked with the reason, theme still works while recording), AC-S013-6 (fits and scrolls at 320, 360, 390, landscape 844x390, desktop). AC-S013-4 (another person's tactic) belongs to phase 2.
+- Verified in Chromium and WebKit (desktop engines with resized viewports); no real device.
 
 ### STORY-014 Side and goalkeeper colours
 Req B1. Phase 1. PM P1. Status On review. Depends STORY-013.
@@ -318,12 +320,13 @@ Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
 As a logged-in user I want my settings on all my devices. AC: Given login on a second device, then theme and colours come from the profile; local change updates the profile.
 
 ### STORY-019 Piece style: Discs
-Req J-style. Phase 1. PM P2. Status In progress (partial). Depends STORY-013.
+Req J-style. Phase 1. PM P2. Status On review. Depends STORY-013.
 As a user I want round discs (default) as the piece style, with the setting ready for Photos and Stickers later.
 AC: Given the style control, then Discs is the only available option in phase 1 and the other two are absent, not disabled.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
-Discs is the only style and there is no style control yet (the other two are absent). The control appears with phase 3; nothing to show now.
+- Settings has a "Piece style" radio group with exactly one radio, Discs (checked), and a one-line note. Photos and Stickers are absent from the DOM, not disabled (AC-S019-1). The value lives in `futsal.settings` as a viewer preference (`pieceStyle: 'discs'`), never in the board snapshot or a tactic (AC-S019-2); a stored value is not trusted (anything but Discs parses to Discs).
+- Tests: e2e AC-S019-1, AC-S019-2; unit `parseSettings` includes `pieceStyle`.
 
 ### STORY-020 GIF theme choice (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-035.
@@ -427,14 +430,15 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 Warning from 80 steps, refusal at 100 (piece returns, notice shown), merge frees room, 11 actions per step; same for guest and logged in (one reducer). Tests: `recording.test.ts` (AC-S029-1, 2), `session.test.ts`.
 
 ### STORY-030 Leaving with unsaved recording
-Req C6. Phase 1. PM P2. Status In progress (partial). Depends STORY-022.
+Req C6. Phase 1. PM P2. Status On review. Depends STORY-022.
 As a user I want a warning before I lose a recording.
 AC: Given unsaved steps, when I reload, close or start a new recording, then I am warned; guest recording survives reload by STORY-011.
 
----
-
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
-Browser `beforeunload` prompt while an unsaved recording exists (e2e AC-S030-1), in-app confirm before Record or Discard replaces a finished recording (Cancel keeps it). The recording survives reload through STORY-011, so AC-S030-2's restore is implicit (no "Restore your last board" prompt yet). Browser Back (AC-S030-3) is not handled; there is no routing yet.
+- Browser: a `beforeunload` prompt is registered while an unsaved recording (steps in recording, review or playback) exists (e2e AC-S030-1, from earlier). In the app: Record or Discard over a finished recording asks first, naming the number of steps, with the buttons "Keep recording" (default focus) and "Discard" (the Reset confirm keeps Cancel). Keep recording leaves everything as it was (e2e).
+- Restore: the whole session (both views, the recording, the add-to-step toggle) is restored on the next visit without a prompt (STORY-011); a browser Back out of the page and forward again restores it (e2e AC-S030-2/3 via about:blank and `goBack`). Back does not trigger an in-app prompt because there is no routing in phase 1 (the browser's own `beforeunload` prompt covers leaving the page).
+- Assumed (rules.md): AC-S030-2's "Restore your last board" is automatic, with no confirmation step.
+- Verified in Chromium and WebKit. A hard kill of a real tab and the real browser prompt are not testable in Playwright and stay for the owner.
 
 # EPIC-004 Playback and GIF (phase 1)
 
@@ -458,12 +462,14 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 All actions of a step interpolate in parallel in `positionsAt` (unit test).
 
 ### STORY-033 Playback controls
-Req D2. Phase 1. PM P2. Status In progress (partial). Depends STORY-031.
+Req D2. Phase 1. PM P2. Status On review. Depends STORY-031.
 As a user I want to step forward and back and scrub. AC: Given playback, then previous, next, and a progress bar work; current step title and description are shown (docs/03 AC-S033-*).
 Design: DS 8.1.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
-Previous, next, play or pause, scrub slider with time and `aria-valuetext`. Not yet: the current step title and description shown during playback.
+- Previous, Next, Play or Pause, scrub slider with `aria-valuetext`, Close (as before) plus the new caption: the title of the current step ("Step n" when it has none, "Start position" during the opening hold) and its description, four lines at most with its own scroll, keyboard-focusable. The caption announces politely only while paused (or in the reduced-motion step mode), never while playing, so a loop is not chatty.
+- Tests: e2e AC-S033-1 (caption follows Next and Previous; long description keeps four lines and scrolls at 390 px), AC-S033-2 (every control at least 44 px, Enter on Next, Home on the slider). Earlier: timeline, reduced-motion step mode.
+- Verified in Chromium and WebKit.
 
 ### STORY-034 GIF feasibility spike
 Req D3, risk R1. Phase 1. PM P0. Status In progress (partial: desktop numbers only, no device verdict). Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).
