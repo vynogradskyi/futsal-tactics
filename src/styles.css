@@ -118,3 +118,12 @@ a.btn { text-decoration: none; }
 .preset-idea { color: var(--ink-muted); font-size: 0.8rem; }
 .preset-pill { align-self: flex-start; margin-top: auto; padding: 1px 8px; border-radius: 999px; background: #eef0f3; font-size: 0.75rem; }
 .preset-reason { font-size: 0.8rem; font-weight: 600; }
+
+/* Court view switch (STORY-006) */
+.view-switch { display: inline-flex; }
+.view-radio { border-radius: 0; }
+.view-radio:first-child { border-radius: 10px 0 0 10px; }
+.view-radio:last-child { border-radius: 0 10px 10px 0; margin-left: -1px; }
+.view-radio[aria-checked='true'] { background: #e7efff; border-color: var(--accent); font-weight: 600; position: relative; }
+.view-radio[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+.schematic { color: var(--ink-muted); font-size: 0.85rem; font-style: italic; }

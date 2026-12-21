@@ -157,13 +157,20 @@ AC:
 Design: DS 6.1, 6.3; [s-board].
 
 ### STORY-006 Half court (goal at top, stretched)
-Req A6, decision 15. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+Req A6, decision 15. Phase 1. PM P1. Status On review. Depends STORY-001.
 As a user I want a half-court view that fills the board width so that pieces are big enough to work with on a phone.
 AC:
 - Given I switch to Half, then one goal is at the top, the half court is stretched to the whole board width (aspect capped about 2.2:1), pieces stay round, and the view is marked "schematic, not to scale" (QA? new).
 - Given the Full view, then nothing is stretched (true to scale).
 - Switching is available on the board only and works on both phone and desktop.
 Design: DS 3.6; [s-board].
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Half court was already a viewport (`createViewport`, goal at the top, stretch capped at 2.2:1, letterboxed); this story adds the switch and closes the rendering gaps. A `Full | Half` radio group (`ViewSwitch`, text labels, arrow keys) sits in the board toolbar, works on every width, and stays visible but `aria-disabled` with a title and a toast while any recording exists (recording, review, playback); a visible "Schematic, not to scale" marker shows in Half and no text on the board states a distance.
+- Circles stay circles: pieces, the ball and their rings are drawn in screen space with ONE scalar (`scale`), so only the court polygons stretch; the round spot marks are now true circle items (radius `r x sqrt(sx x sy)`) instead of stretched polygons; line widths are constant px. The GIF reuses the same scene in the fixed 640 x 320 court area (exactly 2:1) plus the caption strip, so a Half tactic exports correctly.
+- `setView` / `viewRefused` intents (idle only). Per-view layouts and the first-entry placement are STORY-007.
+- Tests: `tests/unit/half.test.ts` (goal at top and fill, stretch within [1/2.2, 2.2] by property, Full never stretched, piece radius = disc x scale for any area and theme by property, spots are circles, a recording canvas stand-in proves no non-uniform transform in the GIF frame and that the court sits centred in the 640 x 320 area); e2e `half.spec.ts` (AC-S006-1/4/5/6/7: goal at top, aspect, piece bounding boxes square at five viewport shapes, phone switch, disabled with reason while recording, keyboard, a Half GIF decodes at 640 x 378 with the attacked goalkeeper at the top centre). Commands: `npm run check`, `npm run test:e2e` (Chromium and WebKit).
+- Not verified: real iPad and iPhone passes (owner); visual sign-off of the Half court by the designer.
 
 ### STORY-007 Per-view state and first entry into half
 Req A7. Phase 1. PM P1. Status Backlog. Depends STORY-006.

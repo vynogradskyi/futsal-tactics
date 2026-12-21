@@ -35,3 +35,13 @@ export function commitMove(s: BoardState, id: PieceId, to: { x: number; y: numbe
     order,
   };
 }
+
+/**
+ * Show the other court. Each view keeps its own layout (decision 2); a view never opened before starts from its
+ * default slots. Nothing else changes.
+ */
+export function switchView(s: BoardState, view: ViewKind): BoardState {
+  if (s.view === view) return s;
+  const layouts = view === 'half' && s.layouts.half === null ? { ...s.layouts, half: cloneLayout(DEFAULT_LAYOUTS.half) } : s.layouts;
+  return { ...s, view, layouts };
+}

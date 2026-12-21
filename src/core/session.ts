@@ -1,10 +1,10 @@
-import { commitMove, currentLayout, initialBoard, type BoardState } from './board';
+import { commitMove, currentLayout, initialBoard, switchView, type BoardState } from './board';
 import { clampToView } from './pieces';
 import { presetById, presetLayout, type Preset, type PresetId } from './presets';
 import {
   apply, canUndo, foldSteps, newRecording, positionsAfter, undo, type Op, type Recording, type Refusal, type Step,
 } from './recording';
-import type { Layout, PieceId, Point } from './types';
+import type { Layout, PieceId, Point, ViewKind } from './types';
 
 /**
  * The whole editing session of one board: idle moves, recording, review, playback.
@@ -19,6 +19,7 @@ export type Notice =
   | { readonly kind: 'nothingToUndo' }
   | { readonly kind: 'presetAfterStep' }
   | { readonly kind: 'presetOtherCourt' }
+  | { readonly kind: 'viewBlocked' }
   | { readonly kind: 'storage' };
 
 /** What "Undo" on the preset snackbar restores: the state just before the preset, in one operation (AC-S109-3, AC-S109-4). */
@@ -57,6 +58,8 @@ export type Intent =
   | { readonly type: 'closePlayback' }
   | { readonly type: 'storageFailed' }
   | { readonly type: 'dismissNotice' }
+  | { readonly type: 'setView'; readonly view: ViewKind }
+  | { readonly type: 'viewRefused' }
   | { readonly type: 'applyPreset'; readonly id: PresetId; readonly mirrored: boolean }
   | { readonly type: 'presetsRefused' }
   | { readonly type: 'undoPreset' }
@@ -128,9 +131,12 @@ function applyPreset(s: SessionState, id: PresetId, mirrored: boolean): SessionS
   return { ...s, board: { ...s.board, view: p.view, layouts }, notice: null, presetUndo: undo };
 }
 
+/** The court can be switched only when no recording exists: the court type belongs to the recording (DS 3.3, AC-S006-6). */
+export const viewSwitchable = (s: SessionState): boolean => s.mode === 'idle';
+
 /** Intents that leave the offered preset Undo alone; everything else that changes the session drops it. */
 const KEEPS_PRESET_UNDO: ReadonlySet<Intent['type']> = new Set([
-  'applyPreset', 'undoPreset', 'presetsRefused', 'dismissPresetUndo', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
+  'applyPreset', 'undoPreset', 'presetsRefused', 'viewRefused', 'dismissPresetUndo', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
 ]);
 
 export function reduce(s: SessionState, i: Intent): SessionState {
@@ -193,6 +199,10 @@ function step(s: SessionState, i: Intent): SessionState {
       return { ...s, notice: { kind: 'storage' } };
     case 'dismissNotice':
       return s.notice ? { ...s, notice: null } : s;
+    case 'setView':
+      return s.mode === 'idle' ? { ...s, board: switchView(s.board, i.view), notice: null } : s;
+    case 'viewRefused':
+      return s.mode === 'idle' ? s : { ...s, notice: { kind: 'viewBlocked' } };
     case 'applyPreset':
       return applyPreset(s, i.id, i.mirrored);
     case 'presetsRefused':

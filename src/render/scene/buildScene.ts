@@ -57,7 +57,14 @@ export function buildCourt(vp: Viewport, themeKey: ThemeKey): Item[] {
   const lines = bySide('line');
   if (theme.keyline !== null) for (const s of lines) court.push(poly(s, { stroke: theme.keyline, width: KEYLINE_WIDTH }));
   for (const s of lines) court.push(poly(s, { stroke: theme.line, width: LINE_WIDTH }));
-  for (const s of bySide('mark')) court.push(poly(s, { fill: theme.line }));
+  // Spots are true circles in screen space: the half court is stretched, a round mark must not become an ellipse.
+  const markScale = Math.sqrt(vp.sx * vp.sy);
+  for (const s of bySide('mark')) {
+    if (s.circle) {
+      const c = vp.toScreen({ x: s.circle.cx, y: s.circle.cy });
+      court.push({ t: 'circle', cx: c.x, cy: c.y, r: s.circle.r * markScale, fill: theme.line });
+    } else court.push(poly(s, { fill: theme.line }));
+  }
   return court;
 }
 

@@ -11,6 +11,8 @@ export const en = {
   'view.full': 'Full',
   'view.half': 'Half',
   'view.label': 'Court view',
+  'view.reason': 'The court cannot be switched while there is a recording.',
+  'view.schematic': 'Schematic, not to scale',
   'settings.title': 'Settings',
   'settings.open': 'Open settings',
   'settings.close': 'Close settings',

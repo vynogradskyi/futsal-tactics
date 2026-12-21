@@ -22,3 +22,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 | 21.12.2026 | planning | PM, design, QA, platform and stack docs; backlog of 17 epics; prototype; sprint plan |
 2026-12-21 STORY-027..034 review 2 fixes: coalesced text ops, undo drops stale text, split cap, focus return
 2026-12-21 STORY-033, 022 reduced-motion step mode, step count in confirm dialogs, PM decisions recorded
+2026-12-21 STORY-006 Half court switch, schematic marker, true-circle spots, Half GIF verified

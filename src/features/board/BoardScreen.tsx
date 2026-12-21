@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { config } from '@/core/config';
-import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf } from '@/core/session';
+import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
 import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
@@ -22,6 +22,7 @@ import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
 import { Toast } from './Toast';
+import { ViewSwitch } from './ViewSwitch';
 import { useServiceWorker } from './useServiceWorker';
 import { effectiveTime, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
@@ -234,6 +235,11 @@ export function BoardScreen() {
             >
               {t('presets.button')}
             </button>
+            <ViewSwitch
+              view={session.board.view} enabled={viewSwitchable(session)}
+              onChange={(view) => dispatch({ type: 'setView', view })} onRefused={() => dispatch({ type: 'viewRefused' })}
+            />
+            {session.board.view === 'half' ? <span className="schematic" data-testid="schematic">{t('view.schematic')}</span> : null}
             {recording ? (
               <button type="button" className="btn stop" onClick={() => dispatch({ type: 'stop' })} data-testid="stop">
                 <span className="sq" aria-hidden="true" />{t('rec.stop')}
