@@ -1,29 +1,119 @@
-# Деплой
+# Deploy
 
-## Адреса и конфигурация
+Language: English. Written 2026-12-21 by devops from `docs/07-deploy-plan.md`, `docs/04-platform-integration.md`, `sdlc/project.md` ("Release") and the `asia-todo` precedent. The repository is PUBLIC: no secrets, no `.env` values and no tokens in this file. The Firebase project id is read from the local `.env` (`FIREBASE_PROJECT_ID`, not in Git) and is written below as `$FIREBASE_PROJECT_ID`. Anything not verified is marked **to confirm**.
 
-| Параметр | Значение |
+## Addresses and configuration
+
+| Parameter | Value |
 |---|---|
-| Репозиторий | `vynogradskyi/<repo>` |
-| Ветка публикации | `main` |
-| Firebase project / Hosting site | `<project>` (Spark) |
-| Рабочий адрес | `https://<project>.web.app` |
-| Пользовательский домен | `<tool>.vynogradskyi.com` (CNAME `<tool>` → `<project>.web.app`, GoDaddy) |
-| Workflow | `.github/workflows/firebase-hosting.yml` |
-| Папка публикации | |
+| Repository | `https://github.com/vynogradskyi/futsal-tactics` (PUBLIC; HTTPS remote; local folder `futsal-tacticts` is a typo, not renamed) |
+| Publish branch | `main` (fast-forward merge only) |
+| Firebase project / Hosting site | separate Spark project, no billing account, no Analytics; id in `.env` (`FIREBASE_PROJECT_ID`); the default Hosting site has the same name |
+| Control address | `https://<FIREBASE_PROJECT_ID>.web.app` (also `.firebaseapp.com`) |
+| Custom domain | `futsal-tactics.vynogradskyi.com`. Added by the owner in GoDaddy (DNS) and in the Firebase Hosting wizard on 2026-12-21. Status (records correct, Connected, certificate issued) is **to confirm**: not verified by devops. DNS provider GoDaddy per the owner |
+| Workflow | none. `.github/workflows/` does not exist: the unconfigured kit template was removed on 2026-12-21. No GitHub Actions runs before 1 January 2027 (owner decision, cost) |
+| Publish folder | `public/` (`firebase.json`, `hosting.public`) |
+| `.firebaserc` | does not exist; every command passes `--project "$FIREBASE_PROJECT_ID"`. Create it (or `firebase use`) only after the owner approves |
+| Firebase CLI | 11.2.0 as installed locally (old; the `asia-todo` precedent pins 15.37.0). Works for the commands below; upgrade is **to confirm** (owner approves global installs) |
+| Login | `firebase login` already done by the owner on his Mac with the Google account that owns the project. Devops never runs `firebase login` |
+| Rewrites | none: an unknown path returns the real `404.html` with status 404 |
 
-## Разделение доставки platform и инструмента
+### Environments
 
-См. `.kit/rules/platform.md`. Rules, ACL и API выпускаются из `vynogradskyi/platform`.
+| Environment | What | Address | State on 2026-12-21 |
+|---|---|---|---|
+| Local | `public/` built from the allow-list; no local server defined (`firebase emulators:start --only hosting` is a candidate, **to confirm**) | none | works |
+| Preview channel `preview` | temporary Hosting channel, does not touch `live`, allowed on Spark | `https://<FIREBASE_PROJECT_ID>--preview-<hash>.web.app` (the exact URL is printed by the deploy command; hash not recorded here because it contains the project id) | deployed 2026-12-21, EXPIRES 2026-12-28 (`--expires 7d`); the owner opened it, the Firebase Auth "authorized domains" warning appeared (see notes for the real app) |
+| Live | `live` channel of the default site | `https://<FIREBASE_PROJECT_ID>.web.app`, then the custom domain | NOT deployed yet |
+| Emulators | Hosting emulator; Auth/Firestore emulators come with phase 2 in the `platform` repo | localhost | later, not set up |
 
-## Автодеплой изменений кода
+Preview channel deploys, live deploys, DNS changes and `.firebaserc` each need the owner's "go" in the chat. Report the status of local, preview and live separately.
 
-## Доступ для CI
+## Platform and tool delivery are separate
 
-| Параметр | Значение |
-|---|---|
-| Сервисный аккаунт | |
-| Роли | `roles/firebasehosting.admin` |
-| GitHub Actions secret | `FIREBASE_SERVICE_ACCOUNT_<PROJECT>` |
+See `.kit/rules/platform.md`. Rules, ACL (`access/{uid}`), API and Authorized domains of `vynogradskyi-platform` are released from `vynogradskyi/platform`, not from this repository. This repository ships only the static site (Hosting config and `public/`). A Hosting rollback does not roll back anything in the platform. Today the site makes no backend calls (`connect-src 'none'`).
 
-## Проверка результата и откат
+## Content policy for `public/`
+
+`tools/build-public.mjs` builds `public/` from an explicit allow-list (no dependencies, no network). Hand-written and tracked: `public/index.html`, `public/404.html`, `public/robots.txt`. Generated (never edit): `public/prototype/index.html` (from `docs/design-prototype.html`), `public/probe/index.html` and `public/probe/probe.js` (from `tools/device-probe/`). The script fails on a missing file, a dotfile, an unexpected extension or any file outside the allow-list. Hosting has no authentication: the prototype and probe are approved as public with noindex; nothing private ever goes to `public/`.
+
+## Deploy procedure (manual, from the owner's machine)
+
+Prepare the shell without printing values: `cd /Users/vvinogradskiy/Private/futsal-tacticts && set -a; . ./.env; set +a`.
+
+1. Gate check (see "Release gate" below).
+2. Build and check: `node --check tools/build-public.mjs && node --check tools/device-probe/probe.js && node tools/build-public.mjs`. It must list the six files and print no `BUILD FAILED`.
+3. Local sanity of headers config: `grep -c Content-Security-Policy firebase.json` (expect 1); no `rewrites` key in `firebase.json`.
+4. Preview deploy (owner "go" required): `firebase hosting:channel:deploy preview --project "$FIREBASE_PROJECT_ID" --expires 7d`. The command prints the preview URL; keep it in the task, not in Git. A repeat deploy to the same channel name replaces its content and keeps the channel.
+5. Smoke on the preview URL (`$URL`, without trailing slash), see "Post-deploy smoke checks".
+6. Live deploy (separate owner "go"): `firebase deploy --only hosting --project "$FIREBASE_PROJECT_ID"`. Then smoke on `https://$FIREBASE_PROJECT_ID.web.app`. Pushing to Git is not a deploy.
+7. Custom domain (owner works in the console and at GoDaddy; devops never guesses record values):
+   - Hosting, Add custom domain `futsal-tactics.vynogradskyi.com`; the wizard shows the exact records (TXT for verification, CNAME to `<FIREBASE_PROJECT_ID>.web.app`, or A/AAAA). Only the records for host `futsal-tactics` are added; the apex, `www`, `todo` and all other records stay untouched. CAA records on `vynogradskyi.com`, if any, must allow the certificate authority named by Firebase (**to confirm**; owner checks GoDaddy).
+   - Read-only verification by devops: `dig +short futsal-tactics.vynogradskyi.com CNAME`, `dig +short futsal-tactics.vynogradskyi.com TXT`, `curl -sI https://futsal-tactics.vynogradskyi.com/`, and the wizard status (Needs setup, Pending, Connected; the certificate normally takes minutes to hours, up to about 24 h).
+   - "Domain added" does not mean "HTTPS works": call it ready only when `https://futsal-tactics.vynogradskyi.com/` returns 200 with a valid certificate, `http://` redirects to `https://`, and the smoke list passes on that host.
+8. Record: add one line (date, what, up to 100 characters) to `sdlc/history.md` after each live release; update this file if the procedure changed.
+
+### Post-deploy smoke checks (preview, then `web.app`, then the custom domain)
+
+Headers expected on every path (from `firebase.json`): `x-robots-tag: noindex, nofollow, noarchive`, `x-content-type-options: nosniff`, `referrer-policy: no-referrer`, `x-frame-options: DENY`, `permissions-policy` (geolocation, microphone, camera, payment off), `cache-control: no-cache`, `content-security-policy` with `default-src 'none'`, `connect-src 'none'`, `worker-src 'self' blob:`. Check there are no duplicate headers.
+
+```
+URL=<preview, web.app or custom domain, no trailing slash>
+for p in / /prototype/ /probe/ /probe/probe.js /robots.txt; do
+  echo "== $p"; curl -sI "$URL$p" | grep -iE '^(HTTP|x-robots-tag|content-security-policy|cache-control|x-frame-options|referrer-policy|x-content-type-options|permissions-policy)'
+done
+curl -sI "$URL/probe"  | grep -iE '^(HTTP|location)'     # expect 301 or 302 to /probe/
+curl -sI "$URL/nope/"  | grep -iE '^(HTTP|x-robots-tag)' # expect 404 and x-robots-tag
+curl -s  "$URL/" | grep -ciE 'analytics|gtag|googletagmanager'  # expect 0
+```
+
+Then by hand: desktop Chrome DevTools on `/prototype/` and `/probe/` (Console: no "Refused to ..." CSP messages; Network: no request leaves the origin; no cookies); on the iPad and the iPhone in Safari (not a private tab) both pages open, buttons respond, the prototype produces a GIF and shows the preview, the probe runs (HTTPS gives `isSecureContext: yes`) and its report is copied by the owner; on the custom domain, valid certificate. Emulation and real-device results are recorded separately. Not verifiable before a deploy and so **to confirm** on the first preview run: headers exactly as served by Hosting, the `/probe` redirect, the 404 page, the real GIF path under the CSP in WebKit.
+
+## Release gate (all must hold before a live deploy; preview needs 1 and 2)
+
+1. The owner said "go" for this specific step in this chat (preview, live, domain, `.firebaserc` and any CI key are approved separately).
+2. `git status` clean and read against `.gitignore`; `git log origin/main..main` and `git log main..origin/main` both empty (local `main` equals `origin/main`, fast-forward only); `node tools/build-public.mjs` passed; no secret, `.env`, probe report with device identifiers or private data in `public/`.
+3. CSP check: `firebase.json` CSP unchanged since the last verified run, or, if changed, re-verified with the header set in a browser (zero violations in Chrome DevTools, as done locally in `docs/07` section 13); no `rewrites`, noindex still on.
+4. Device probe when the change touches the probe, the prototype, headers or CSP: a real run on the iPhone 17 Pro and the 10.5-inch iPad over HTTPS in Safari, results compared with `[HYP]` items in `docs/06`; recorded with device, OS and Safari version (QA agrees readiness).
+5. Once the app exists (STORY-094): `npm run check`, `npm run test:e2e` and the device pass for the changed areas are green and recorded; the guest board makes no request outside its own origin. Commands marked "planned" in `sdlc/project.md` are not claimed as run until they exist.
+6. The costs/plan/access/deletion check below does not apply, or the owner confirmed it.
+
+## Rollback
+
+Rollback restores static files only. It does not undo DNS, certificates or anything in `vynogradskyi-platform`.
+
+- Bad release: Firebase console, Hosting, Release history, the previous release, Rollback (instant, no rebuild). CLI alternative: `firebase hosting:clone <FIREBASE_PROJECT_ID>:<channel-or-version> <FIREBASE_PROJECT_ID>:live` (source can be a preview channel or `site:VERSION` from the console). The CLI 11.2.0 syntax is **to confirm** on first use; the console path is the primary one.
+- Keep a git tag (for example `release-YYYY-MM-DD`) or a copy of the previous `public/` after each live deploy, because Hosting keeps only a limited number of versions; a rebuild is then always possible.
+- Remove a preview channel early: `firebase hosting:channel:delete preview --project "$FIREBASE_PROJECT_ID"` (deletes a resource: owner approval). Otherwise it expires on its own (current one: 2026-12-28).
+- Take the site offline: console Hosting, disable the site (or `firebase hosting:disable`). Needs the owner's approval.
+- Remove the domain: console Hosting, Custom domains, Remove, and delete the TXT/CNAME records for host `futsal-tactics` at GoDaddy. Never leave a DNS record pointing at a removed site (subdomain-takeover risk). If the certificate stays pending for more than 24 h: check CAA records, a conflicting A/AAAA/CNAME on the same host, or a proxy in front.
+
+## Secrets and variables
+
+- Nothing secret is in Git, and none is needed for the current manual deploy. The owner's existing `firebase login` on his Mac is the only credential used; no token is created, printed or pasted.
+- `.env` (ignored by Git, `.env.*` ignored except `.env.example`) holds `FIREBASE_PROJECT_ID` and `FIREBASE_PROJECT_NAME`. Load with `set -a; . ./.env; set +a`; never echo values into chat, documents or logs.
+- GitHub access: only through the personal account, `GH_TOKEN="$(gh auth token -u vynogradskyi)" gh ...`. Git over HTTPS uses the already configured credential helper. SSH access and `gh` rights are separate things; do not run `gh auth login/switch/refresh`.
+- Future manual GitHub workflow (NOT created, NOT approved; owner decision PP-5 and not before 1 January 2027): `workflow_dispatch` only, branch `main` only, as in `asia-todo`. It would need: repository variable `FIREBASE_PROJECT_ID` (not a secret) and a repository secret holding a service-account JSON key (name proposal `FIREBASE_SERVICE_ACCOUNT`; service account with `roles/firebasehosting.admin` only, in the Hosting project, not in the platform). The key goes straight into the encrypted secret, never to disk in the repo, never printed. Creating the account, key and secret is an access-granting step needing explicit owner approval. Actions must be pinned by commit SHA.
+
+## Costs
+
+- The Hosting project is on Spark with no billing account, and it stays that way. Do not attach billing and do not move it to Blaze. Spark has no overage: it stops serving over quota (figures such as 10 GB storage and about 360 MB/day transfer must be re-checked in the console, **to confirm**).
+- Preview channels, `hosting:clone` and rollbacks cost nothing on Spark. GitHub Actions minutes are the owner's reason for no CI before 1 January 2027.
+- Anything that could raise the bill or change a plan (Blaze, Cloud Run/Functions, Secret Manager, extra Hosting sites beyond quota, CI minutes, Storage) is reported to the owner first and needs confirmation before it is started.
+
+## Not approved yet (do not start or decide)
+
+- PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
+- Secret Manager and any Telegram bot secret; creating or configuring a Telegram bot (BotFather `/setdomain` included); PP-6 (login front end).
+- PP-5 for the real app: automatic deploy on push, CI service account and secret, and the deploy mode for the real app (manual is the working assumption).
+- PP-3 (write path), PP-4 (GitHub account for the private `platform` repo), OQ-11 (product name; blocks repo name, bot name and a firm domain commitment), OQ-D3 (Firestore backups), OQ-9 (minors' photos).
+- Also needing the owner's go each time: `.firebaserc`, a Firebase CLI upgrade, deleting a channel or a site, DNS changes.
+
+## Notes for the future real app (phase 1 app and later)
+
+- The current `firebase.json` suits only the static prototype and probe. Revisit before the app ships: CSP (`default-src 'none'`, `connect-src 'none'` and `'unsafe-inline'` are for static pages only; do not copy them into the app), `connect-src 'self'` at least for `version.json` and the service worker, then the platform API origin and Google APIs for phase 2 (the precedent used `https://*.googleapis.com` and the `platform-api` Cloud Run host; ship report-only first), and `frame-src https://oauth.telegram.org` plus `script-src https://telegram.org` if the Telegram widget is used (PP-6), and a `Cross-Origin-Opener-Policy: same-origin-allow-popups` for popup login.
+- Service worker: `Cache-Control: no-cache` for `sw.js`, `index.html` and `version.json`; long-lived `public, max-age=31536000, immutable` only for hashed `/assets/**`; the worker needs `worker-src 'self'`. Add an SPA rewrite to `index.html` only for the real app routes, and keep a real 404 for static paths.
+- `tools/build-public.mjs` allow-list will include the Vite output (`dist`); the "unexpected file" checks stay.
+- Telegram BotFather `/setdomain` allows one domain per bot: the production bot uses `futsal-tactics.vynogradskyi.com`; staging bots use the `web.app` address. Do not bind a test bot to the production domain by accident. The login widget needs the domain live over HTTPS first.
+- Firebase Auth authorized domains: on 2026-12-21 the owner saw an auth sync warning on the preview-channel URL (the preview host is not in the authorized domains of the project it was opened against). Adding domains to Authorized domains of `vynogradskyi-platform` is a PP-1 change from the `platform` repo, add-only, owner-approved. Preview channel hosts are separate hostnames, so login can only be tested on `web.app` or the custom domain once they are authorized (**to confirm** which Auth project the warning came from and whether it matters while the site has no Firebase SDK).
+- Telegram in-app browser and Add to Home Screen need real HTTPS; test them on the preview URL or live.

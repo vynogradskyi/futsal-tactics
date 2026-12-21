@@ -1,15 +1,119 @@
-# Постоянные правила проекта
+# Standing project rules
 
-Актуализировано: ДД.ММ.ГГГГ. Согласованные решения владельца с датами; они дополняют общие правила `.kit/rules/common.md` и при противоречии имеют приоритет. Более позднее явное указание владельца имеет приоритет; после изменения решения обновить документацию.
+Updated: 21.12.2026. Agreed owner decisions with dates. They add to the common rules in `.kit/rules/common.md` and win where they conflict. A later explicit owner instruction wins; after a decision changes, update the documentation.
 
-## Назначение и объём
+Dates: decisions given by the owner on 21.12.2026 carry that date. Decisions 1 to 22 of `docs/01-pm-requirements.md` (change log, section 0) carry no calendar date in the documents; they are written "date not recorded" and cite the decision number. Full text and reasons stay in `docs/01-pm-requirements.md` (requirements win over the backlog), `docs/06-stack-decision.md` and `docs/07-deploy-plan.md`; this file keeps only the decision itself.
 
-## Данные
+Tags used in `docs/06`: [OWNER] stated by the owner; [REC] developer recommendation covered by the owner's blanket approval ("all proposals and defaults are approved", decision 22), cheap to reverse until STORY-094 lands. "Decided = default" in `docs/01` means the owner answered "approve all defaults".
 
-## Доступ и backend
+## Process and Git
 
-См. `.kit/rules/platform.md`; здесь — только решения этого инструмента.
+- Owner decision 21.12.2026: this is a solo project. There is no CI: no GitHub Actions run on push or pull request, and no Actions run of any kind before 1 January 2027 (free minutes). The same rule applies in `asia-todo` (there decided 11.12.2026).
+- Owner decision 21.12.2026: Git flow is work branch -> rebase onto `main` -> local checks -> fast-forward merge into `main` -> push.
+- Owner rule (date not recorded; `AGENTS.md`): no force-push, no `reset --hard`, no history rewriting without an explicit request.
+- Owner decision 21.12.2026: remotes are HTTPS only (`https://github.com/<owner>/<repo>.git`); never convert a remote to SSH.
+- Owner decision 21.12.2026: GitHub operations only as `GH_TOKEN="$(gh auth token -u vynogradskyi)" gh ...`.
+- Owner decision 21.12.2026: deploy is manual (Firebase Hosting from the owner's machine, or devops on the owner's machine after approval). A push to `main` deploys nothing. Every write outside the repository (preview, live, domain, `.firebaserc`, any CI key) is approved separately by the owner.
+- Pending owner confirmation: the manual deploy deviates from the common rule in `.kit/rules/common.md` "push to main = production deploy". The owner asked for manual preview deploys and matched the `asia-todo` practice, but has not explicitly approved the deviation as a rule. Until he does, treat manual deploy as the working mode (it is also the PP-5 working assumption) and do not rely on this item as settled.
+- Owner decision 21.12.2026: the repository is PUBLIC. It was created on 21.12.2026 as `vynogradskyi/futsal-tactics` (under the `vynogradskyi` account); the initial commit and the push of everything were made on the owner's order. Nothing secret or private goes into Git (see "Data and privacy").
+- Owner decision 21.12.2026: the unconfigured kit workflow template (`.github/workflows/firebase-hosting.yml`) was removed on 21.12.2026 because it failed on every push.
+- Owner decision (date not recorded; `AGENTS.md`): the working language of conversation, commits, `kt/` files and all project documents is English. The interface is English first, then Russian and Ukrainian; all UI texts live in i18n keys, never as strings in code.
+- Decision 22 (21.12.2026 per `docs/06`; sprint 0 start, "approve all defaults, start sprint 0"): the developer's Definition of Ready and Done and sprints 0 to 3 (`sdlc/backlog.md`, `docs/05-dev-grooming.md` section 6) are adopted. There is no `architect` role; the developer's defaults apply and the owner decides.
+- Owner rule (date not recorded; `AGENTS.md`, `sdlc/project.md`): cost control. Anything that can raise the Firebase or Google Cloud bill is marked "Costs" and reported to the owner before it is switched on. Hosting stays on Spark with no billing account and no Analytics.
 
-## Git и публикация
+## Product scope and phases
 
-## Поддержание документации
+- Decision 1 (date not recorded): each side has 4 field players and 1 goalkeeper, 10 pieces plus the ball (11 in total). Goalkeepers are blue with a side-coloured ring and a "GK" badge. The two groups of pieces are "Side 1" and "Side 2"; "Team" means only the user group.
+- Decision 16 (date not recorded): "approve all defaults, keep full court true to scale, start writing epics and stories for the whole site". The whole-site backlog is `sdlc/backlog.md`; the spare-pieces tray is NOT built in MVP (Later).
+- Decisions 12 and 14 (dates not recorded): roster, squads (4 field players, goalkeeper separate), player photos and basic head stickers for the enemy side are in MVP, built the cheap way (small inline images, no Storage service).
+- Decision 14 (date not recorded): phases inside MVP: (1) board, recording, themes, playback, GIF, local only; (2) Telegram login, teams, roles, invitations, library, comments (minimal); (3) roster, squads, photos, stickers. Phase 3 depends on OQ-9.
+- Decision 18 (date not recorded): six built-in one-tap preset layouts: Corner, Out, Start attack, Start defence, Attack 5 with GK, Defence against 5 (two separate presets, no swap toggle). They move positions of both sides and the ball on ONE court, are one undoable operation, are allowed only before the first step exists, and Reset is not a preset. Final drawings still need the owner's approval (STORY-110).
+- Decision 19 (date not recorded): analytics are NOT in MVP (v1 at the earliest); the guest zero-backend-requests metric (M4) stays strict. The owner is the only available coach, so usability feedback comes from him (decision 21).
+- Decision 21 (date not recorded): no abuse-report feature; moderation is deletion by the team admin only.
+- Decision 22 (21.12.2026 per `docs/06`): offline after first load is MVP, with a service worker. Same-origin static fetches (service worker, `version.json`) are allowed under the "zero requests" rule.
+- Decision 8 (date not recorded; OQ-8 default): English is the default language, i18n from day one, no RTL UI; Russian and Ukrainian follow when the owner confirms.
+- Non-goals (`docs/01` section 8, proposed and approved with the defaults): no native apps, no real-time co-editing, no club management, no payments, futsal only, no login to use the board, no dark interface theme in MVP (board themes are separate), no public gallery.
+
+## Roles and access
+
+- Decision 9 (date not recorded): three levels. Admin (platform): creates, renames and deletes teams and appoints team admins; has NO access to tactics, drafts or comments. Team admin: adds players to his own team only, sends invitations, and can do everything a player can; a team may have several. Player: creates and records tactics, shares and comments inside a team. A user can hold several roles; rights are the union, and the Admin role adds no data rights.
+- Decision 11 (date not recorded): the first Admin is added by hand during development (no bootstrap or Admin-management screen in MVP; a documented procedure and a last-Admin guard come before production). The Admin sees team names and member lists but no tactics, drafts, comments, roster, photos, stickers or counts of them. A player may be in several teams (team switcher in MVP). Deleting a team hard-deletes its tactics, comments, drafts, memberships and stored files; irreversible, no grace period.
+- Decision 16 (date not recorded): up to 5 teams per user (Decided = default; the owner set no limit himself).
+- Decision 19 (date not recorded): invitations are single-use, valid 7 days, revocable; no pre-adding by name, no reusable link. One neutral "not available" page covers used, expired, revoked, malformed, unknown and deleted-team links. Login without an invitation gets 403 `invitation_required`, creates no account and shows "ask a team admin for an invitation". Login is Telegram only.
+- Decisions 17 and 19 (dates not recorded): comment deletion: the comment's author deletes his own, a team admin deletes any comment in his team (comments only), the tactic author gets no extra right, the Admin never sees comments. A team admin cannot delete tactics of active members.
+- Decision 20 (date not recorded): users have an opaque UID (`u_` plus random); the Telegram ID lives only in a server-only index and is never shown to anyone. A team admin MAY delete (not edit) tactics of a FORMER member, labelled "Former member". The creator of a team-admin invitation cannot accept it. Removing the last team admin is refused for everyone, including the Admin.
+- Decision 21 (date not recorded): an Admin who is also a Player of a team MAY promote himself to team admin of it; Admin blindness can be bypassed by design. Every promotion is audited (who, team, when), visible to that team's team admins, and stated in the privacy notice. QA's default (refuse) is not adopted.
+- Decision 4 (date not recorded): a draft is private to its author; shared tactics are visible only to members of the tactic's team. No public viewing, public link or gallery in MVP or v1 (OQ-T1, default).
+
+## Data and privacy
+
+- Owner decision 21.12.2026: the repository is public. Never in Git: `.env` and `.env.*` (except `.env.example`), secrets of any kind, Telegram bot tokens, real Telegram IDs, usernames and names, roster names, real photos of people, real team content, GIFs or exports from real teams, probe reports with device identifiers, `kt/*.progress.md`, `.firebase/`, `node_modules/`. Tests, mockups and examples use synthetic data only. `git status` is checked against `.gitignore` before every commit. Private material goes to an ignored local folder.
+- Owner decision 21.12.2026: the Firebase project id lives only in the local `.env` (`FIREBASE_PROJECT_ID`, `FIREBASE_PROJECT_NAME`). It is loaded into the shell without printing it and is never echoed into chat, documents or logs.
+- Decision 22 (21.12.2026 per `docs/06`): a saved tactic stores the initial layout plus the steps' actions only; keyframes and `from` are derived, never stored ([OWNER]). Roster pieces store only the shirt number plus roster or sticker ids; no free-text names or image bytes in saved tactics; names and photos are read live from the roster ([OWNER]). Theme and piece style are never stored.
+- Decision 22 (21.12.2026 per `docs/06`): one coordinate unit, integer centimetres in the canonical full-court frame (x 0..4000, y 0..2000).
+- Decision 14 (date not recorded): a player's photo and all other personal data are removed immediately and hard when he leaves, when a team admin removes him from the roster or the team, and on team deletion; no soft delete. Photos and stickers are small inline images only (128x128 WebP, JPEG fallback), input over 10 MB or about 24 megapixels is rejected, metadata is removed. Limits: roster 30, squads 12, uploaded stickers 20 per team.
+- Decision 14 (date not recorded): consent for photographing minors is the team admin's responsibility (accepted by the owner). Decision 21 (date not recorded): consent is confirmed by an upload checkbox and recorded minimally (team admin UID, timestamp, roster or sticker id, consent text version), stored with the photo and deleted with it.
+- Decision 19 (date not recorded): the GIF offers "with photos / without photos", default without; built-in stickers are always included.
+- Decision 16 (date not recorded): shared tactics and comments of a leaving player stay, detached from his name ("Former member"), unless he chooses to delete them (OQ-D1). A former member who rejoins does not get old tactics back (decision 21, N-12).
+
+## Board and UX
+
+- Decision 15 (date not recorded): the half court has the goal at the TOP and is stretched to the whole available board width (non-uniform scale), schematic and not to scale; pieces stay circles. Decision 16 (date not recorded): the stretch is capped at about 2.2:1 and the half-court GIF uses the fixed 640x320 court area. Decision 16: the full court stays TRUE TO SCALE (2:1), no stretch. Metre-based rules are not used on the half court; the move threshold is the larger of 12 px and 1.5% of the drawn court width, keyboard steps are 1.25% and 5%.
+- Decision 2 (date not recorded): full and half court each keep their own layout; full -> half -> full restores the full layout exactly; Reset returns only the current view to its default; a saved tactic stores only the recorded view. The designer's O21 (save both layouts) is overridden.
+- Decision 7 (date not recorded): three board themes (Wood, White with lines, Blue). Decision 12 (date not recorded): the theme is chosen ONLY in Settings (no switch on the toolbar, in playback or on the tactic detail). It is a per-viewer preference, never stored in a tactic; Wood is the default. All colour settings live in Settings, not in the board toolbar.
+- Decision 10 (date not recorded): the ball colour is not user-selectable; it is derived and always distinct from every player and goalkeeper (CIEDE2000 at least 25 on every theme, per `docs/01` C-19). The ball is always on top (decision 22).
+- Decision 10 (date not recorded): each step has a title (up to 80 characters, with counter) and an optional description (up to 500 characters); the GIF caption shows only the title.
+- Decision 12 (date not recorded): a step may hold several simultaneous actions. Add-to-step is a visible toggle, off at the start of every recording; one action per piece per step (the later drop replaces the end position); merge with the previous step is refused when the same piece moves in both; split makes one step per action; Undo is operation-based and has no Redo in MVP. Merge and split work on the unsaved recording only; on saved tactics they are v1.
+- Decision 22 (21.12.2026 per `docs/06`): a drag that does not count as a move returns the piece to its start in every mode.
+- Decision 19 (date not recorded): timing is one `timeline()`: a 0.5 s hold at the start, then per step a 1.0 s move plus a 0.5 s hold; playback and GIF loop forever. Limits: 100 steps (warning at 80), at most 11 actions per step; at the cap a drag that would create a step is refused and the piece returns.
+- Decision 21 (date not recorded): a GIF is allowed up to 60 s (0.5 s + 1.5 s x n, up to 39 steps). From 40 steps the recording shows a warning and the Download GIF button is DISABLED with the reason; playback, saving and sharing still work; nothing is truncated or sped up silently.
+- Decision 22 (21.12.2026 per `docs/06`): quality-reducing GIF fallbacks (480 px frame, 8 fps, a step cap below 39) must NOT be built or enabled before the owner approves them ([OWNER]). GIF text uses bundled Latin and Cyrillic fonts; determinism is asserted only for bundled glyphs.
+- Decision 10 (date not recorded): the Download GIF button stays visible where a recording exists (board after Stop, during or after playback, tactic detail).
+
+## Limits
+
+- Decision 19 (date not recorded), OQ-12 single values: steps 100 (warning 80); actions per step 11; tactics per team 200; tactic name 60; step title 80; description 500; piece number up to 3 characters (a text field); board short name 12; comment 500; team name 3 to 40; display name 30; teams per user 5; roster 30, squads 12, uploaded stickers 20 per team; roster and squad names 40, sticker name 30; picture input 10 MB and about 24 MP, output 128x128; invitation single use, 7 days. All numbers live in the single `config` module in code.
+
+## Devices and verification
+
+- Decision 21 (date not recorded): Tier-1 devices are ONE phone, iPhone 17 Pro (Safari), and ONE iPad, 10.5-inch older class (Safari), portrait and landscape, Split View down to 320 px, finger and Apple Pencil (Pencil is a plain pointer). The exact iPad model and iPadOS are read from the device (open item); QA verifies Safari capabilities on it first. The Android reference phone is still to be named. Tier-1 desktop: Chrome, Safari, Firefox, latest two versions.
+- Decision 21 (date not recorded): the owner does the real-device checks himself. Real-device and emulation results are never merged in a report. A separate test bot per environment is approved (secrets stay with devops).
+- Decision 22 (21.12.2026 per `docs/06`): the iPad and iPhone passes are mandatory for UI stories; WebKit synthetic touch is not equivalent to a finger.
+
+## Hosting and deploy
+
+- Owner decision 21.12.2026: the production address is `https://futsal-tactics.vynogradskyi.com`. DNS records are entered by the owner himself, only those the Hosting wizard shows, touching no other record. Whether the domain is Connected and HTTPS works is still to confirm.
+- Owner decision 21.12.2026: Firebase Hosting runs in a SEPARATE Spark project (no billing account, no Analytics), not inside `vynogradskyi-platform`. Its id is `FIREBASE_PROJECT_ID` from the local `.env`. This follows the `asia-todo` precedent (new free Spark project only for the site, decided 08.12.2026 there).
+- Owner decision 21.12.2026: the preview channel was deployed on 21.12.2026. Order for any deploy: build `public/` with `node tools/build-public.mjs`, preview channel (does not touch `live`), smoke on both Tier-1 devices, then live, then the custom domain. `public/` is built from an explicit allow-list; the prototype and the probe are approved as public and noindex.
+- Owner rule (date not recorded; `sdlc/project.md`): a CI service account (`roles/firebasehosting.admin`) and its key are created only on the owner's explicit request and after 1 January 2027.
+
+## Stack defaults (`docs/06-stack-decision.md`, ADR-001, ACCEPTED by the owner)
+
+Where developer and architect disagreed, the developer's recommendation was taken.
+
+- [OWNER] One npm package, no workspaces; boundaries enforced by lint (developer over architect). A `contract` package is extracted only at schema freeze.
+- [OWNER] Schema `schemaVersion: 0` (experimental) until the reducer supports all operations plus undo and property tests (planned sprint 4 or 5), then v1 is frozen; a migration function exists from day one.
+- [OWNER] Guest storage is a versioned `localStorage` snapshot behind a `BoardStore` port; IndexedDB only if the probe shows a need (developer over architect).
+- [OWNER] Scene tests: coarse structural assertions plus a few full snapshots; pixel goldens are a small second layer.
+- [OWNER] The UI talks to the backend only through ports (`TacticsRepo`, `AuthPort`, `TeamsApi`); the write path PP-3 stays open.
+- [REC] TypeScript strict, Preact + `@preact/signals`, Vite with a minimal hand-written config; plain CSS with tokens in `tokens.ts`; `buildScene()` plus an SVG painter and a Canvas2D painter; GIF in a module Worker with a main-thread sliced fallback; pure reducer plus append-only operation log; npm, Vitest + fast-check, Playwright, `intl-messageformat`; build target `es2020` and `safari15` (hypothesis, to be confirmed by the device probe).
+- No analytics, no cookies, no third-party request on the guest board; the Firebase SDK is loaded only through dynamic `import()` and never for a guest.
+
+## Open gates (not decided)
+
+Do not treat these as approved or start work that depends on them.
+
+- PP-1: changes to the shared `platform` project (rules, API, Secret Manager). Blocks all backend work.
+- PP-3: write path (API-only is the recommendation of devops, developer and architect; awaiting the owner).
+- PP-4: which GitHub account owns the private `platform` repository and permission to clone and branch it. Note: the futsal repository itself now lives under `vynogradskyi`.
+- PP-5: deploy mode for the real app (manual is the working assumption; automatic on push to `main` is a separate owner decision because of cost). See also "Pending owner confirmation" above.
+- PP-6: Telegram front end (login widget with deep-link fallback, deep-link only, or another method).
+- OQ-D3: check of live Firestore backups and point-in-time recovery for deleted inline data. Blocks STORY-082 and the phase 3 release.
+- OQ-9: legal check (EU users, minors) before photos ship; a release gate for phase 3.
+- OQ-11: product name. The working name is "Futsal Tactics Board"; the domain is `futsal-tactics.vynogradskyi.com`. The name is not decided; it blocks the repository name, the bot name and the GIF credit text.
+- PP-2 (guest read path) is not needed while visibility is team-only and stays formally open.
+
+## Keeping documentation current
+
+- Agent proposals live in `docs/` with status "proposal"; after the owner agrees, the decision is moved here with a date.
+- Requirements in `docs/01-pm-requirements.md` win over the backlog when they disagree. A new general rule goes into this file or `sdlc/design-rules.md` only with the owner's explicit consent.
