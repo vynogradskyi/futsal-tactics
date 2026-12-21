@@ -318,7 +318,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 White and Blue themes via tokens only; geometry identical across themes (scene test); ring contrast at 3:1 on every surface and line contrast per DS 2.6 asserted in `tests/unit/themes.test.ts`. Pieces keep ring system. Designer visual sign-off pending.
 
 ### STORY-017 Theme per viewer, persistence
-Req 6b. Phase 1. PM P1. Status In progress (partial). Depends STORY-016.
+Req 6b. Phase 1. PM P1. Status On review (phase 1 scope; tactic detail waits for STORY-043). Depends STORY-016.
 As a viewer I want my theme to apply to everything I look at, including other people's tactics.
 AC:
 - Theme is saved on the device and is NOT stored in a tactic; the same tactic looks different for two viewers with different themes.
@@ -327,6 +327,8 @@ AC:
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Theme is saved per device in `localStorage` (`futsal.settings`) behind `SettingsStore`, never in a tactic (e2e AC-S015-2 reload test). Playback, tactic detail and GIF use of the theme come with STORY-031 and 035.
+
+Completed (developer, 21.12.2026): playback and the GIF were already wired to the viewer's theme; what was missing was proof. New e2e `tests/e2e/theme.spec.ts` (Chromium and WebKit): AC-S017-1 two browser contexts open byte-identical board data, one with Wood and one with Blue; the court colours differ, the piece sits at the same place, the saved board holds no theme, and the theme exists only in the viewer's own `futsal.settings`; AC-S017-2 changing the theme during playback applies at once while playback continues, through the gear; AC-S017-3 a GIF made under Wood and one under Blue have the matching court or margin colour in the first frame. Not verifiable yet: "tactic detail uses my theme" (the tactic library is phase 2, STORY-043; the same `theme` setting will drive it). Status stays In progress only for that phase 2 part; phase 1 scope is On review.
 
 ### STORY-018 Theme and settings sync to profile (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
