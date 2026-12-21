@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { centre, dragBy, expect, test } from './fixtures';
+import { boardFraction, centre, dragBy, expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -55,14 +55,28 @@ test('AC-S024-2/7 add mode puts several drags into one step and resets on Stop',
 });
 
 test('AC-S027-2 Undo removes the step and the piece goes back', async ({ page }) => {
-  await page.getByTestId('record').click(); // the toolbar changes the board size, so measure after it appears
-  const before = await centre(page, 's1-1');
+  // Starting a recording opens the step panel and the board is re-laid out a moment later, so pixel positions measured
+  // before and after differ for reasons that have nothing to do with Undo. The fraction of the drawn board does not.
+  await page.getByTestId('record').click();
+  await expect(page.getByTestId('step-list')).toBeVisible();
+  const before = await boardFraction(page, 's1-1');
   await dragBy(page, 's1-1', 80, 20);
+  await expect(count(page)).toHaveText('1 step');
+  await expect
+    .poll(async () => {
+      const moved = await boardFraction(page, 's1-1');
+      return Math.hypot(moved.fx - before.fx, moved.fy - before.fy);
+    })
+    .toBeGreaterThan(0.02);
   await page.getByTestId('undo').click();
   await expect(count(page)).toHaveText('No steps yet');
   await expect(page.getByTestId('undo')).toBeDisabled();
-  const after = await centre(page, 's1-1');
-  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  await expect
+    .poll(async () => {
+      const after = await boardFraction(page, 's1-1');
+      return Math.hypot(after.fx - before.fx, after.fy - before.fy);
+    })
+    .toBeLessThan(0.001);
 });
 
 test('AC-S028 title is editable, counted and limited to 80', async ({ page }) => {

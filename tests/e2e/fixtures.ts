@@ -34,16 +34,29 @@ export async function centre(page: Page, id: string): Promise<{ x: number; y: nu
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Wait until a piece stops moving between two reads: panels appearing re-lay out the board asynchronously. */
+/**
+ * Wait until a piece has stopped moving: panels appearing re-lay out the board asynchronously (ResizeObserver, then
+ * a React render), so the piece's box must be identical for several consecutive animation frames. Frame based, no sleeping.
+ */
 export async function settled(page: Page, id: string): Promise<{ x: number; y: number }> {
-  let prev = await centre(page, id);
-  for (let i = 0; i < 40; i++) {
-    await page.waitForTimeout(40);
-    const now = await centre(page, id);
-    if (Math.hypot(now.x - prev.x, now.y - prev.y) < 0.01) return now;
-    prev = now;
-  }
-  return prev;
+  await page.evaluate(
+    (pieceId) =>
+      new Promise<void>((resolve) => {
+        let prev = '';
+        let same = 0;
+        const tick = () => {
+          const r = document.querySelector(`[data-piece="${pieceId}"]`)?.getBoundingClientRect();
+          const key = r ? `${r.x},${r.y},${r.width},${r.height}` : '';
+          same = key === prev ? same + 1 : 0;
+          prev = key;
+          if (same >= 3) resolve();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    id,
+  );
+  return centre(page, id);
 }
 
 /** Drag a piece by a pixel offset with the mouse, in a few steps. */
@@ -53,4 +66,18 @@ export async function dragBy(page: Page, id: string, dx: number, dy: number): Pr
   await page.mouse.down();
   await page.mouse.move(c.x + dx, c.y + dy, { steps: 6 });
   await page.mouse.up();
+}
+
+/**
+ * Where a piece stands as a fraction of the drawn board: independent of the board's pixel size, so a panel appearing
+ * does not matter. Board and piece are read in the same synchronous call, so a re-layout cannot fall between the two.
+ */
+export async function boardFraction(page: Page, id: string): Promise<{ fx: number; fy: number }> {
+  const r = await page.evaluate((pieceId) => {
+    const b = document.querySelector('[data-testid="board"]')?.getBoundingClientRect();
+    const p = document.querySelector(`[data-piece="${pieceId}"]`)?.getBoundingClientRect();
+    return b && p ? { fx: (p.x + p.width / 2 - b.x) / b.width, fy: (p.y + p.height / 2 - b.y) / b.height } : null;
+  }, id);
+  if (!r) throw new Error(`board or piece ${id} not visible`);
+  return r;
 }
