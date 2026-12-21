@@ -4,6 +4,8 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 
 | Date | Task | What was done |
 |---|---|---|
+| 21.12.2026 | STORY-001..003 | Full court, 11 pieces, drag with two thresholds, themes, Settings shell (branch, on review) |
+| 21.12.2026 | STORY-094 | Scaffold: React 18, TS strict, Vite, lint boundaries, Vitest, Playwright, commands |
 | 21.12.2026 | stack | Owner chose React 18 over Preact; manual deploy approved as a rule; docs and rules updated |
 | 21.12.2026 | docs | AGENTS.md, project profile, decision log (rules.md) and deploy notes filled in |
 | 21.12.2026 | ci | Kit workflow template removed (no Actions before 2027-01-01); two failed runs remain in history |

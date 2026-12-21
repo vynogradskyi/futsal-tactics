@@ -96,7 +96,7 @@ Status words: this file uses Backlog, Ready, In progress, On review, Done; the d
 Court, pieces, dragging, views. Req: A1-A19, docs/01 section 5.
 
 ### STORY-001 Full court, true to scale
-Req A1. Phase 1. PM P0. Status Ready. Depends STORY-094. Sprint 1.
+Req A1. Phase 1. PM P0. Status On review. Depends STORY-094. Sprint 1.
 As a guest I want to see a futsal court drawn to scale so that distances on the board mean something.
 AC:
 - Given any screen size, when the full court is shown, then it keeps the 2:1 proportions with correct markings and nothing is stretched (docs/03 AC-S001-*).
@@ -105,8 +105,12 @@ AC:
 - Given a portrait phone or iPad, then the Full court is rotated or fitted so that it uses the width without clipping (rotation rule written with the designer, DS 6.1); the stored coordinates do not change with rotation.
 Design: DS 3.1-3.5, 6.1; [s-board].
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Full court drawn from the pure model `src/core/court.ts` (DS 3.2: 40 x 20 m, centre circle r 3 m, penalty areas r 6 m around the posts joined by 3 m, marks at 6 m and 10 m, goals 3 m x 0.8 m), mapped by `src/core/viewport.ts` (portrait rotation, equal scale) and `buildScene` (display list) to the SVG painter. Wood theme with planks and keylines.
+- Tests: AC-S001-1 (aspect 2.0, equal scale at seven sizes), AC-S001-2 (markings from the model), AC-S001-3 (round trip within 0.001 px, property test), AC-S002/S001 e2e proportion check, no foreign request (AC-S001-4, guard in every e2e test). Not done: AC-S001-5 pixel goldens (planned with the designer-approved baseline), manual iPad and iPhone pass (owner, STORY-122).
+
 ### STORY-002 Eleven pieces, default layout, goalkeepers
-Req A2, B1. Phase 1. PM P0. Status Ready. Depends STORY-001.
+Req A2, B1. Phase 1. PM P0. Status On review. Depends STORY-001.
 As a guest I want Side 1 and Side 2 (4 field players and a goalkeeper each) and a ball in sensible start positions.
 AC:
 - Given a fresh board, then 11 pieces appear: 2 x (4 field + 1 GK) and one ball, in default positions on the right halves (docs/03 AC-S002-*).
@@ -114,8 +118,12 @@ AC:
 - Side 1 and Side 2 naming is used everywhere in the UI, "Team" only for the user group.
 Design: DS 4.1-4.3; [s-board].
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- 4 field players plus a goalkeeper per side and a ball at the default positions of DS 4.5 (ported from the prototype, centimetres). GK differs by a side ring and a "GK" badge; Side 2 has a dashed inner ring; ball is smaller, patterned and always last (on top). UI says "Side 1/Side 2".
+- Tests: AC-S002-1 (11 pieces, integer defaults inside bounds, unit and e2e), AC-S002-3 (badge and extra rings in the scene), AC-S002-4 by catalogue review. Not done: AC-S002-2 (GK toggle) belongs to STORY-009.
+
 ### STORY-003 Drag with bounds and move threshold
-Req A3. Phase 1. PM P0. Status Ready. Depends STORY-002.
+Req A3. Phase 1. PM P0. Status On review. Depends STORY-002.
 As a guest I want to drag any piece with mouse or finger so that I can set up a situation.
 AC:
 - Given a piece, when I drag it, then it follows the pointer and stays inside the court incl. margin.
@@ -127,6 +135,10 @@ AC:
 - Cancel events: Esc, pointercancel, window blur, a second finger and device rotation each cancel the drag, and the piece returns to its start.
 - Positions are stored and compared as integer centimetres in the canonical frame (STORY-094); developer split 003-A (drag and bounds), 003-B (thresholds and cancel).
 Design: DS 6.2, 10.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Pointer Events with capture; piece follows the pointer, clamped to court plus margin (slides along the edge); two thresholds (start 4 px mouse/pen, 6 px touch; move threshold max(12 px, 1.5% of drawn court width)) decided by the pure `classifyDrag`; a non-move returns the piece in 120 ms (instant under reduced motion); Esc, pointercancel, window blur, a second pointer and viewport change cancel; the court has `touch-action: none` only on the board; commit rounds once to integer cm; last dragged goes on top, the ball stays above all.
+- Tests: `tests/unit/gesture.test.ts`, `board.test.ts` (property tests on commit), e2e AC-S003-1..4 in Chromium and WebKit (WebKit uses mouse events here, not a finger: real-device pass is the owner's, STORY-116/122). Not done: AC on multi-touch is covered by code but has no e2e (WebKit cannot emulate it); touch and Pencil drag on the iPad is SP-2 (STORY-126).
 
 ### STORY-004 Keyboard moves
 Req A4. Phase 1. PM P2. Status Backlog. Depends STORY-003.
@@ -210,13 +222,17 @@ Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if 
 # EPIC-002 Settings and themes (phase 1)
 
 ### STORY-013 Settings menu shell
-Req B-settings, decision 12. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+Req B-settings, decision 12. Phase 1. PM P1. Status In progress (partial). Depends STORY-001.
 As a user I want a gear button that opens one Settings menu so that all appearance options are in one place.
 AC:
 - Given board, playback or tactic detail, when I tap the gear, then Settings opens (phone: sheet, desktop: panel) and closes with Esc or outside tap.
 - It lists: side colours, GK colour, ball colour (read-only derived), labels, theme, piece style (Discs now; Photos and Stickers appear in phase 3 only if available).
 - Colour and theme controls are not elsewhere on the board.
 Design: DS 8.13; [settings panel].
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Gear button opens a modal Settings dialog (focus moved in and restored, focus trapped, Esc and scrim close). Only the "Board theme" section exists so far. Side colours, GK colour, ball check and labels are added with STORY-014, 010 and 009. Phone sheet layout is a centred dialog for now.
+- Tests: e2e AC-S015-2 opens Settings and closes it with Esc.
 
 ### STORY-014 Side and goalkeeper colours
 Req B1. Phase 1. PM P1. Status Backlog. Depends STORY-013.
@@ -228,33 +244,45 @@ AC:
 Design: DS 2.5.
 
 ### STORY-015 Theme: Wood
-Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+Req 6b. Phase 1. PM P1. Status On review. Depends STORY-001.
 As a user I want the Wood theme (default) as in the owner's reference.
 AC: Given first visit, then Wood is shown; the court, lines, goals and pieces match DS 2.6 and the reference `docs/first-design-reference`; third-party branding is not reproduced.
 Design: DS 2.6.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Wood is the default on first visit; court, keyline, key area, planks, pieces per DS 2.6 (unit test `themes.test.ts`, scene test for keylines). Not verified against the owner's reference photo by a designer (needs designer sign-off).
+
 ### STORY-016 Themes: White with lines and Blue
-Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-015.
+Req 6b. Phase 1. PM P1. Status On review. Depends STORY-015.
 As a user I want White-with-lines (print-friendly) and Blue themes.
 AC: Given Settings, when I pick a theme, then court, lines and chrome change immediately, pieces stay distinguishable and meet contrast (DS 11) in all three themes (QA? contrast checks); reference for blue: `docs/reference-blue-board.png`.
 Design: DS 2.6.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+White and Blue themes via tokens only; geometry identical across themes (scene test); ring contrast at 3:1 on every surface and line contrast per DS 2.6 asserted in `tests/unit/themes.test.ts`. Pieces keep ring system. Designer visual sign-off pending.
+
 ### STORY-017 Theme per viewer, persistence
-Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-016.
+Req 6b. Phase 1. PM P1. Status In progress (partial). Depends STORY-016.
 As a viewer I want my theme to apply to everything I look at, including other people's tactics.
 AC:
 - Theme is saved on the device and is NOT stored in a tactic; the same tactic looks different for two viewers with different themes.
 - Playback and tactic detail use my theme; the gear is reachable there.
 - GIF uses the current theme of the viewer.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Theme is saved per device in `localStorage` (`futsal.settings`) behind `SettingsStore`, never in a tactic (e2e AC-S015-2 reload test). Playback, tactic detail and GIF use of the theme come with STORY-031 and 035.
+
 ### STORY-018 Theme and settings sync to profile (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
 As a logged-in user I want my settings on all my devices. AC: Given login on a second device, then theme and colours come from the profile; local change updates the profile.
 
 ### STORY-019 Piece style: Discs
-Req J-style. Phase 1. PM P2. Status Backlog. Depends STORY-013.
+Req J-style. Phase 1. PM P2. Status In progress (partial). Depends STORY-013.
 As a user I want round discs (default) as the piece style, with the setting ready for Photos and Stickers later.
 AC: Given the style control, then Discs is the only available option in phase 1 and the other two are absent, not disabled.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Discs is the only style and there is no style control yet (the other two are absent). The control appears with phase 3; nothing to show now.
 
 ### STORY-020 GIF theme choice (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-035.

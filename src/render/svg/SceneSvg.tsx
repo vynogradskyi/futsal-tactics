@@ -1,0 +1,57 @@
+import { memo, type CSSProperties, type ReactElement } from 'react';
+import type { Item, PieceNode } from '../scene/types';
+
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+function styleAttrs(it: { fill?: string; stroke?: string; width?: number; dash?: readonly number[]; opacity?: number }) {
+  return {
+    fill: it.fill ?? 'none',
+    stroke: it.stroke ?? 'none',
+    strokeWidth: it.width,
+    strokeDasharray: it.dash?.join(' '),
+    opacity: it.opacity,
+  };
+}
+
+export function itemToSvg(it: Item, key: number): ReactElement {
+  switch (it.t) {
+    case 'rect':
+      return <rect key={key} x={it.x} y={it.y} width={it.w} height={it.h} rx={3} {...styleAttrs(it)} />;
+    case 'circle':
+      return <circle key={key} cx={it.cx} cy={it.cy} r={it.r} {...styleAttrs(it)} />;
+    case 'poly': {
+      const pts: string[] = [];
+      for (let i = 0; i < it.pts.length; i += 2) pts.push(`${round(it.pts[i]!)},${round(it.pts[i + 1]!)}`);
+      return it.closed ? (
+        <polygon key={key} points={pts.join(' ')} strokeLinejoin="round" {...styleAttrs(it)} />
+      ) : (
+        <polyline key={key} points={pts.join(' ')} strokeLinejoin="round" strokeLinecap="round" {...styleAttrs(it)} />
+      );
+    }
+    case 'text':
+      return (
+        <text
+          key={key} x={it.x} y={it.y} textAnchor="middle" dominantBaseline="central" fill={it.fill}
+          style={{ font: `${it.weight} ${it.size}px ${FONT}`, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' } as CSSProperties}
+        >
+          {it.text}
+        </text>
+      );
+  }
+}
+
+const round = (n: number): number => Math.round(n * 100) / 100;
+
+/** The static court layer: re-rendered only when the scene's court items change. */
+export const CourtSvg = memo(function CourtSvg({ items }: { items: readonly Item[] }) {
+  return <g aria-hidden="true">{items.map(itemToSvg)}</g>;
+});
+
+/** The inside of one piece (design space, scaled by the parent group). */
+export const PieceBody = memo(function PieceBody({ items }: { items: readonly Item[] }) {
+  return <g>{items.map(itemToSvg)}</g>;
+});
+
+export function pieceTransform(p: Pick<PieceNode, 'x' | 'y' | 'scale'>): string {
+  return `translate(${round(p.x)} ${round(p.y)}) scale(${round(p.scale * 1000) / 1000})`;
+}
