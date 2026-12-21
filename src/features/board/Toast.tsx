@@ -9,6 +9,8 @@ export function noticeText(n: Notice): string {
     case 'moveTooShort': return t('notice.tooShort');
     case 'nothingToUndo': return t('notice.nothingToUndo');
     case 'storage': return t('notice.storage');
+    case 'presetAfterStep': return t('presets.reason.afterStep');
+    case 'presetOtherCourt': return t('presets.reason.otherCourt');
     case 'refused':
       switch (n.why) {
         case 'stepCap': return t('notice.stepCap', { max: config.recording.maxSteps });

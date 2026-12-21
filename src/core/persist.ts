@@ -140,5 +140,5 @@ export function parseStored(text: string | null): SessionState | null {
   const activeRaw = Number.isInteger(s['activeStep']) ? (s['activeStep'] as number) : n - 1;
   const activeStep = Math.max(-1, Math.min(n - 1, activeRaw));
   if (mode === 'review' && n === 0) return { ...initialSession(board) };
-  return { board, mode, rec, addToStep: mode === 'recording' && s['addToStep'] === true, activeStep, notice: null };
+  return { board, mode, rec, addToStep: mode === 'recording' && s['addToStep'] === true, activeStep, notice: null, presetUndo: null };
 }
