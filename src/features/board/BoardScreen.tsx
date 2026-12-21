@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { config } from '@/core/config';
+import type { Access } from '@/core/nav';
 import { clampToView } from '@/core/pieces';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
 import { presetById, type PresetId } from '@/core/presets';
@@ -31,10 +32,14 @@ import { effectiveTime, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
 import { useMediaQuery } from './useMediaQuery';
 import { useKeyboardInset } from './useKeyboardInset';
+import { AppNav } from '../shell/AppNav';
+import { OfflineChip } from '../shell/OfflineChip';
 
 const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
 const boardStore = localBoardStore();
+/** Phase 1 has no login: everyone is a guest. */
+const GUEST: Access = { kind: 'guest' };
 
 export function BoardScreen() {
   const [session, dispatch] = useReducer(reduce, undefined, () => boardStore.load() ?? initialSession());
@@ -130,6 +135,29 @@ export function BoardScreen() {
     },
     [session.board.look.pieces, session.board.view, layout],
   );
+
+  // What a recording just did, said politely and once (AC-S084-4): a step recorded, a move added to or taken out of a step, merge, split, undo.
+  // Drags say nothing while they happen; arrow keys announce themselves (above), so a run of key presses is skipped here.
+  const prevRec = useRef({ rec: session.rec, steps });
+  useEffect(() => {
+    const prev = prevRec.current;
+    prevRec.current = { rec: session.rec, steps };
+    if (!session.rec || !prev.rec || prev.rec === session.rec || session.lastKey) return;
+    const [before, after] = [prev.rec.ops, session.rec.ops];
+    const last = after[after.length - 1];
+    if (after.length < before.length) setAnnouncement(t('announce.undone', { count: steps.length }));
+    else if (last?.type === 'merge') setAnnouncement(t('announce.merged', { count: steps.length }));
+    else if (last?.type === 'split') setAnnouncement(t('announce.split', { count: steps.length }));
+    else if (last?.type === 'move') {
+      const n = steps.length;
+      if (n > prev.steps.length) setAnnouncement(t('announce.step', { n }));
+      else if (n < prev.steps.length) setAnnouncement(t('announce.removed', { n: prev.steps.length }));
+      else {
+        const grew = (steps[n - 1]?.actions.length ?? 0) > (prev.steps[n - 1]?.actions.length ?? 0);
+        setAnnouncement(t(grew ? 'announce.added' : 'announce.replaced', { n }));
+      }
+    }
+  }, [session.rec, session.lastKey, steps]);
 
   // Keep the board on this device: after every change, and again when the page is hidden (a synchronous write is the reliable one).
   const latest = useRef(session);
@@ -307,6 +335,8 @@ export function BoardScreen() {
     <div className="app" ref={appRef} style={style} data-theme={theme} data-mode={mode}>
       <header className="topbar">
         <h1>{t('app.title')}</h1>
+        <AppNav access={GUEST} />
+        <OfflineChip />
         {recording ? (
           <span className="rec-indicator" data-testid="rec-indicator">
             <span className="dot" aria-hidden="true" />

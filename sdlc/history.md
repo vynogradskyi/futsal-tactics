@@ -38,3 +38,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-117 44 px targets scan, hover-only styles guarded, safe-area variables on every fixed surface
 2026-12-21 STORY-118 visualViewport keyboard inset, sheets above the keyboard, Enter and Esc in step fields
 2026-12-21 STORY-120 Quota error told apart from blocked storage, one warning, device note in Settings
+2026-12-21 STORY-084 Accessibility baseline: keyboard flow, names audit, step announcements, contrast tests, focus return fixed
+2026-12-21 STORY-085 i18n lint test over src (TypeScript AST), ICU argument check, unused keys removed, +40% text check
+2026-12-21 STORY-087 Perf budgets as tests: drag-ready desktop/phone profile, CLS fixed, TBT, per-move cost, 100-step ops
+2026-12-21 STORY-101, 102 Shell with named nav and guest rules, loading/empty/error/offline states (phase 1 scope)

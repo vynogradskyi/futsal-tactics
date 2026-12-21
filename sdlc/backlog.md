@@ -794,20 +794,42 @@ AC: Given the draft notice wording, then the owner records that a legal check wa
 # EPIC-011 Quality: accessibility, i18n, performance
 
 ### STORY-084 Accessibility baseline
-Req 11. Phase 1-2. PM P1. Status Backlog.
+Req 11. Phase 1-2. PM P1. Status On review.
 AC: Given the main screens, then keyboard focus order, visible focus, labels for icon buttons, colour contrast and "not by colour alone" hold (DS 11); target size at least 44 px on touch (DS 10); QA? checklist.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Keyboard only: move a piece (Tab to it, Shift+Arrow), Record, move, Stop, Play and Close playback are all reachable and operable without a pointer (e2e, Tab presses counted with a cap so a trap fails). The tab order is document order (no positive tabindex): tools, gear, board pieces, step panel (tested from the DOM order). Focus returns to the control that opened Settings, Positions, the confirm dialog (this was broken for the confirm and the GIF dialogs, because the page behind is inert until the dialog is gone: now `focusBack` on the next frame), the label popover and the GIF dialog; Escape closes each.
+- Names: every button, radio, slider, input, dialog, nav and group has an accessible name in idle, Settings, Positions, recording, review and playback; no unnamed `svg`; the board is a named group; pieces read "Side 1 goalkeeper 1", "Side 2 player 4", "Ball", and "Side 1 player 10, Ana" with a name.
+- Announcements (new): a polite region says what a recording did after the drop, never during a drag: "Step n recorded.", "Move added to step n.", "Move in step n changed.", "Move taken out of step n.", "Steps merged. n steps now.", "Step split. ...", "Last change undone. ..."; arrow keys announce their own move (STORY-004). A mutation observer test proves nothing is said while a piece is dragged.
+- Not by colour alone: the recording shows the word "Recording" and the Stop button; Side 2 has a dashed ring (Side 1 solid), goalkeepers a "GK" badge; errors are toasts with words; the nav marks the page by text and `aria-current`.
+- Contrast (unit, `contrast.test.ts`): 17 text pairs of the interface at least 4.5:1, 4 graphic pairs at least 3:1, and on Wood, White and Blue the court markings at least 3:1 (Wood through its keyline), a ring around every disc at least 3:1, the number on every disc at least 4.5:1.
+- Other: `lang="en"`, `dir="auto"` on the step and label fields, reduced motion (earlier tests), 200% text at 1280x720 and 390x844 keeps all tools reachable and nothing scrolls sideways, targets of 44 px (STORY-117).
+- Axe-core was not added: it is a large dependency for little gain over these structured checks; the structured role and name audit above replaces it (the owner can add axe later). NOT verified: VoiceOver on iOS and TalkBack (AC-S084-4's manual pass), real 200% text zoom in a browser, high-contrast mode. Tests: e2e `a11y.spec.ts`, unit `contrast.test.ts`.
+
 ### STORY-085 i18n framework with English
-Phase 1. PM P1. Status Backlog. Depends STORY-094.
+Phase 1. PM P1. Status On review. Depends STORY-094.
 AC: Given any UI text, then it comes from a message catalogue (no hard-coded strings); English is complete; layout survives 40% longer text.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Catalogue: `src/i18n/en.ts` (ICU MessageFormat through `intl-messageformat`, one cached formatter per key), keys typed by `keyof typeof en`, so an unknown key does not compile. English is the only catalogue; Russian and Ukrainian are phase 2 (STORY-086).
+- Lint as a test (`tests/unit/i18n.test.ts`, run by `npm test` and so by `npm run check`): the sources are parsed with the TypeScript compiler API; any JSX text with letters, any string value of `aria-label`, `title`, `placeholder`, `alt`, `aria-valuetext` and similar, and any `{'literal'}` child fails the test (glyph-only text such as the gear and the close cross is allowed). A self-test shows the scanner catches each case. Result: zero violations in `src`.
+- More checks in the same file: every message is valid ICU and formats with its own arguments; every `t('key', {...})` call passes exactly the arguments the message uses (a typo in an argument name fails); no key is unused (three unused keys were removed); every plural has a different `one` and `other` form. Default step titles are produced from the catalogue as text (AC-S085-2).
+- Longer text: e2e at 360 and 320 px with letter spacing of 0.2 em (about +40% width) shows no sideways scroll and no button text spilling out. This is a stand-in for a pseudo-locale: a real pseudo-locale would need a switch in production code, which the test-hook policy forbids.
+- The page boot text in `index.html` ("Loading the board…", the no-JavaScript message) is static HTML outside the catalogue because it shows before any script runs.
+- Verified in Chromium and WebKit (e2e), Node (unit).
 
 ### STORY-086 Russian and Ukrainian
 Phase 2. PM P2. Status Backlog. Depends STORY-085.
 AC: Given language setting (profile or browser), then RU and UK are complete, with plural forms; all screens checked on phone and desktop.
 
 ### STORY-087 Performance targets (M1, M2)
-Phase 1. PM P1. Status Backlog.
+Phase 1. PM P1. Status On review.
 AC: Given the Tier-1 iPhone 17 Pro and the Android reference mid-range phone (still to be named, QA O-1) the board is drag-ready in at most 2.5 s (p75) and desktop 1.5 s; GIF per STORY-034.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Budgets (docs/03 section 9), enforced by tests: initial JS 200 KB gzip (`npm run size`, now 87.7 KB, unchanged check); drag-ready (a real drag moves a piece, measured from navigation start) at most 1.5 s on desktop (p75 of 4 runs, Chromium and WebKit) and at most 2.5 s p75 under a phone-class profile (4x CPU slowdown, Fast 4G with 150 ms latency, cache off; Chromium only); CLS at most 0.1 and TBT at most 200 ms (Chromium); no GIF worker or lazy chunk fetched on first load; the JS cost of one pointer move median at most 8 ms and p95 at most 16 ms; Settings open and theme switch at most 100 ms, Record, Stop and Play at most 200 ms to the next frame; a 100-step recording with 11 moves per step adds, merges, splits and undoes in under 200 ms and scrubs at under 4 ms per frame (unit).
+- The CLS test found a real defect: the static loading placeholder was in the flow and its replacement moved the page by 0.11. It is now fixed-position, so nothing shifts.
+- Tests: e2e `perf.spec.ts`, unit `perf.test.ts`. Headless numbers on a desktop; they guard against regressions and are not a device measurement. NOT verified: the Tier-1 iPhone 17 Pro and the Android reference phone (M1 p75 2.5 s, QA O-1 still to be named), frame rate while dragging on a phone (AC-PERF-6), memory (AC-PERF-10), playback frame rate (AC-PERF-9). Those are device checks for the owner (STORY-122). GIF timing is STORY-034/119.
 
 ### STORY-088 Offline after first load (M4)
 Phase 1. PM P2. Status In progress (partial: desktop emulation done; HTTPS device proof pending). Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
@@ -896,14 +918,23 @@ AC: Given the findings of STORY-082, then a documented, tested restore procedure
 # EPIC-014 Shell, states, later ideas
 
 ### STORY-101 Application shell and navigation
-Req section 5 DS. Phase 1-2. PM P1. Status Backlog. Depends STORY-001.
+Req section 5 DS. Phase 1-2. PM P1. Status On review. Depends STORY-001.
 AC: Given phone and desktop, then the shell holds Board, My tactics, Team, Profile and the gear as in DS 5; for guests the items needing login (My tactics, Team) are HIDDEN and only a Login button is shown (BD-21).
 Design: DS 5.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- The shell is the header with the title, a named main navigation (landmark "Main"), the tools and the gear, then the board area as `main`. The navigation is built from `navItems(access)` (`src/core/nav.ts`, pure): a guest gets Board only; My tactics, Team, Admin and Profile exist in the rule for members (and "Admin only" users get Board, Admin, Profile) but are not rendered for a guest at all, and the Login button is off, because `config.features.accounts` is false in phase 1 (there is no login to go to, PP-6 is open). BD-21 and the rule that nothing reveals the existence of a team are unit-tested for every access kind.
+- Board is the current page, marked by text and `aria-current="page"` and it is not a link (a link to the current page would reload it). It shows as a pill from 600 px and is read-only text for assistive technology below that, to protect the phone header. The gear is in the header (it also sits in the right rail on a phone in landscape).
+- Tests: unit `shell.test.ts` (navigation rules), e2e `shell-states.spec.ts` AC-S101-1 (landmarks; no My tactics, Team, Profile, Login, Admin text or button at three sizes; nav visibility by width). The designer's bottom tab bar and avatar menu belong to the library screens of phase 2.
+
 ### STORY-102 Empty, loading, error and offline states
-Phase 1-2. PM P2. Status Backlog.
+Phase 1-2. PM P2. Status On review.
 AC: Given each list or screen, then loading, empty, error and offline states exist with text and a next action (DS 9).
 Design: DS 9.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Phase 1 scope (no login, no backend). Loading: a static "Loading the board…" in the HTML until the app starts (and a no-JavaScript message), out of the flow so it causes no layout shift; the board itself needs no network. Empty: a recording without steps says "No steps yet. Move a piece to record the first step." (one sentence, the next action). Error: an error boundary shows "Something went wrong", that the board and recording are kept on this device, a Reload button and a two-step "Start with a fresh board" (a second press, "Delete and start fresh", with the warning), with an icon and text, never red alone. Offline: a small chip in the header, "Offline. The board still works.", shown only while the browser is offline (DS 9.2); the board, recording, playback and GIF keep working (offline after first load is STORY-088). Storage blocked or full: the toast of STORY-011 and STORY-120. GIF failure and too-big: the existing dialog states with Try again.
+- Tests: e2e `shell-states.spec.ts` AC-S102-1 (loading placeholder, empty, offline chip online and offline, blocked storage); unit `shell.test.ts` (the boundary switches to its fallback; the fallback markup says what happened, what is kept and what to do). The boundary is not triggered end to end because that would need a test-only crash path. List screens (My tactics, Team gallery) and their loading, empty and error states come with phase 2.
 
 ### STORY-103 Preset formations (superseded)
 Superseded by EPIC-015 (decision 18, 2026-12-21): presets are now planned, see STORY-109..114. ID kept, not reused.

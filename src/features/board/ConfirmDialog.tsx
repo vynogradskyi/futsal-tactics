@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { t } from '@/i18n';
+import { focusBack } from './focusBack';
 
 interface Props {
   readonly title: string;
@@ -22,7 +23,7 @@ export function ConfirmDialog({ title, body, confirmLabel, cancelLabel, onConfir
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      prev?.focus();
+      focusBack(prev);
     };
   }, [onCancel]);
   return (

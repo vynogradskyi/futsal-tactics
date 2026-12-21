@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { config } from '@/core/config';
 import { exportGif, GifCancelled, GifTooBig, milestone, type GifJob } from '@/gif';
 import { t } from '@/i18n';
+import { focusBack } from './focusBack';
 
 type State =
   | { readonly kind: 'working'; readonly done: number; readonly total: number }
@@ -47,7 +48,7 @@ export function GifDialog({ job, onClose }: Props) {
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    return () => prev?.focus(); // the trigger, captured once when the dialog opens
+    return () => focusBack(prev); // the trigger, captured once when the dialog opens
   }, []);
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('button, a')?.focus();

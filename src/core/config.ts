@@ -7,6 +7,11 @@
 export const config = {
   schemaVersion: 0,
 
+  /** Switches for later phases; phase 1 has no accounts, so a guest sees the board and nothing that needs a login (STORY-101). */
+  features: {
+    accounts: false,
+  },
+
   court: {
     /** 40 x 20 m, centimetres. */
     width: 4000,

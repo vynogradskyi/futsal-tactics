@@ -220,3 +220,15 @@ a.btn { text-decoration: none; }
   .topbar .view-switch { width: 100%; }
   .topbar .view-switch .view-radio { flex: 1; }
 }
+
+/* Application shell and states (STORY-101, 102) */
+.app-nav { order: 1; }
+.app-nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.app-nav [aria-current='page'] { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; background: #e7efff; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+@media (max-width: 599px) { .app-nav { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+.chip { order: 1; display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: 0.8rem; background: #f5f6f8; color: var(--ink-muted); border: 1px solid #d9dde3; }
+.chip[hidden] { display: none; }
+.state-screen { max-width: 480px; margin: 12vh auto 0; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
+.state-screen h1 { font-size: 1.3rem; margin: 0; }
+.state-screen p { margin: 0; }
+.boot { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; color: var(--ink-muted); font-family: system-ui, sans-serif; pointer-events: none; } /* out of the flow, so replacing it moves nothing (CLS) */
