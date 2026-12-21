@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { config } from '@/core/config';
 import { t } from '@/i18n';
 import type { Playback } from './usePlayback';
 
@@ -18,7 +19,7 @@ export function PlaybackBar({ playback: pb, onClose, extra }: Props) {
       </button>
       <button type="button" className="btn" onClick={() => pb.jump(1)} aria-label={t('play.next')}>⏭</button>
       <input
-        type="range" min={0} max={pb.total} step={10} value={Math.round(pb.t)} aria-label={t('play.position')}
+        type="range" min={0} max={pb.total} step={config.playback.scrubStepMs} value={Math.round(pb.t)} aria-label={t('play.position')}
         aria-valuetext={t('play.time', { current: secs(pb.t), total: secs(pb.total) })}
         onChange={(e) => pb.seek(Number(e.target.value))}
       />

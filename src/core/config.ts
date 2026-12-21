@@ -29,6 +29,9 @@ export const config = {
     plankStagger: 200,
     /** Number of straight segments used to draw a quarter circle. */
     arcSegmentsPerQuarter: 16,
+    /** Segments of a full circle mark and of a half-circle mark. */
+    markArcSegments: 12,
+    halfMarkArcSegments: 6,
   },
 
   /** Half view is a rectangle of the same frame (DS 3.6): x 1920..4160, y -120..2120. */
@@ -101,6 +104,9 @@ export const config = {
     moveMs: 1000,
     holdMs: 500,
     speeds: [0.5, 1, 2] as readonly number[],
+    /** Scrubber granularity and the tolerance of previous/next jumps, ms. */
+    scrubStepMs: 10,
+    jumpEpsMs: 10,
   },
 
   gif: {
@@ -124,6 +130,20 @@ export const config = {
     captionFontPx: 22,
     creditFontPx: 12,
     captionPad: 12,
+    /** Caption text centre line below the strip top, credit centre line above the strip bottom, and the rule on top of the strip, px. */
+    captionBaseline: 22,
+    creditBottomOffset: 12,
+    captionRuleHeight: 2,
+    /** The Worker must say `ready` within this time, else the export falls back to the main thread. */
+    workerStartupMs: 4000,
+    /** Screen readers hear the export progress only at these steps (percent), the visible bar updates every frame. */
+    announceEveryPercent: 25,
+  },
+
+  /** Rounding of SVG transform numbers (decimal places as a multiplier). */
+  svg: {
+    pxPrecision: 100,
+    scalePrecision: 1000,
   },
 
   colors: {

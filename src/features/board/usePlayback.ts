@@ -61,7 +61,7 @@ export function usePlayback(steps: readonly Step[], active: boolean): Playback {
       setPlaying(false);
       const cur = tRef.current;
       const ends = steps.map((_, i) => stepWindow(i).moveEnd);
-      const eps = config.playback.moveMs / 100;
+      const eps = config.playback.jumpEpsMs;
       if (dir > 0) setT(ends.find((e) => e > cur + eps) ?? total);
       else setT([...ends].reverse().find((e) => e < cur - eps) ?? 0);
     },

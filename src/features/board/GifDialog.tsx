@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { config } from '@/core/config';
-import { exportGif, GifCancelled, GifTooBig, type GifJob } from '@/gif';
+import { exportGif, GifCancelled, GifTooBig, milestone, type GifJob } from '@/gif';
 import { t } from '@/i18n';
 
 type State =
@@ -79,15 +79,21 @@ export function GifDialog({ job, onClose }: Props) {
     }
   };
 
+  // One live region, whose text changes only at coarse milestones, so a screen reader hears a handful of messages, not one per frame.
+  const announcement =
+    state.kind === 'working' ? t('gif.announce', { percent: milestone(state.done, state.total) })
+      : state.kind === 'done' ? t('gif.ready', { size: mb(state.blob.size) }) : '';
+
   return (
     <>
       <div className="scrim" />
       <div ref={dialogRef} className="settings gif-dialog" role="dialog" aria-modal="true" aria-labelledby="gif-title" data-testid="gif-dialog">
+        <p className="sr-only" role="status" data-testid="gif-announce">{announcement}</p>
         {state.kind === 'working' ? (
           <>
             <h2 id="gif-title">{t('gif.creating')}</h2>
             <progress max={state.total} value={state.done} aria-label={t('gif.creating')} />
-            <p role="status">{t('gif.progress', { done: state.done, total: state.total })}</p>
+            <p aria-hidden="true">{t('gif.progress', { done: state.done, total: state.total })}</p>
             <p className="note">{t('gif.keepOpen')}</p>
             <div className="row-end">
               <button type="button" className="btn" onClick={close} data-testid="gif-cancel">{t('gif.cancel')}</button>

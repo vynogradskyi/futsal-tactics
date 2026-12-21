@@ -1,4 +1,5 @@
 import { memo, type CSSProperties, type ReactElement } from 'react';
+import { config } from '@/core/config';
 import type { Item, PieceNode } from '../scene/types';
 import { FONT_STACK } from '../tokens';
 
@@ -40,7 +41,7 @@ export function itemToSvg(it: Item, key: number): ReactElement {
   }
 }
 
-const round = (n: number): number => Math.round(n * 100) / 100;
+const round = (n: number): number => Math.round(n * config.svg.pxPrecision) / config.svg.pxPrecision;
 
 /** The static court layer: re-rendered only when the scene's court items change. */
 export const CourtSvg = memo(function CourtSvg({ items }: { items: readonly Item[] }) {
@@ -53,5 +54,5 @@ export const PieceBody = memo(function PieceBody({ items }: { items: readonly It
 });
 
 export function pieceTransform(p: Pick<PieceNode, 'x' | 'y' | 'scale'>): string {
-  return `translate(${round(p.x)} ${round(p.y)}) scale(${round(p.scale * 1000) / 1000})`;
+  return `translate(${round(p.x)} ${round(p.y)}) scale(${Math.round(p.scale * config.svg.scalePrecision) / config.svg.scalePrecision})`;
 }

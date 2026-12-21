@@ -5,7 +5,7 @@ import { localSettingsStore } from '@/adapters/settingsStore';
 import { config } from '@/core/config';
 import { parseStored, serialize } from '@/core/persist';
 import { PIECE_IDS } from '@/core/pieces';
-import { foldSteps } from '@/core/recording';
+import { foldSteps, replay, type Op } from '@/core/recording';
 import { displayedLayout, initialSession, reduce, stepsOf, type Intent, type SessionState } from '@/core/session';
 
 const run = (s: SessionState, ...i: Intent[]) => i.reduce(reduce, s);
@@ -104,5 +104,34 @@ describe('stores survive hostile storage (AC-S011-2, AC-S011-3)', () => {
     expect(store.load()!.board.layouts.full['s1-1']).toEqual({ x: 900, y: 800 });
     store.clear();
     expect(store.load()).toBeNull();
+  });
+});
+
+describe('replay cost of a persisted log', () => {
+  const layout = initialSession().board.layouts.full;
+  const ops = (n: number): Op[] =>
+    Array.from({ length: n }, (_, i): Op => ({ type: 'move', piece: 's1-1', to: { x: 500 + (i % 2) * 40, y: 800 }, mode: 'addToStep' }));
+
+  it('replays each operation once: reads of the log are linear, not quadratic', () => {
+    let reads = 0;
+    const counted = new Proxy(ops(config.recording.maxOps), {
+      get(target, key, recv) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, recv) as unknown;
+      },
+    });
+    const out = replay(layout, 'full', counted);
+    expect(out.refused).toBeUndefined();
+    expect(reads).toBeLessThanOrEqual(config.recording.maxOps * 2);
+  });
+
+  it('a hostile log of the maximum size parses; one op more is rejected without replay', () => {
+    const snap = (n: number) => {
+      const s = run(initialSession(), { type: 'startRecording' }, mv('s1-1', 900, 800));
+      const stored = serialize(s);
+      return JSON.stringify({ ...stored, session: { ...stored.session, rec: { ...stored.session.rec!, ops: ops(n) } } });
+    };
+    expect(parseStored(snap(config.recording.maxOps))).not.toBeNull();
+    expect(parseStored(snap(config.recording.maxOps + 1))?.mode).toBe('idle');
   });
 });

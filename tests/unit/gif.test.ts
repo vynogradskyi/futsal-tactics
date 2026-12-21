@@ -127,6 +127,35 @@ describe('GifEncoder delta frames', () => {
   });
 });
 
+describe('quantised palette with delta frames', () => {
+  it('more than 255 colours: every frame decodes to the quantised reference', () => {
+    const W = 64, H = 40;
+    // A gradient of 2560 distinct colours plus a moving block of further distinct colours: palette must quantise.
+    const make = (shift: number) => rgba(W, H, (x, y) => {
+      const inBlock = x >= shift && x < shift + 10 && y >= 12 && y < 24;
+      return inBlock ? col(200 + ((x + y) % 50), (x * 5) & 255, (y * 9 + shift) & 255) : col((x * 4) & 255, (y * 6) & 255, ((x + y) * 3) & 255);
+    });
+    const frames = [0, 7, 19, 31].map((s) => ({ px: make(s), delay: 10 }));
+    const hist = new Map<number, number>();
+    for (const f of frames) addToHistogram(hist, f.px, 1);
+    expect(hist.size).toBeGreaterThan(255);
+    const palette = buildPalette(hist);
+    const enc = new GifEncoder(W, H, palette);
+    for (const f of frames) enc.addFrame(f.px, f.delay);
+    const d = decodeAll(enc.finish());
+    expect(d.frames).toHaveLength(frames.length);
+    for (const r of d.rects.slice(1)) expect(r.w * r.h).toBeLessThan(W * H); // real delta frames
+    frames.forEach((f, i) => {
+      const ref = new Uint8Array(W * H * 4);
+      for (let p = 0; p < W * H; p++) {
+        const k = palette.indexOf(f.px[p]!) * 3;
+        ref.set([palette.rgb[k]!, palette.rgb[k + 1]!, palette.rgb[k + 2]!, 255], p * 4);
+      }
+      expect(Array.from(d.frames[i]!)).toEqual(Array.from(ref));
+    });
+  });
+});
+
 describe('palette', () => {
   it('keeps the most frequent colours exactly and never uses the transparent index for a colour', () => {
     const hist = new Map<number, number>();

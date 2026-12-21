@@ -1,7 +1,7 @@
 import { config } from './config';
 import { initialBoard, type BoardState } from './board';
 import { boundsOf, PIECE_IDS } from './pieces';
-import { apply, foldSteps, newRecording, type Op, type Recording } from './recording';
+import { foldSteps, replay, type Op, type Recording } from './recording';
 import { initialSession, type Mode, type SessionState } from './session';
 import type { Layout, PieceId, Point, ViewKind } from './types';
 
@@ -130,17 +130,8 @@ export function parseStored(text: string | null): SessionState | null {
       const ops = parseOps(r['ops'], rv);
       if (initial && ops) {
         // Replaying through the reducer re-validates every rule; a log that does not replay cleanly is dropped.
-        let cur = newRecording(rv, initial);
-        let clean = true;
-        for (const op of ops) {
-          const res = apply(cur, op);
-          if (res.refused) {
-            clean = false;
-            break;
-          }
-          cur = res.rec;
-        }
-        if (clean) rec = cur;
+        const res = replay(initial, rv, ops);
+        if (!res.refused) rec = res.rec;
       }
     }
   }

@@ -14,13 +14,24 @@ export interface GifExport {
   readonly mode: Promise<'worker' | 'main'>;
 }
 export { GifCancelled, GifTooBig };
+export { milestone } from './progress';
+
+/** Injection points (ports) for tests: a fake Worker and a shorter startup timeout. */
+export interface GifDeps {
+  readonly createWorker?: () => Worker;
+  readonly startupTimeoutMs?: number;
+}
+
+/** Worker -> page messages are typed in `worker.ts`; kept here so the dialog never sees them. */
 
 /**
  * Export a GIF. The Worker path is used when module workers and OffscreenCanvas 2D exist;
  * otherwise (or if the Worker fails to start) the same pipeline runs on the main thread,
  * one frame per task, so the page stays responsive (docs/06 section 7).
  */
-export function exportGif(job: GifJob, onProgress: (done: number, total: number) => void): GifExport {
+export function exportGif(job: GifJob, onProgress: (done: number, total: number) => void, deps: GifDeps = {}): GifExport {
+  const makeWorker = deps.createWorker ?? (() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+  const startupMs = deps.startupTimeoutMs ?? config.gif.workerStartupMs;
   let cancelled = false;
   let worker: Worker | null = null;
   let abort: (() => void) | null = null;
@@ -47,16 +58,25 @@ export function exportGif(job: GifJob, onProgress: (done: number, total: number)
       let started = false;
       let w: Worker;
       try {
-        w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+        w = makeWorker();
       } catch {
         reject(new Error('unsupported'));
         return;
       }
       worker = w;
-      abort = () => reject(new GifCancelled());
+      // A Worker that never says `ready` (blocked, stuck loading) must not hang the dialog: use the main thread.
+      const startup = setTimeout(() => {
+        w.terminate();
+        reject(new Error('unsupported'));
+      }, startupMs);
+      abort = () => {
+        clearTimeout(startup);
+        reject(new GifCancelled());
+      };
       w.onmessage = (e: MessageEvent<WorkerOut>) => {
         const m = e.data;
         if (m.type === 'ready') {
+          clearTimeout(startup);
           started = true;
           setMode('worker');
           w.postMessage(job);
@@ -70,13 +90,14 @@ export function exportGif(job: GifJob, onProgress: (done: number, total: number)
         }
       };
       w.onerror = () => {
+        clearTimeout(startup);
         w.terminate();
         reject(new Error(started ? 'error' : 'unsupported'));
       };
     });
 
   const result = (async () => {
-    const hasWorker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
+    const hasWorker = deps.createWorker !== undefined || typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
     if (hasWorker) {
       try {
         return await viaWorker();

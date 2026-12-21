@@ -64,8 +64,8 @@ function corners(view: ViewKind): CourtShape[] {
 
 function spot(cx: number, cy: number, r: number, rightHalfOnly = false): CourtShape {
   return rightHalfOnly
-    ? { role: 'mark', pts: arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, 6), closed: true }
-    : { role: 'mark', pts: arc(cx, cy, r, 0, 2 * Math.PI, 12).slice(0, -1), closed: true };
+    ? { role: 'mark', pts: arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, config.court.halfMarkArcSegments), closed: true }
+    : { role: 'mark', pts: arc(cx, cy, r, 0, 2 * Math.PI, config.court.markArcSegments).slice(0, -1), closed: true };
 }
 
 /** All shapes of the court for one view, in canonical cm, drawing order. */

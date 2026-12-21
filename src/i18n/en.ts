@@ -58,6 +58,7 @@ export const en = {
   'gif.reason.tooLong': 'This recording lasts {total} s. A GIF can be at most {max} s (about {steps} steps). Merge or delete steps to download it.',
   'gif.creating': 'Creating GIF',
   'gif.progress': 'Frame {done} of {total}',
+  'gif.announce': 'Creating GIF, {percent} percent',
   'gif.keepOpen': 'Keep this tab open.',
   'gif.cancel': 'Cancel',
   'gif.ready': 'GIF ready, {size}',

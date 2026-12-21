@@ -54,17 +54,17 @@ export function renderFrame(ctx: Ctx2D, job: GifJob, t: number): void {
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, courtHeight, width, captionHeight);
   ctx.fillStyle = TOKENS.ink;
-  ctx.fillRect(0, courtHeight, width, 2);
+  ctx.fillRect(0, courtHeight, width, config.gif.captionRuleHeight);
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const caption = captionFor(job.steps, t);
   if (caption !== '') {
     ctx.font = `700 ${captionFontPx}px ${FONT_STACK}`;
     ctx.fillStyle = TOKENS.ink;
-    ctx.fillText(fit(ctx, caption, width - captionPad * 2), captionPad, courtHeight + 22);
+    ctx.fillText(fit(ctx, caption, width - captionPad * 2), captionPad, courtHeight + config.gif.captionBaseline);
   }
   ctx.font = `500 ${creditFontPx}px ${FONT_STACK}`;
   ctx.fillStyle = TOKENS.inkMuted;
   ctx.textAlign = 'right';
-  ctx.fillText(config.gif.credit, width - captionPad, courtHeight + captionHeight - 12);
+  ctx.fillText(config.gif.credit, width - captionPad, courtHeight + captionHeight - config.gif.creditBottomOffset);
 }

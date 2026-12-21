@@ -119,17 +119,37 @@ export function foldSteps(rec: Recording): readonly Step[] {
   return steps;
 }
 
+/**
+ * Replay a whole log once, linear in its length: the steps are carried along instead of being re-folded for every op.
+ * Returns the recording, or the first refusal (a log that does not replay cleanly). Same coalescing as `apply`.
+ */
+export function replay(initial: Layout, view: ViewKind, ops: readonly Op[]): { rec: Recording; refused?: Refusal } {
+  let steps: readonly Step[] = [];
+  const out: Op[] = [];
+  for (const op of ops) {
+    const r = applyOp(initial, steps, op);
+    if (r.refused) return { rec: { view, initial, ops: out }, refused: r.refused };
+    steps = r.steps;
+    pushOp(out, op);
+  }
+  return { rec: { view, initial, ops: out } };
+}
+
+/** Append, coalescing consecutive text edits of the same step (typing is one edit). */
+function pushOp(ops: Op[], op: Op): void {
+  const last = ops[ops.length - 1];
+  if (op.type === 'text' && last?.type === 'text' && last.index === op.index) {
+    ops[ops.length - 1] = { ...last, ...(op.title !== undefined ? { title: op.title } : {}), ...(op.description !== undefined ? { description: op.description } : {}) };
+  } else ops.push(op);
+}
+
 /** Try an operation; a refused one leaves the recording unchanged and says why. */
 export function apply(rec: Recording, op: Op): { rec: Recording; refused?: Refusal } {
   const r = applyOp(rec.initial, foldSteps(rec), op);
   if (r.refused) return { rec, refused: r.refused };
-  const last = rec.ops[rec.ops.length - 1];
-  if (op.type === 'text' && last?.type === 'text' && last.index === op.index) {
-    // Typing is one edit, not one op per keystroke: consecutive edits of the same step coalesce.
-    const merged: Op = { ...last, ...(op.title !== undefined ? { title: op.title } : {}), ...(op.description !== undefined ? { description: op.description } : {}) };
-    return { rec: { ...rec, ops: [...rec.ops.slice(0, -1), merged] } };
-  }
-  return { rec: { ...rec, ops: [...rec.ops, op] } };
+  const ops = [...rec.ops];
+  pushOp(ops, op);
+  return { rec: { ...rec, ops } };
 }
 
 export const isUndoable = (op: Op): boolean => op.type !== 'text';
