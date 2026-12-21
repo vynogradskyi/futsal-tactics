@@ -1,12 +1,14 @@
+import type { ReactNode } from 'react';
 import { t } from '@/i18n';
 import type { Playback } from './usePlayback';
 
 interface Props {
   readonly playback: Playback;
   readonly onClose: () => void;
+  readonly extra?: ReactNode;
 }
 
-export function PlaybackBar({ playback: pb, onClose }: Props) {
+export function PlaybackBar({ playback: pb, onClose, extra }: Props) {
   const secs = (ms: number) => (ms / 1000).toFixed(1);
   return (
     <div className="playback" role="group" aria-label={t('play.position')}>
@@ -21,6 +23,7 @@ export function PlaybackBar({ playback: pb, onClose }: Props) {
         onChange={(e) => pb.seek(Number(e.target.value))}
       />
       <span className="time" aria-hidden="true">{secs(pb.t)} / {secs(pb.total)}</span>
+      {extra}
       <button type="button" className="btn" onClick={onClose} data-testid="play-close">{t('play.close')}</button>
     </div>
   );

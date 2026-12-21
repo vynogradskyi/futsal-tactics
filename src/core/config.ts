@@ -107,6 +107,23 @@ export const config = {
     /** Download allowed up to 60 s = 0.5 s + 1.5 s x 39 (decision 21). */
     maxSeconds: 60,
     maxSteps: 39,
+    /** ONE frame for Full and Half: a 640 x 320 court area (2:1) plus a caption strip (DS 9.3, C-18, C-25). */
+    width: 640,
+    courtHeight: 320,
+    captionHeight: 58,
+    fps: 10,
+    /** Credit line in the strip; a constant until the product name exists (OQ-11). */
+    credit: 'Futsal Tactics Board',
+    /** Goal for a 30-step recording and the hard cap (STORY-034). */
+    targetBytes: 3 * 1024 * 1024,
+    hardCapBytes: 8 * 1024 * 1024,
+    /** Palette: exact most-frequent colours kept as they are, the rest median-cut. */
+    paletteExact: 64,
+    paletteSize: 255,
+    /** Caption and credit sizes in px. */
+    captionFontPx: 22,
+    creditFontPx: 12,
+    captionPad: 12,
   },
 
   colors: {

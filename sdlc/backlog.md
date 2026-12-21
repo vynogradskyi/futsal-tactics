@@ -424,7 +424,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 Previous, next, play or pause, scrub slider with time and `aria-valuetext`. Not yet: the current step title and description shown during playback.
 
 ### STORY-034 GIF feasibility spike
-Req D3, risk R1. Phase 1. PM P0. Status Ready. Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).
+Req D3, risk R1. Phase 1. PM P0. Status In progress (partial: desktop numbers only, no device verdict). Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).
 As the team we want to prove that a GIF of 30 steps is made on a mid-range phone within limits.
 AC:
 - Fonts: the GIF caption uses bundled Latin and Cyrillic fonts (subset, about 60 KB at most); determinism is asserted only for bundled glyphs; other scripts fall back to the system font and are not asserted.
@@ -432,8 +432,12 @@ AC:
 - Given a 30-step recording, then a GIF is produced on a device in a Web Worker in at most 20 s and at most 3 MB (hard cap 8 MB); result is written down (device, browser, time, size) and a go or no-go is recommended.
 - Rendering uses the same pure renderer as the board (fixed 640x320 court area).
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Pipeline built and measured on DESKTOP headless browsers only: a 30-step recording (B2-like, one piece moving per step) gives a 418 KB GIF in 0.8 s in Chromium and 427 KB in 1.4 s in WebKit (annotation of `tests/e2e/gif.spec.ts`, "AC-S034 desktop reference run"). That is far inside 20 s and 3 MB, but it is NOT the verdict the story asks for: the device run on the 10.5-inch iPad and the iPhone 17 Pro, the 11-piece benchmarks B1 to B4, the 39-step case and ten consecutive exports are the owner's (SP-1, STORY-125). The go or no-go is the owner's. No quality-reducing fallback (480 px, 8 fps, a lower step cap) was built or enabled.
+- Delta frames (only the changed rectangle, transparent index elsewhere) and a palette of exact frequent colours plus median cut make size small; the worst case is many pieces moving at once on the Wood plank texture and has not been measured yet.
+
 ### STORY-035 GIF generation
-Req D3. Phase 1. PM P0. Status Backlog. Depends STORY-034 (STORY-125 result), STORY-031. Order: 035, then 037, then 036. Splits 035-A (frame render), 035-B (Worker and encoder), 035-C (limits and message).
+Req D3. Phase 1. PM P0. Status On review (device verification pending). Depends STORY-034 (STORY-125 result), STORY-031. Order: 035, then 037, then 036. Splits 035-A (frame render), 035-B (Worker and encoder), 035-C (limits and message).
 As a user I want a GIF of my recording.
 AC (C-18, C-25, C-26):
 - Given steps, then a GIF is made in a Web Worker; ONE frame for Full and Half: court area 2:1 (640x320) plus a caption strip below it with the step title and a small credit line; the half court shows the half where Side 1 attacks; the UI stays responsive.
@@ -445,17 +449,30 @@ AC (C-18, C-25, C-26):
 - Acceptance tests: docs/03 AC-S035-*.
 Design: DS 9.3.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- 035-A encoder core, pure and tested in Node by decoding with `omggif`: own LZW (variable code size, clear on a full table), GIF89a writer with the loop-forever extension and sub-rectangle frames, palette (64 exact frequent colours plus median cut, index 255 transparent, deterministic), delta encoder with identical-frame merging (`src/gif/`).
+- 035-B frame renderer and pipeline: the same `buildScene` as the board painted with the Canvas2D painter (`src/render/canvas/paintScene.ts`), one 640 x 378 frame for Full and Half (640 x 320 court area, 2:1, plus a 58 px caption strip with `i/n Title`, empty when the step has no title, the description never drawn, and a credit line from `config.gif.credit`); frame delays from the shared `frameSchedule` (1 + 11n frames at 10 fps, delays sum exactly to 0.5 s + 1.5 s x n). Runs in a module Worker with `OffscreenCanvas`; if that is unavailable or fails to start, the same pipeline runs on the main thread one frame per task (built in the same task as the ADR asks).
+- 035-C length guard: "Animation N of 60 seconds" indicator, 39 steps enable the button, 40 disable it and show the real total (60.5 s) with the message of the story, undo or merge back re-enables it.
+- Tests: `tests/unit/gif.test.ts` (LZW with table resets, decode of every frame, deltas, merging, determinism AC-S035-8, property test on random animations), `tests/unit/timeline.test.ts` (schedule), `tests/e2e/gif.spec.ts` (AC-S035-1..6, 11, Worker used, file name generic).
+- NOT done and why: bundled Latin and Cyrillic fonts (`FONT_STACK` is `system-ui`, so AC-S035-8 determinism holds on one machine only, and Cyrillic relies on system fonts; needs a font subset chosen with the designer), golden frames per theme and view (AC-S035-7, with the designer's baseline), RTL titles (AC-S035-9), "with photos" (phase 3), half-court GIF is rendered through the same path but has no e2e.
+
 ### STORY-036 Download GIF button
-Req feedback 5. Phase 1. PM P0. Status Backlog. Depends STORY-035, STORY-037 (order 035, 037, 036; decision 22).
+Req feedback 5. Phase 1. PM P0. Status On review (device verification pending). Depends STORY-035, STORY-037 (order 035, 037, 036; decision 22).
 As a user I want a clearly visible "Download GIF" button.
 Share option (developer question 7; PM proposal, approved by default): on devices where the browser supports file sharing (`canShare`), the dialog also offers "Share / Save to Photos"; where it does not, only the download is shown.
 AC: Given a recording, then the button is visible on the board and playback (not hidden in a menu), disabled with a visible reason when there are no steps or when the recording is longer than 60 s (STORY-035; BD-06); works for a guest without login; file name is generic, no personal data. The downloaded GIF has the caption strip with the step title and the credit line (STORY-035, C-25); the credit text is a config constant until OQ-11 is decided.
 Design: DS 8.1, 9.3; [GIF modal].
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Download GIF is visible after Stop (review) and during playback, disabled with a visible reason when there are no steps or more than 39 steps, works for a guest, generic file name `tactic.gif`, and offers "Share or save to Photos" only where `navigator.canShare` accepts a file. Tests: `gif.spec.ts` (AC-S036). The preview image uses a blob URL: the production CSP in `firebase.json` already allows `img-src blob:` but `connect-src 'none'` and the worker need devops review before any deploy.
+
 ### STORY-037 GIF progress, cancel, limits
-Req D3. Phase 1. PM P1. Status Backlog. Depends STORY-035 (before STORY-036).
+Req D3. Phase 1. PM P1. Status On review (device verification pending). Depends STORY-035 (before STORY-036).
 AC: Given GIF creation, then a progress dialog "Creating GIF" shows percentage and Cancel; at over 8 MB the user gets a message and a suggestion to shorten; failure leaves the app intact.
 Design: [GIF modal].
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Progress dialog with a determinate bar and frame counter, Cancel terminates the Worker (or stops the main-thread loop between frames), a failure or an output over the 8 MB hard cap gives a message and a retry, the app stays intact. Tests: `gif.spec.ts` (AC-S037 cancel then export again). The over-8 MB path is covered by code (`GifTooBig`) but has no automated test (no fixture reaches 8 MB).
 
 ### STORY-038 Playback speed and loop on/off control (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless looping of playback and GIF is MVP (STORY-031, 035); this story is only the user-visible control. AC: Given playback and the GIF dialog, then speed 0.5x-2x and a loop on/off (and loop count) can be set; defaults stay as in MVP.

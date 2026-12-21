@@ -83,3 +83,6 @@ button:focus-visible, [role='button']:focus-visible, [role='radio']:focus-visibl
 
 /* Wide screens: the step panel sits beside the board (DS 7.5) */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) { .workspace { flex-direction: row; } .steps { width: 300px; max-height: none; flex: none; border-left: 1px solid #d9dde3; border-top: 0; } }
+.gif-dialog progress { width: 100%; height: 14px; }
+.gif-preview { display: block; max-width: 100%; height: auto; margin: 8px auto; border: 1px solid #d9dde3; }
+a.btn { text-decoration: none; }

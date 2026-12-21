@@ -64,3 +64,6 @@ export function themeCssVars(theme: BoardTheme): Record<string, string> {
     '--bezel-w': `${theme.bezelWidth}px`,
   };
 }
+
+/** Font stack for piece numbers and captions. A bundled face replaces it once fonts are added (STORY-035, determinism). */
+export const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

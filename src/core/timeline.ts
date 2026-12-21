@@ -64,3 +64,35 @@ export function keyframes(initial: Layout, steps: readonly Step[]): Layout[] {
 export function timeAfterStep(index: number): number {
   return index < 0 ? 0 : stepWindow(index).moveEnd;
 }
+
+export interface GifFrame {
+  /** Time (ms) whose positions the frame shows. */
+  readonly t: number;
+  /** How long the frame is shown, in centiseconds (GIF delay unit). */
+  readonly delayCs: number;
+}
+
+/**
+ * Frame schedule shared by the GIF encoder tests and the exporter: the timeline
+ * is cut into frame-sized intervals sampled at their midpoint; every hold is ONE
+ * frame (merged by construction) and each 1.0 s move gets fps frames, so n steps
+ * give 1 + 11n frames at 10 fps. Delays are exact and sum to totalMs.
+ */
+export function frameSchedule(stepCount: number, fps: number): GifFrame[] {
+  const frameMs = 1000 / fps;
+  const total = totalMs(stepCount);
+  const frames: { t: number; ms: number; key: string }[] = [];
+  const n = Math.ceil(total / frameMs - 1e-9);
+  for (let j = 0; j < n; j++) {
+    const a = j * frameMs;
+    const b = Math.min(total, (j + 1) * frameMs);
+    const ts = (a + b) / 2;
+    const idx = stepIndexAt(ts, stepCount);
+    const holding = idx < 0 || ts >= stepWindow(idx).moveEnd;
+    const key = holding ? `h${idx}` : `m${j}`;
+    const last = frames[frames.length - 1];
+    if (last && last.key === key) last.ms += b - a;
+    else frames.push({ t: ts, ms: b - a, key });
+  }
+  return frames.map((f) => ({ t: f.t, delayCs: Math.round(f.ms / 10) }));
+}

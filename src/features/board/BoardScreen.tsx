@@ -6,12 +6,15 @@ import { positionsAt } from '@/core/timeline';
 import type { PieceId, Point, ThemeKey } from '@/core/types';
 import { canUndo } from '@/core/recording';
 import { createViewport } from '@/core/viewport';
+import { totalSeconds } from '@/core/config';
+import type { GifJob } from '@/gif';
 import { localBoardStore } from '@/adapters/boardStore';
 import { localSettingsStore } from '@/adapters/settingsStore';
 import { t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { GifDialog } from './GifDialog';
 import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
@@ -29,6 +32,7 @@ export function BoardScreen() {
   const [theme, setThemeState] = useState<ThemeKey>(() => settingsStore.load().theme);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | null>(null);
+  const [gifJob, setGifJob] = useState<GifJob | null>(null);
 
   const areaRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -110,7 +114,7 @@ export function BoardScreen() {
   };
 
   // The background is inert while a dialog is open (focus and screen readers stay in the dialog).
-  const modalOpen = settingsOpen || confirm !== null;
+  const modalOpen = settingsOpen || confirm !== null || gifJob !== null;
   useEffect(() => {
     const el = appRef.current?.querySelectorAll<HTMLElement>('.topbar, .workspace');
     el?.forEach((n) => (modalOpen ? n.setAttribute('inert', '') : n.removeAttribute('inert')));
@@ -124,6 +128,18 @@ export function BoardScreen() {
   const hasRec = recording || mode === 'review' || playing;
   const boardLocked = settingsOpen || mode === 'review' || playing;
   const nearLimit = steps.length >= config.recording.warnSteps;
+  const gifSeconds = totalSeconds(steps.length);
+  const gifTooLong = steps.length > config.gif.maxSteps;
+  const gifReason = steps.length === 0 ? t('gif.reason.noSteps') : gifTooLong ? t('gif.reason.tooLong', { total: gifSeconds, max: config.gif.maxSeconds, steps: config.gif.maxSteps }) : null;
+  const startGif = () => {
+    if (!session.rec || gifReason) return;
+    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk') });
+  };
+  const gifButton = hasRec ? (
+    <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={startGif} data-testid="gif-button">
+      {t('gif.download')}
+    </button>
+  ) : null;
 
   const onRecord = () => (mode === 'review' ? setConfirm('record') : dispatch({ type: 'startRecording' }));
   const dismiss = useCallback(() => dispatch({ type: 'dismissNotice' }), []);
@@ -171,8 +187,11 @@ export function BoardScreen() {
                 <button type="button" className="btn" onClick={() => setConfirm('discard')} data-testid="discard">{t('rec.discard')}</button>
               </>
             ) : null}
+            {!recording && !playing ? gifButton : null}
             {hasRec ? <span className="count" data-testid="step-count">{t('rec.steps', { count: steps.length })}</span> : null}
+            {hasRec && steps.length > 0 ? <span className="count" data-testid="gif-length">{t('gif.length', { seconds: gifSeconds, max: config.gif.maxSeconds })}</span> : null}
           </div>
+          {hasRec && gifReason && steps.length > 0 ? <p className="warn" id="gif-reason" role="status" data-testid="gif-reason">{gifReason}</p> : null}
           {nearLimit && recording ? <p className="warn" role="status">{t('rec.warnNearLimit', { count: steps.length, max: config.recording.maxSteps })}</p> : null}
 
           <main className="board-area" ref={areaRef}>
@@ -186,7 +205,7 @@ export function BoardScreen() {
               </div>
             ) : null}
           </main>
-          {playing ? <PlaybackBar playback={playback} onClose={() => dispatch({ type: 'closePlayback' })} /> : null}
+          {playing ? <PlaybackBar playback={playback} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
         </div>
 
         {hasRec ? (
@@ -201,6 +220,7 @@ export function BoardScreen() {
       </div>
 
       <Toast notice={session.notice} onDone={dismiss} />
+      {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog

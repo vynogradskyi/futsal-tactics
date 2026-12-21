@@ -1,7 +1,7 @@
 import { memo, type CSSProperties, type ReactElement } from 'react';
 import type { Item, PieceNode } from '../scene/types';
+import { FONT_STACK } from '../tokens';
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 function styleAttrs(it: { fill?: string; stroke?: string; width?: number; dash?: readonly number[]; opacity?: number }) {
   return {
@@ -32,7 +32,7 @@ export function itemToSvg(it: Item, key: number): ReactElement {
       return (
         <text
           key={key} x={it.x} y={it.y} textAnchor="middle" dominantBaseline="central" fill={it.fill}
-          style={{ font: `${it.weight} ${it.size}px ${FONT}`, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' } as CSSProperties}
+          style={{ font: `${it.weight} ${it.size}px ${FONT_STACK}`, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' } as CSSProperties}
         >
           {it.text}
         </text>

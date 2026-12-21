@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { config, totalSeconds } from '@/core/config';
 import { DEFAULT_LAYOUTS } from '@/core/pieces';
 import { apply, foldSteps, newRecording, positionsAfter, type Op } from '@/core/recording';
-import { keyframes, positionsAt, stepIndexAt, stepWindow, totalMs } from '@/core/timeline';
+import { frameSchedule, keyframes, positionsAt, stepIndexAt, stepWindow, totalMs } from '@/core/timeline';
 
 const initial = DEFAULT_LAYOUTS.full;
 const mv = (piece: 's1-1' | 's1-2' | 'ball', x: number, y: number, mode: 'newStep' | 'addToStep' = 'newStep'): Op => ({ type: 'move', piece, to: { x, y }, mode });
@@ -71,5 +71,30 @@ describe('positionsAt (AC-S031-1, 2, 5)', () => {
     const p = positionsAt(initial, s, 1000); // half way
     expect(p['s1-1'].x).toBeCloseTo((initial['s1-1'].x + 1000) / 2, 6);
     expect(p['ball'].x).toBeCloseTo((initial['ball'].x + 2400) / 2, 6);
+  });
+});
+
+describe('frameSchedule (AC-S035-3)', () => {
+  it('delays sum to the total duration exactly and frames are 1 + 11n at 10 fps', () => {
+    for (const n of [0, 1, 2, 30, 39]) {
+      const f = frameSchedule(n, config.gif.fps);
+      expect(f.reduce((a, x) => a + x.delayCs, 0) * 10).toBe(totalMs(n));
+      expect(f).toHaveLength(1 + 11 * n);
+    }
+  });
+
+  it('every hold is one frame of the exact length; the first frame is the opening hold', () => {
+    const f = frameSchedule(2, 10);
+    expect(f[0]).toEqual({ t: 50, delayCs: 50 });
+    // step 1: ten moving frames of 10 cs, then a 50 cs hold
+    expect(f.slice(1, 11).every((x) => x.delayCs === 10)).toBe(true);
+    expect(f[11]!.delayCs).toBe(50);
+  });
+
+  it('moving frames sample the interval midpoints inside the move window', () => {
+    const f = frameSchedule(1, 10);
+    expect(f[1]!.t).toBe(550);
+    expect(f[10]!.t).toBe(1450);
+    expect(f[11]!.t).toBeGreaterThanOrEqual(stepWindow(0).moveEnd);
   });
 });
