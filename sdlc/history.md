@@ -25,3 +25,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-006 Half court switch, schematic marker, true-circle spots, Half GIF verified
 2026-12-21 STORY-007 Per-view layouts, first entry into Half with Undo toast, generic undo offer
 2026-12-21 STORY-008 Reset per view with confirm for steps, 8 s Undo, disabled while recording and playback
+2026-12-21 STORY-009 Piece labels: number and name editor, Labels setting, goalkeeper role move, persisted look

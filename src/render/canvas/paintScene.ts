@@ -56,7 +56,8 @@ export function paintItems(ctx: Ctx2D, items: readonly Item[]): void {
         ctx.font = `${it.weight} ${it.size}px ${FONT_STACK}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(it.text, it.x, it.y);
+        if (it.maxWidth !== undefined) ctx.fillText(it.text, it.x, it.y, it.maxWidth);
+        else ctx.fillText(it.text, it.x, it.y);
         break;
     }
     ctx.restore();

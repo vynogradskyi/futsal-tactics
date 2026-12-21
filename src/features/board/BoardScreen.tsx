@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { config } from '@/core/config';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
 import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
-import type { PieceId, Point, ThemeKey } from '@/core/types';
+import type { LabelMode, PieceId, Point, ThemeKey } from '@/core/types';
 import { canUndo } from '@/core/recording';
-import { createViewport } from '@/core/viewport';
+import { createViewport, pieceDiameter } from '@/core/viewport';
 import { totalSeconds } from '@/core/config';
 import type { GifJob } from '@/gif';
 import { localBoardStore } from '@/adapters/boardStore';
-import { localSettingsStore } from '@/adapters/settingsStore';
+import { localSettingsStore, type Settings } from '@/adapters/settingsStore';
 import { t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
 import { PositionsPanel } from '../presets/PositionsPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { PiecePopover } from './PiecePopover';
+import { pieceLabel } from './pieceLabel';
 import { GifDialog } from './GifDialog';
 import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
@@ -29,13 +31,17 @@ import { useElementSize } from './useElementSize';
 import { useMediaQuery } from './useMediaQuery';
 
 const settingsStore = localSettingsStore();
+const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
 const boardStore = localBoardStore();
 
 export function BoardScreen() {
   const [session, dispatch] = useReducer(reduce, undefined, () => boardStore.load() ?? initialSession());
   const [selected, setSelected] = useState<PieceId | null>(null);
   const [dragId, setDragId] = useState<PieceId | null>(null);
-  const [theme, setThemeState] = useState<ThemeKey>(() => settingsStore.load().theme);
+  const [settings, setSettings] = useState<Settings>(() => settingsStore.load());
+  const { theme, labels } = settings;
+  // The piece whose editor is open (STORY-009); `viaKey` is true when it was opened from the keyboard.
+  const [editing, setEditing] = useState<{ id: PieceId; viaKey: boolean } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
@@ -123,10 +129,12 @@ export function BoardScreen() {
     return () => window.removeEventListener('beforeunload', onBefore);
   }, [unsaved]);
 
-  const setTheme = (k: ThemeKey) => {
-    setThemeState(k);
-    settingsStore.save({ theme: k });
+  const changeSettings = (next: Settings) => {
+    setSettings(next);
+    settingsStore.save(next);
   };
+  const setTheme = (k: ThemeKey) => changeSettings({ ...settings, theme: k });
+  const setLabels = (m: LabelMode) => changeSettings({ ...settings, labels: m });
 
   // The background is inert while a dialog is open (focus and screen readers stay in the dialog).
   const locked = presetsLocked(session);
@@ -173,7 +181,7 @@ export function BoardScreen() {
   const gifReason = steps.length === 0 ? t('gif.reason.noSteps') : gifTooLong ? t('gif.reason.tooLong', { total: gifSeconds, max: config.gif.maxSeconds, steps: config.gif.maxSteps }) : null;
   const startGif = () => {
     if (!session.rec || gifReason) return;
-    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk') });
+    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, labels });
   };
   const gifButton = hasRec ? (
     <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={startGif} data-testid="gif-button">
@@ -208,6 +216,44 @@ export function BoardScreen() {
   // Reset (STORY-008): nothing recorded resets at once with an Undo; a finished recording asks first and names its steps; recording and playback refuse.
   const resetBlocked = recording || playing;
   const onReset = () => (mode === 'review' ? setConfirm('reset') : dispatch({ type: 'reset' }));
+  // Selecting a piece opens its label editor (a tap, or Enter, Space or F2); the ball has no label.
+  const onSelect = useCallback((id: PieceId | null, via?: 'key') => {
+    setSelected(id);
+    setEditing(id && id !== 'ball' ? { id, viaKey: via === 'key' } : null);
+  }, []);
+  const editInfo = editing ? session.board.look.pieces.find((p) => p.id === editing.id) : undefined;
+  const [anchor, setAnchor] = useState<{ x: number; y: number; r: number; areaHeight: number } | null>(null);
+  const editingId = editing?.id;
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    const svg = area?.querySelector('svg.board-svg');
+    if (!editingId || !area || !svg || boardLocked) {
+      setAnchor(null);
+      return;
+    }
+    const a = area.getBoundingClientRect();
+    const b = svg.getBoundingClientRect();
+    const c = viewport.toScreen(layout[editingId]);
+    const x = b.left - a.left + c.x;
+    const y = b.top - a.top + c.y;
+    setAnchor({ x, y, r: pieceDiameterOf(viewport) / 2 + config.layout.popoverGap, areaHeight: a.height });
+  }, [editingId, viewport, layout, boardLocked, size.width, size.height]);
+  const editor =
+    editing && editInfo && anchor && !boardLocked ? (
+      <PiecePopover
+        key={editing.id} info={editInfo} label={pieceLabel(editInfo)} anchor={anchor} locked={recording} focusField={editing.viaKey}
+        onCommit={(v) => {
+          if (v.number !== editInfo.number || v.name !== editInfo.name) dispatch({ type: 'editLabel', id: editing.id, number: v.number, name: v.name });
+        }}
+        onGoalkeeper={() => dispatch({ type: 'setGoalkeeper', id: editing.id })}
+        onClose={() => {
+          setEditing(null);
+          setSelected(null);
+          (document.querySelector(`[data-piece="${editing.id}"]`) as HTMLElement | null)?.focus();
+        }}
+      />
+    ) : null;
+
   const onRecord = () => (mode === 'review' ? setConfirm('record') : dispatch({ type: 'startRecording' }));
   const dismiss = useCallback(() => dispatch({ type: 'dismissNotice' }), []);
 
@@ -286,11 +332,18 @@ export function BoardScreen() {
               <div className={`frame${recording ? ' recording' : ''}`} style={{ padding: framePad }}>
                 <SvgBoard
                   viewport={viewport} theme={theme} layout={layout} order={order} selected={selected}
-                  onSelect={setSelected} onMove={onMove} disabled={boardLocked}
-                  onTooShort={() => dispatch({ type: 'tooShort' })} onDragStart={setDragId} onDragEnd={() => setDragId(null)}
+                  pieces={session.board.look.pieces} labels={labels}
+                  onSelect={onSelect} onMove={onMove} disabled={boardLocked}
+                  onTooShort={() => dispatch({ type: 'tooShort' })}
+                  onDragStart={(id) => {
+                    setDragId(id);
+                    setEditing(null); // a drag never opens the editor and closes an open one (AC-S009-5)
+                  }}
+                  onDragEnd={() => setDragId(null)}
                 />
               </div>
             ) : null}
+            {editor}
           </main>
           {playing ? <PlaybackBar playback={playback} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
         </div>
@@ -316,7 +369,7 @@ export function BoardScreen() {
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
-      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
           title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}

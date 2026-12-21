@@ -1,7 +1,7 @@
 import { config } from '@/core/config';
 import type { Step } from '@/core/recording';
 import { positionsAt, stepIndexAt } from '@/core/timeline';
-import type { Layout, ThemeKey, ViewKind } from '@/core/types';
+import type { LabelMode, Layout, PieceInfo, ThemeKey, ViewKind } from '@/core/types';
 import { createViewport } from '@/core/viewport';
 import { paintScene, type Ctx2D } from '@/render/canvas/paintScene';
 import { buildScene } from '@/render/scene/buildScene';
@@ -15,6 +15,9 @@ export interface GifJob {
   readonly steps: readonly Step[];
   readonly side1Color?: string;
   readonly side2Color?: string;
+  /** Numbers, names and goalkeepers as on the board, and what to show on the pieces. */
+  readonly pieces?: readonly PieceInfo[];
+  readonly labels?: LabelMode;
   /** Text of the goalkeeper badge (from the catalogue). */
   readonly gkBadge: string;
 }
@@ -44,6 +47,7 @@ export function renderFrame(ctx: Ctx2D, job: GifJob, t: number): void {
     viewport: vp, theme: job.theme, layout: positionsAt(job.initial, job.steps, t), gkBadge: job.gkBadge,
     ...(job.side1Color ? { side1Color: job.side1Color } : {}),
     ...(job.side2Color ? { side2Color: job.side2Color } : {}),
+    ...(job.pieces ? { pieces: job.pieces } : {}), ...(job.labels ? { labels: job.labels } : {}),
   });
   // Court area: the margin colour fills the 640 x 320 box, the scene is centred in it.
   ctx.fillStyle = theme.margin;

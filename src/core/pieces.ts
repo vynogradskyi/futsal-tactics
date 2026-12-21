@@ -9,11 +9,11 @@ export const PIECE_IDS: readonly PieceId[] = [
 
 /** Default identity: GK is number 1, field players 2 to 5 (DS 4.2). */
 export const PIECES: readonly PieceInfo[] = PIECE_IDS.map((id): PieceInfo => {
-  if (id === 'ball') return { id, kind: 'ball', gk: false, number: '' };
+  if (id === 'ball') return { id, kind: 'ball', gk: false, number: '', name: '' };
   const side = id.startsWith('s1') ? 1 : 2;
   const gk = id.endsWith('gk');
   const idx = gk ? 1 : Number(id.slice(-1)) + 1;
-  return { id, kind: 'player', side, gk, number: String(idx) };
+  return { id, kind: 'player', side, gk, number: String(idx), name: '' };
 });
 
 const byId = new Map<PieceId, PieceInfo>(PIECES.map((p) => [p.id, p]));

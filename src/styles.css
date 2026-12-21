@@ -127,3 +127,17 @@ a.btn { text-decoration: none; }
 .view-radio[aria-checked='true'] { background: #e7efff; border-color: var(--accent); font-weight: 600; position: relative; }
 .view-radio[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
 .schematic { color: var(--ink-muted); font-size: 0.85rem; font-style: italic; }
+
+/* Labels (STORY-009) */
+.label-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.label-mode[aria-checked='true'] { background: #e7efff; border-color: var(--accent); font-weight: 600; }
+.board-area { position: relative; }
+.piece-popover { position: absolute; z-index: 3; left: clamp(140px, var(--px), calc(100% - 140px)); top: var(--py); transform: translateX(-50%); width: 264px; max-width: calc(100% - 16px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid #c9ced6; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
+.pop-title { margin: 0; font-weight: 700; font-size: 0.9rem; }
+.pop-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.pop-field input { font: inherit; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; min-height: 44px; }
+.pop-field small { color: var(--ink-muted); align-self: flex-end; }
+.piece-popover .note { margin: 0; }
+@media (max-width: 599px) and (orientation: portrait) {
+  .piece-popover { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; }
+}

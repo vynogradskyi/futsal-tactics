@@ -30,6 +30,11 @@ export interface PieceInfo {
   readonly gk: boolean;
   /** Shirt number shown in the disc; the ball has none. */
   readonly number: string;
+  /** Optional short name, shown in a pill under the disc. Board-only: never stored in a saved tactic (decision 22). */
+  readonly name: string;
 }
+
+/** What the pieces show: nothing, the shirt number, or the number plus the name (viewer preference, DS 4.2). */
+export type LabelMode = 'numbers' | 'numbersNames' | 'none';
 
 export type Layout = Readonly<Record<PieceId, Point>>;

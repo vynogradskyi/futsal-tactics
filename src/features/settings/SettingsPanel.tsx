@@ -1,20 +1,24 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { ThemeKey } from '@/core/types';
+import type { LabelMode, ThemeKey } from '@/core/types';
 import { t } from '@/i18n';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
 
 interface Props {
   readonly theme: ThemeKey;
   readonly onTheme: (k: ThemeKey) => void;
+  readonly labels: LabelMode;
+  readonly onLabels: (m: LabelMode) => void;
   readonly onClose: () => void;
 }
 
-/** Settings shell with the board theme as the single place to choose it (decision 12, STORY-013/017). */
-export function SettingsPanel({ theme, onTheme, onClose }: Props) {
+const LABEL_MODES: readonly LabelMode[] = ['numbers', 'numbersNames', 'none'];
+
+/** Settings: labels and the board theme (the one place to choose it, decision 12, STORY-013/017/009). */
+export function SettingsPanel({ theme, onTheme, labels, onLabels, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+    ref.current?.querySelector<HTMLElement>('[data-close-settings]')?.focus();
     return () => prev?.focus();
   }, []);
 
@@ -59,10 +63,32 @@ export function SettingsPanel({ theme, onTheme, onClose }: Props) {
       <div ref={ref} className="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" onKeyDown={onKey}>
         <div className="settings-head">
           <h2 id="settings-title">{t('settings.title')}</h2>
-          <button type="button" className="icon-btn" aria-label={t('settings.close')} onClick={onClose}>
+          <button type="button" className="icon-btn" data-close-settings aria-label={t('settings.close')} onClick={onClose}>
             <span aria-hidden="true">×</span>
           </button>
         </div>
+        <section aria-labelledby="labels-title">
+          <h3 id="labels-title">{t('settings.labels.title')}</h3>
+          <div role="radiogroup" aria-labelledby="labels-title" className="label-modes">
+            {LABEL_MODES.map((m) => (
+              <button
+                key={m} type="button" role="radio" data-labels={m} aria-checked={labels === m} tabIndex={labels === m ? 0 : -1}
+                className="btn label-mode" onClick={() => onLabels(m)}
+                onKeyDown={(e) => {
+                  const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+                  if (!d) return;
+                  e.preventDefault();
+                  const next = LABEL_MODES[(LABEL_MODES.indexOf(m) + d + LABEL_MODES.length) % LABEL_MODES.length]!;
+                  onLabels(next);
+                  requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-labels="${next}"]`)?.focus());
+                }}
+              >
+                {t(`settings.labels.${m}`)}
+              </button>
+            ))}
+          </div>
+          <p className="note">{t('settings.labels.note')}</p>
+        </section>
         <section aria-labelledby="theme-title">
           <h3 id="theme-title">{t('settings.theme.title')}</h3>
           <div role="radiogroup" aria-labelledby="theme-title" className="theme-cards">

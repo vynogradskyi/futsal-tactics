@@ -203,7 +203,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Not built: Ctrl/Cmd+Z as a second way to take the Reset Undo (DS 6.7); the 200 ms glide home (pieces jump, as with presets).
 
 ### STORY-009 Labels: numbers and names, label editing
-Req A9. Phase 1. PM P1. Status Backlog. Depends STORY-002.
+Req A9. Phase 1. PM P1. Status On review. Depends STORY-002.
 As a user I want shirt numbers (and optionally names) on pieces.
 AC:
 - Goalkeeper toggle (GK marking of a piece) lives in this story, in the same popover (developer question; PM proposal).
@@ -212,6 +212,12 @@ AC:
 - Given a piece tapped, then a popover lets me edit its number (a text field, up to 3 characters; digits are not enforced, C-21) and its short name (up to 12 chars); over-limit input is blocked with a message.
 - Labels stay legible on all three themes (contrast, DS 11).
 Design: DS 4.4, 6.6.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Look model: `Look` (`src/core/look.ts`) holds the shirt number, optional name and goalkeeper flag of every piece; it is part of `BoardState`, shared by Full and Half, and untouched by Reset, presets and court switches (unit test AC-S008-4). `editLabel` normalises text (control characters stripped, length counted in grapheme clusters: number up to 3, name up to 12, empty or whitespace-only number returns the default number). `setGoalkeeper` moves the role inside the side, so each side keeps exactly one (property-tested).
+- UI: tap (or Enter, Space, F2) on a player opens `PiecePopover` (number, name with counters "2/3", "11/12", Goalkeeper toggle, Done, Cancel); over-limit input is cut and says "Up to 3 characters." Enter confirms, Escape cancels and returns focus to the piece; a drag never opens it and closes an open one; the ball has no label. While recording the fields and toggle are disabled with a reason. Settings has a "Labels" radio group (Numbers, Numbers and names, None) stored in `futsal.settings`; the board, the accessible names ("Side 1 player 10, Pat"), the preset-independent scene and the GIF job all follow it. Name pill and number are drawn by `pieceItems` (text items can carry `maxWidth`, honoured by the SVG painter via `textLength` and by Canvas via `fillText` maxWidth).
+- Persistence: the look is stored in `futsal.board` (`board.look`) and re-validated field by field on load (old snapshots without it read as the default look; two goalkeepers or none are repaired).
+- Tests: `tests/unit/labels.test.ts` (AC-S009-1..4, 6, AC-S008-4, ZWJ and combining marks, hostile strings, properties, scene modes, pill width, persistence, settings parse) and e2e `labels.spec.ts` (AC-S009-1..6, keyboard, goalkeeper move, markup shown as literal text). Commands: `npm run check`, `npm run test:e2e` (Chromium and WebKit). Not verified: real iPad and iPhone passes; the contrast of labels on all themes is covered by STORY-014 AC-S014-5.
 
 ### STORY-010 Ball always distinct
 Req B2. Phase 1. PM P1. Status Backlog. Depends STORY-002.

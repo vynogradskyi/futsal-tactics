@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { config } from '@/core/config';
 import { classifyDrag, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
-import { boundsOf, pieceInfo } from '@/core/pieces';
-import type { Layout, PieceId, Point, ThemeKey } from '@/core/types';
+import { boundsOf, PIECES } from '@/core/pieces';
+import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
 import type { Viewport } from '@/core/viewport';
 import { t } from '@/i18n';
 import { buildCourt, buildPieces } from '@/render/scene/buildScene';
 import type { PieceNode } from '@/render/scene/types';
 import { CourtSvg, PieceBody, pieceTransform } from '@/render/svg/SceneSvg';
 import { THEMES, TOKENS } from '@/render/tokens';
+import { pieceLabel } from './pieceLabel';
 
 export interface SvgBoardProps {
   readonly viewport: Viewport;
@@ -17,7 +18,11 @@ export interface SvgBoardProps {
   /** Back to front; the caller puts the piece being dragged last. */
   readonly order: readonly PieceId[];
   readonly selected: PieceId | null;
-  readonly onSelect: (id: PieceId | null) => void;
+  /** `key` when the selection came from the keyboard (Enter, Space or F2), so the editor can take focus. */
+  readonly onSelect: (id: PieceId | null, via?: 'key') => void;
+  /** Piece identities (numbers, names, goalkeepers) and what to show on them. */
+  readonly pieces?: readonly PieceInfo[];
+  readonly labels?: LabelMode;
   /** A drag that counts as a move; `to` is a float court position and the caller commits (rounds) it. */
   readonly onMove: (id: PieceId, to: Point) => void;
   /** A drag past the start threshold but under the move threshold: the piece returned, nothing recorded. */
@@ -69,10 +74,11 @@ export function SvgBoard(p: SvgBoardProps) {
     () =>
       buildPieces({
         viewport: vp, theme: p.theme, layout: p.layout, order: p.order, selected: p.selected, gkBadge: t('piece.badge.gk'),
+        ...(p.pieces ? { pieces: p.pieces } : {}), ...(p.labels ? { labels: p.labels } : {}),
         ...(p.sideColors?.s1 ? { side1Color: p.sideColors.s1 } : {}),
         ...(p.sideColors?.s2 ? { side2Color: p.sideColors.s2 } : {}),
       }),
-    [vp, p.theme, p.layout, p.order, p.selected, p.sideColors],
+    [vp, p.theme, p.layout, p.order, p.selected, p.sideColors, p.pieces, p.labels],
   );
   const nodes = useRef(pieces);
   nodes.current = pieces;
@@ -203,9 +209,9 @@ export function SvgBoard(p: SvgBoardProps) {
   };
 
   const onKeyDown = (e: KeyboardEvent<SVGGElement>, id: PieceId) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2') {
       e.preventDefault();
-      p.onSelect(p.selected === id ? null : id);
+      p.onSelect(p.selected === id && e.key !== 'F2' ? null : id, 'key');
     }
   };
 
@@ -231,11 +237,8 @@ export function SvgBoard(p: SvgBoardProps) {
       <rect width={vp.width} height={vp.height} fill={THEMES[p.theme].margin} />
       <CourtSvg items={court} />
       {pieces.map((node) => {
-        const info = pieceInfo(node.id);
-        const label =
-          info.kind === 'ball'
-            ? t('piece.ball')
-            : t(info.gk ? 'piece.goalkeeper' : 'piece.player', { side: info.side ?? 1, number: info.number });
+        const info = (p.pieces ?? PIECES).find((x) => x.id === node.id) ?? PIECES[0]!;
+        const label = pieceLabel(info);
         const ring = node.hitRadius / node.scale - config.layout.focusInset;
         return (
           <g

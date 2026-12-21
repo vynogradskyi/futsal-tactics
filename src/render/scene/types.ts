@@ -22,6 +22,8 @@ export type Item =
       readonly size: number;
       readonly weight: number;
       readonly fill: string;
+      /** Longest the drawn text may be (px in the item's own space): wider text is squeezed to fit, never wrapped or cut. */
+      readonly maxWidth?: number;
     };
 
 export interface PieceNode {

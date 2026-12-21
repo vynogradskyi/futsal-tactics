@@ -1,3 +1,4 @@
+import { defaultLook, type Look } from './look';
 import { boundsOf, clampToView, cloneLayout, DEFAULT_LAYOUTS, PIECE_IDS } from './pieces';
 import type { Layout, PieceId, Point, ViewKind } from './types';
 
@@ -10,6 +11,8 @@ export interface BoardState {
   readonly layouts: { readonly full: Layout; readonly half: Layout | null };
   /** Back to front, without the ball (the ball is always on top). */
   readonly order: readonly PieceId[];
+  /** Numbers, names and goalkeepers: the same on both views, untouched by Reset and presets. */
+  readonly look: Look;
 }
 
 export function initialBoard(): BoardState {
@@ -17,6 +20,7 @@ export function initialBoard(): BoardState {
     view: 'full',
     layouts: { full: cloneLayout(DEFAULT_LAYOUTS.full), half: null },
     order: Object.keys(DEFAULT_LAYOUTS.full).filter((id) => id !== 'ball') as PieceId[],
+    look: defaultLook(),
   };
 }
 

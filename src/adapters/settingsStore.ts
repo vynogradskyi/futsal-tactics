@@ -1,26 +1,29 @@
 import { config } from '@/core/config';
-import type { ThemeKey } from '@/core/types';
+import type { LabelMode, ThemeKey } from '@/core/types';
 
 /** Per-viewer settings; never part of a tactic (DS 2.6). */
 export interface Settings {
   readonly theme: ThemeKey;
+  /** What the pieces show (STORY-009): a viewer choice, not part of a tactic. */
+  readonly labels: LabelMode;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'wood' };
+export const DEFAULT_SETTINGS: Settings = { theme: 'wood', labels: 'numbers' };
 
 export interface SettingsStore {
   load(): Settings;
   save(s: Settings): void;
 }
 
+const isLabels = (v: unknown): v is LabelMode => v === 'numbers' || v === 'numbersNames' || v === 'none';
 const isTheme = (v: unknown): v is ThemeKey => v === 'wood' || v === 'white' || v === 'blue';
 
 /** Parse defensively: anything unknown falls back to the defaults. */
 export function parseSettings(raw: string | null): Settings {
   if (!raw) return DEFAULT_SETTINGS;
   try {
-    const o = JSON.parse(raw) as { theme?: unknown };
-    return { theme: isTheme(o.theme) ? o.theme : DEFAULT_SETTINGS.theme };
+    const o = JSON.parse(raw) as { theme?: unknown; labels?: unknown };
+    return { theme: isTheme(o.theme) ? o.theme : DEFAULT_SETTINGS.theme, labels: isLabels(o.labels) ? o.labels : DEFAULT_SETTINGS.labels };
   } catch {
     return DEFAULT_SETTINGS;
   }

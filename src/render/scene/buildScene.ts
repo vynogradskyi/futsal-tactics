@@ -1,7 +1,7 @@
 import { config } from '@/core/config';
 import { courtShapes, type CourtShape } from '@/core/court';
 import { PIECES, PIECE_IDS, pieceInfo } from '@/core/pieces';
-import type { Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
+import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
 import type { Viewport } from '@/core/viewport';
 import { pieceDiameter } from '@/core/viewport';
 import { THEMES, TOKENS } from '../tokens';
@@ -21,8 +21,10 @@ export interface SceneInput {
   readonly selected?: PieceId | null;
   /** Back-to-front order of non-ball pieces; defaults to the canonical order. */
   readonly order?: readonly PieceId[];
-  /** Piece identities (numbers); defaults to the standard set. */
+  /** Piece identities (numbers, names, goalkeepers); defaults to the standard set. */
   readonly pieces?: readonly PieceInfo[];
+  /** What the pieces show; defaults to the shirt number. */
+  readonly labels?: LabelMode;
   /** Text of the goalkeeper badge (a UI string, so the caller supplies it from the catalogue). */
   readonly gkBadge: string;
 }
@@ -102,7 +104,7 @@ export function buildPieces(input: SceneInput): PieceNode[] {
     return {
       id, x: s.x, y: s.y, scale, selected,
       hitRadius: Math.max(config.layout.minHitRadius, outer * scale + config.piece.hitPadding),
-      items: pieceItems(info, colors, selected, input.gkBadge),
+      items: pieceItems(info, colors, selected, input.gkBadge, input.labels),
     };
   });
 }

@@ -1,3 +1,4 @@
+import { editLabel, setGoalkeeper } from './look';
 import { commitMove, currentLayout, enterView, initialBoard, resetView, type BoardState } from './board';
 import { clampToView } from './pieces';
 import { presetById, presetLayout, type Preset, type PresetId } from './presets';
@@ -21,6 +22,7 @@ export type Notice =
   | { readonly kind: 'presetOtherCourt' }
   | { readonly kind: 'viewBlocked' }
   | { readonly kind: 'resetBlocked'; readonly why: 'recording' | 'playing' }
+  | { readonly kind: 'labelsLocked' }
   | { readonly kind: 'storage' };
 
 /** The session as it was before an action that offers an Undo. */
@@ -73,6 +75,8 @@ export type Intent =
   | { readonly type: 'viewRefused' }
   | { readonly type: 'applyPreset'; readonly id: PresetId; readonly mirrored: boolean }
   | { readonly type: 'presetsRefused' }
+  | { readonly type: 'editLabel'; readonly id: PieceId; readonly number?: string; readonly name?: string }
+  | { readonly type: 'setGoalkeeper'; readonly id: PieceId }
   | { readonly type: 'reset' }
   | { readonly type: 'undoOffer' }
   | { readonly type: 'dismissOffer' };
@@ -218,6 +222,16 @@ function step(s: SessionState, i: Intent): SessionState {
       const { board, moved } = enterView(s.board, i.view);
       // Only the first entry into a view places pieces, and only then is an Undo offered (AC-S007-2).
       return { ...s, board, notice: null, offer: moved > 0 ? { kind: 'view', moved, snap: snapshot(s) } : null };
+    }
+    case 'editLabel':
+    case 'setGoalkeeper': {
+      // Labels and the goalkeeper role belong to the look of the whole recording, so they are locked once one exists (AC-S009-6).
+      if (s.mode !== 'idle') return { ...s, notice: { kind: 'labelsLocked' } };
+      const look =
+        i.type === 'setGoalkeeper'
+          ? setGoalkeeper(s.board.look, i.id)
+          : editLabel(s.board.look, i.id, { ...(i.number !== undefined ? { number: i.number } : {}), ...(i.name !== undefined ? { name: i.name } : {}) });
+      return look === s.board.look ? s : { ...s, board: { ...s.board, look }, notice: null };
     }
     case 'reset': {
       if (s.mode === 'recording' || s.mode === 'playing') return { ...s, notice: { kind: 'resetBlocked', why: s.mode } };

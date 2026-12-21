@@ -150,3 +150,22 @@ The product manager reviewed the assumed list above. These are PM-confirmed, NOT
 - Phone step panel: a plain panel under the board is accepted for phase 1. The design-system bottom sheet (docs/02 7.2: 112 px peek, expands to 60%) is STORY-133, tied to STORY-115.
 - BD-04 aligned with docs/03 AC-S011-1 and AC-S024-7: the add-to-step toggle is restored after a reload while recording and reset on Stop.
 - Record and Discard confirm dialogs name the number of steps that will be lost (docs/01 5.11), through an ICU plural message.
+
+## Developer decisions, STORY-006..021 run (21.12.2026, "assumed, to confirm")
+
+Judgement calls made by the developer role without an owner or PM answer; each is the minimal conservative choice and can be changed.
+
+- Half court and views (STORY-006..008):
+  - Switching the court is possible only when no recording exists (idle). In review (a finished recording) it is disabled as well, because the court type belongs to the recording (DS 3.3 names recording and playback; review is the same recording).
+  - On the first entry into Half, the ball counts as a piece in "N pieces moved into view"; with nothing to move there is no toast (AC-S007-2 says a toast appears; "0 pieces moved" would be meaningless).
+  - Round spot marks (penalty marks) are drawn as true circles on the stretched Half court; the centre circle, the penalty arcs and the goal stay stretched, as DS 3.6 says ("the goal area becomes a flat ellipse, expected").
+  - Reset restores positions only: stacking order, colours, labels, numbers, theme stay. The Ctrl/Cmd+Z second route to the Reset Undo and the 200 ms glide home (DS 6.7) are not built.
+  - One generic Undo offer (preset, reset, first entry into Half), one at a time, 8 s, replaced by any other change.
+- Labels (STORY-009):
+  - Three display modes (AC-S009-1): Numbers, Numbers and names, None. DS 8.13 lists two (Numbers, Numbers + names); the third hides the numbers as well. "Names" alone (without numbers) is not offered. The mode is a viewer preference in `futsal.settings`, never part of a tactic.
+  - One popover with the fields (number, name, Goalkeeper, Done) opens on a tap (backlog AC); the DS two-step "quick popover, then editor" is not built. On a phone in portrait it docks to the bottom as a sheet. A tap on a selected piece closes it (selection toggles, as before) instead of opening the editor. Opened from the keyboard (Enter, Space or F2) the number field takes focus; opened by a tap it does not, so a phone keyboard does not jump up.
+  - Text is a draft: Enter or Done confirms, Escape or Cancel discards. The goalkeeper toggle applies at once. Making the current goalkeeper "not goalkeeper" is not possible (each side always has exactly one; the button is disabled with a hint). Numbers are not swapped when the role moves.
+  - Names are board-only and stay in the guest snapshot on this device; they appear in a GIF only when the viewer's label mode shows names.
+  - Labels and the goalkeeper role are editable only in idle (locked in recording, review and playback; the pieces are not interactive in review and playback anyway).
+  - The name pill width is estimated without a font (narrow glyph 0.58 em, wide glyph 1 em, at most 72 design px) so Node, Worker and browser draw the same; over-wide text is squeezed, never cut.
+  - Settings now moves focus to its Close button on open (DS 8.13) instead of the checked theme radio.

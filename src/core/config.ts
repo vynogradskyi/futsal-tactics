@@ -69,6 +69,8 @@ export const config = {
     /** Positions menu: persistent left rail from this viewport width, open by default from the second one (DS R36). */
     railMinWidth: 1024,
     railOpenMinWidth: 1280,
+    /** Label editor: gap between the piece and the popover. */
+    popoverGap: 6,
     focusInset: 4,
     focusRingOuter: 5,
     focusRingInner: 2.5,

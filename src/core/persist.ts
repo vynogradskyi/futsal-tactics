@@ -1,9 +1,10 @@
 import { config } from './config';
 import { initialBoard, type BoardState } from './board';
+import { defaultLook, normalizeName, normalizeNumber, type Look } from './look';
 import { boundsOf, PIECE_IDS } from './pieces';
 import { foldSteps, replay, type Op, type Recording } from './recording';
 import { initialSession, type Mode, type SessionState } from './session';
-import type { Layout, PieceId, Point, ViewKind } from './types';
+import type { Layout, PieceId, PieceInfo, Point, ViewKind } from './types';
 
 /**
  * Guest snapshot (STORY-011): the board plus the unsaved recording, versioned.
@@ -17,6 +18,7 @@ export interface StoredBoard {
     readonly full: Layout;
     readonly half: Layout | null;
     readonly order: readonly PieceId[];
+    readonly look: { readonly pieces: readonly { readonly id: PieceId; readonly number: string; readonly name: string; readonly gk: boolean }[] };
   };
   readonly session: {
     readonly mode: Exclude<Mode, 'playing'>;
@@ -29,7 +31,7 @@ export interface StoredBoard {
 export function serialize(s: SessionState): StoredBoard {
   return {
     schemaVersion: config.schemaVersion,
-    board: { view: s.board.view, full: s.board.layouts.full, half: s.board.layouts.half, order: s.board.order },
+    board: { view: s.board.view, full: s.board.layouts.full, half: s.board.layouts.half, order: s.board.order, look: { pieces: s.board.look.pieces.filter((p) => p.kind === 'player').map((p) => ({ id: p.id, number: p.number, name: p.name, gk: p.gk })) } },
     session: {
       mode: s.mode === 'playing' ? 'review' : s.mode, // playback is never resumed
       rec: s.rec,
@@ -93,6 +95,35 @@ function parseOps(v: unknown, view: ViewKind): Op[] | null {
   return ops;
 }
 
+/**
+ * Numbers, names and goalkeepers, re-validated field by field: anything missing or malformed falls back to the default
+ * for that piece, and each side ends with exactly one goalkeeper. Older snapshots without `look` read as the default look.
+ */
+function parseLook(v: unknown): Look {
+  const base = defaultLook();
+  const stored = isObj(v) && Array.isArray(v['pieces']) ? (v['pieces'] as unknown[]).filter(isObj) : [];
+  const by = new Map(stored.map((p) => [p['id'], p]));
+  const pieces: PieceInfo[] = base.pieces.map((d) => {
+    const p = by.get(d.id);
+    if (d.kind === 'ball' || !p) return d;
+    return {
+      ...d,
+      number: typeof p['number'] === 'string' ? normalizeNumber(p['number'], d.id) : d.number,
+      name: typeof p['name'] === 'string' ? normalizeName(p['name']) : d.name,
+      gk: p['gk'] === true,
+    };
+  });
+  for (const side of [1, 2] as const) {
+    const mine = pieces.filter((p) => p.side === side);
+    const gks = mine.filter((p) => p.gk);
+    if (gks.length !== 1) {
+      const keep = gks[0] ?? mine.find((p) => base.pieces.find((d) => d.id === p.id)?.gk) ?? mine[0]!;
+      for (const p of mine) pieces[pieces.indexOf(p)] = { ...p, gk: p.id === keep.id };
+    }
+  }
+  return { pieces };
+}
+
 /** Version migrations live here from day one; only the experimental version 0 exists so far. */
 export function migrate(raw: unknown): unknown {
   return raw;
@@ -117,7 +148,7 @@ export function parseStored(text: string | null): SessionState | null {
   if (view === 'half' && !half) return null;
   const order = Array.isArray(b['order']) ? (b['order'] as unknown[]).filter((id): id is PieceId => PIECE_IDS.includes(id as PieceId) && id !== 'ball') : [];
   const fixedOrder = [...new Set([...order, ...initialBoard().order])];
-  const board: BoardState = { view, layouts: { full, half }, order: fixedOrder };
+  const board: BoardState = { view, layouts: { full, half }, order: fixedOrder, look: parseLook(b['look']) };
 
   const s = raw['session'];
   const mode = s['mode'] === 'recording' || s['mode'] === 'review' ? s['mode'] : 'idle';

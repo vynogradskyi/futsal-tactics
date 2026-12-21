@@ -33,7 +33,8 @@ export function itemToSvg(it: Item, key: number): ReactElement {
       return (
         <text
           key={key} x={it.x} y={it.y} textAnchor="middle" dominantBaseline="central" fill={it.fill}
-          style={{ font: `${it.weight} ${it.size}px ${FONT_STACK}`, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' } as CSSProperties}
+          {...(it.maxWidth !== undefined ? { textLength: it.maxWidth, lengthAdjust: 'spacingAndGlyphs' as const } : {})}
+          style={{ font: `${it.weight} ${it.size}px ${FONT_STACK}`, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', unicodeBidi: 'plaintext' } as CSSProperties}
         >
           {it.text}
         </text>
