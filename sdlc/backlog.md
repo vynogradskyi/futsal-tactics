@@ -173,7 +173,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Not verified: real iPad and iPhone passes (owner); visual sign-off of the Half court by the designer.
 
 ### STORY-007 Per-view state and first entry into half
-Req A7. Phase 1. PM P1. Status Backlog. Depends STORY-006.
+Req A7. Phase 1. PM P1. Status On review. Depends STORY-006.
 As a user I want each view to remember its own piece positions so that switching does not destroy my setup.
 AC:
 - Given I moved pieces in Full, when I switch to Half and back, then Full positions are unchanged and Half has its own positions.
@@ -181,14 +181,26 @@ AC:
 - Acceptance tests: docs/03 AC-S007-* (old exact-restore criteria are retired).
 Design: DS 3.6, 6.4.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Each view keeps its own layout (`board.layouts.full` / `.half`; `half` is null until first opened). `setView` (idle only) runs `enterView`: on the FIRST entry into Half, pieces whose Full position lies inside the Half area (x 1920..4160, y -120..2120) keep their canonical position, the others go to the Half default slots; Full is never touched (same object). Later switches place nothing. A placement of at least one piece offers an Undo ("N pieces moved into view.", accessible name "Undo move to the half court"); Undo restores the previous board, so Half is "not yet opened" and the next entry repeats the same placement (AC-S007-3). The three undo snackbars (preset, reset, first entry) are one generic `UndoOffer` with a full snapshot (`undoOffer` / `dismissOffer` intents replace the preset-only ones; `UndoSnackbar` replaces `PresetSnackbar`; `config.undo.offerMs` = 8000).
+- Both layouts and the view were already stored by `persist.ts`; a reload test now covers them.
+- Tests: `tests/unit/views.test.ts` (AC-S007-1..7 including a property over random Full layouts: every piece is on its Full position when visible, else on its default slot, always inside the Half area, offer count equals the moved count) and e2e `views.spec.ts` (AC-S007-1/2/3/4/5/6/7). Commands: `npm run check`, `npm run test:e2e`.
+- Assumed, to confirm: no Undo toast when no piece had to move (AC-S007-2 says a toast appears; with zero pieces moved the text "0 pieces moved" would be meaningless); the ball counts as a piece in "N pieces moved into view".
+
 ### STORY-008 Reset per view
-Req A8. Phase 1. PM P2. Status Backlog. Depends STORY-007.
+Req A8. Phase 1. PM P2. Status On review. Depends STORY-007.
 As a user I want to reset the current view to default positions.
 AC:
 - Given Reset with a confirmation, then only the current view returns to defaults; the other view is unchanged.
 - Given a recording is active or playback is running, then Reset is disabled with a tooltip (C-16).
 - Given a finished (stopped) recording with steps, then Reset asks for confirmation naming the step count and then discards the recording; an 8 s Undo snackbar follows.
 Design: DS 6.7.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Reset button (first in the board toolbar, text "Reset", 44 px). `reset` intent: puts the 11 pieces of the CURRENT view back on that view's default slots (Full or Half default, never a preset), leaves the other view, stacking order, colours, labels and theme alone, and offers an 8 s Undo ("Board reset.", accessible name "Undo reset"). With nothing recorded there is no confirmation. In review (a finished recording) a confirmation names the step count ("The 2 recorded steps will be deleted", ICU plural, Cancel is the default focus) and confirming drops the recording; Undo restores positions AND steps and returns to review. While recording and during playback the button stays visible but `aria-disabled` with the reasons "Stop recording to reset" / "Close playback to reset" (title and a toast on press); no shortcut triggers Reset.
+- AC-S109-5 (Reset after a preset returns the default formation of the view, not the preset) is now covered at unit level for all six presets and in e2e.
+- Tests: `tests/unit/views.test.ts` (AC-S008-1/2/3/5/6, AC-S109-5), e2e `views.spec.ts` (AC-S008-1/2/3/6, AC-S109-5). AC-S008-4 (Reset never touches colours, numbers, names, GK role) is asserted with STORY-009/014. Commands: `npm run check`, `npm run test:e2e`.
+- Not built: Ctrl/Cmd+Z as a second way to take the Reset Undo (DS 6.7); the 200 ms glide home (pieces jump, as with presets).
 
 ### STORY-009 Labels: numbers and names, label editing
 Req A9. Phase 1. PM P1. Status Backlog. Depends STORY-002.

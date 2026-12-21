@@ -14,7 +14,6 @@ import { localSettingsStore } from '@/adapters/settingsStore';
 import { t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
 import { PositionsPanel } from '../presets/PositionsPanel';
-import { PresetSnackbar } from '../presets/PresetSnackbar';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GifDialog } from './GifDialog';
@@ -22,6 +21,7 @@ import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
 import { Toast } from './Toast';
+import { UndoSnackbar } from './UndoSnackbar';
 import { ViewSwitch } from './ViewSwitch';
 import { useServiceWorker } from './useServiceWorker';
 import { effectiveTime, usePlayback } from './usePlayback';
@@ -37,7 +37,7 @@ export function BoardScreen() {
   const [dragId, setDragId] = useState<PieceId | null>(null);
   const [theme, setThemeState] = useState<ThemeKey>(() => settingsStore.load().theme);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [confirm, setConfirm] = useState<'discard' | 'record' | null>(null);
+  const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
   const sw = useServiceWorker();
 
@@ -196,8 +196,8 @@ export function BoardScreen() {
       positionsRef.current?.focus();
     } else setOverlayOpen(false);
   };
-  const undoPreset = useCallback(() => dispatch({ type: 'undoPreset' }), []);
-  const dismissPresetUndo = useCallback(() => dispatch({ type: 'dismissPresetUndo' }), []);
+  const undoOffer = useCallback(() => dispatch({ type: 'undoOffer' }), []);
+  const dismissOffer = useCallback(() => dispatch({ type: 'dismissOffer' }), []);
   const positionsPanel = (variant: 'rail' | 'overlay') => (
     <PositionsPanel
       variant={variant} theme={theme} mirrored={mirrored} onMirror={setMirrored} locked={locked}
@@ -205,6 +205,9 @@ export function BoardScreen() {
     />
   );
 
+  // Reset (STORY-008): nothing recorded resets at once with an Undo; a finished recording asks first and names its steps; recording and playback refuse.
+  const resetBlocked = recording || playing;
+  const onReset = () => (mode === 'review' ? setConfirm('reset') : dispatch({ type: 'reset' }));
   const onRecord = () => (mode === 'review' ? setConfirm('record') : dispatch({ type: 'startRecording' }));
   const dismiss = useCallback(() => dispatch({ type: 'dismissNotice' }), []);
 
@@ -227,6 +230,12 @@ export function BoardScreen() {
         {showRail ? positionsPanel('rail') : null}
         <div className="main-col">
           <div className="toolbar" role="toolbar" aria-label={t('rec.start')}>
+            <button
+              type="button" className="btn" aria-disabled={resetBlocked} onClick={onReset} data-testid="reset"
+              title={recording ? t('reset.blocked.recording') : playing ? t('reset.blocked.playing') : undefined}
+            >
+              {t('reset.button')}
+            </button>
             <button
               type="button" className="btn" ref={positionsRef} aria-disabled={locked}
               aria-expanded={wide ? showRail : showOverlay} aria-controls={showRail || showOverlay ? 'positions-panel' : undefined}
@@ -304,16 +313,18 @@ export function BoardScreen() {
         </div>
       ) : null}
       <Toast notice={session.notice} onDone={dismiss} />
-      <PresetSnackbar undo={session.presetUndo} onUndo={undoPreset} onDone={dismissPresetUndo} />
+      <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
-          title={t('confirm.discard.title')} body={t('confirm.discard.body', { count: steps.length })} confirmLabel={t('confirm.discard.yes')}
+          title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}
+          body={confirm === 'reset' ? t('reset.confirm.body', { count: steps.length }) : t('confirm.discard.body', { count: steps.length })}
+          confirmLabel={confirm === 'reset' ? t('reset.confirm.yes') : t('confirm.discard.yes')}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
-            dispatch(confirm === 'record' ? { type: 'startRecording' } : { type: 'discard' });
+            dispatch(confirm === 'record' ? { type: 'startRecording' } : confirm === 'reset' ? { type: 'reset' } : { type: 'discard' });
             setConfirm(null);
           }}
         />

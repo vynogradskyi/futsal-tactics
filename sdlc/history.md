@@ -23,3 +23,5 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-027..034 review 2 fixes: coalesced text ops, undo drops stale text, split cap, focus return
 2026-12-21 STORY-033, 022 reduced-motion step mode, step count in confirm dialogs, PM decisions recorded
 2026-12-21 STORY-006 Half court switch, schematic marker, true-circle spots, Half GIF verified
+2026-12-21 STORY-007 Per-view layouts, first entry into Half with Undo toast, generic undo offer
+2026-12-21 STORY-008 Reset per view with confirm for steps, 8 s Undo, disabled while recording and playback

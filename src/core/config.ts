@@ -74,9 +74,12 @@ export const config = {
     focusRingInner: 2.5,
   },
 
+  /** How long an "Undo" snackbar (preset, reset, first entry into Half) stays (DS 6.7, 8.17). */
+  undo: {
+    offerMs: 8000,
+  },
+
   presets: {
-    /** How long the "Preset applied. Undo" snackbar stays (DS 8.17). */
-    undoMs: 8000,
     /** Thumbnails are drawn at phone-board size and scaled down by the card, so pieces keep the board's proportions. */
     thumbWidth: 360,
     thumbFullHeight: 200,

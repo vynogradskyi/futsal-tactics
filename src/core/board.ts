@@ -1,4 +1,4 @@
-import { clampToView, cloneLayout, DEFAULT_LAYOUTS } from './pieces';
+import { boundsOf, clampToView, cloneLayout, DEFAULT_LAYOUTS, PIECE_IDS } from './pieces';
 import type { Layout, PieceId, Point, ViewKind } from './types';
 
 /**
@@ -36,12 +36,26 @@ export function commitMove(s: BoardState, id: PieceId, to: { x: number; y: numbe
   };
 }
 
-/**
- * Show the other court. Each view keeps its own layout (decision 2); a view never opened before starts from its
- * default slots. Nothing else changes.
- */
-export function switchView(s: BoardState, view: ViewKind): BoardState {
-  if (s.view === view) return s;
-  const layouts = view === 'half' && s.layouts.half === null ? { ...s.layouts, half: cloneLayout(DEFAULT_LAYOUTS.half) } : s.layouts;
-  return { ...s, view, layouts };
+/** The placement rule of the first entry into a view (DS 3.3): pieces inside the visible area keep their place, the others go to the view's default slots. */
+export function enterView(s: BoardState, view: ViewKind): { readonly board: BoardState; readonly moved: number } {
+  if (s.view === view) return { board: s, moved: 0 };
+  if (view === 'full' || s.layouts.half !== null) return { board: { ...s, view }, moved: 0 };
+  const b = boundsOf('half');
+  const from = s.layouts.full;
+  const slots = DEFAULT_LAYOUTS.half;
+  const out = {} as Record<PieceId, Point>;
+  let moved = 0;
+  for (const id of PIECE_IDS) {
+    const p = from[id];
+    const inside = p.x >= b.xMin && p.x <= b.xMax && p.y >= b.yMin && p.y <= b.yMax;
+    if (!inside) moved++;
+    out[id] = inside ? { ...p } : { ...slots[id] };
+  }
+  return { board: { ...s, view, layouts: { ...s.layouts, half: out } }, moved };
+}
+
+/** Put the pieces of one view back on that view's default slots (STORY-008). The other view, order, colours and labels are untouched. */
+export function resetView(s: BoardState): BoardState {
+  const layout = cloneLayout(DEFAULT_LAYOUTS[s.view]);
+  return { ...s, layouts: s.view === 'full' ? { ...s.layouts, full: layout } : { ...s.layouts, half: layout } };
 }

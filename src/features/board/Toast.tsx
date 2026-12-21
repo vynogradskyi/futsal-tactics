@@ -12,6 +12,7 @@ export function noticeText(n: Notice): string {
     case 'presetAfterStep': return t('presets.reason.afterStep');
     case 'presetOtherCourt': return t('presets.reason.otherCourt');
     case 'viewBlocked': return t('view.reason');
+    case 'resetBlocked': return t(n.why === 'recording' ? 'reset.blocked.recording' : 'reset.blocked.playing');
     case 'refused':
       switch (n.why) {
         case 'stepCap': return t('notice.stepCap', { max: config.recording.maxSteps });

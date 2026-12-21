@@ -24,10 +24,10 @@ describe('applying a preset (STORY-109, 111)', () => {
     expect(s.board.view).toBe('half');
     expect(currentLayout(s.board)).toEqual(presetById('corner').layout);
     expect(s.board.layouts.full).toBe(before.board.layouts.full); // untouched, same object
-    const back = run(s, { type: 'undoPreset' });
+    const back = run(s, { type: 'undoOffer' });
     expect(back.board).toBe(before.board);
     expect(back.board.layouts.half).toBeNull(); // "not yet opened" again
-    expect(back.presetUndo).toBeNull();
+    expect(back.offer).toBeNull();
   });
 
   it('AC-S109-3 when the half court already had its own layout, Undo brings that layout back', () => {
@@ -35,7 +35,7 @@ describe('applying a preset (STORY-109, 111)', () => {
     expect(half.board.view).toBe('full');
     const s = run(half, apply('out'));
     expect(s.board.layouts.half).toEqual(presetById('out').layout);
-    expect(run(s, { type: 'undoPreset' }).board.layouts.half).toEqual(presetById('corner').layout);
+    expect(run(s, { type: 'undoOffer' }).board.layouts.half).toEqual(presetById('corner').layout);
   });
 
   it('AC-S109-6 creates no step and no action', () => {
@@ -47,16 +47,16 @@ describe('applying a preset (STORY-109, 111)', () => {
   it('AC-S109-4 offers one Undo that returns the previous positions exactly', () => {
     const before = run(initialSession(), mv(1000, 900));
     const s = run(before, apply('startAttack'));
-    expect(s.presetUndo?.preset).toBe('startAttack');
-    expect(run(s, { type: 'undoPreset' }).board).toEqual(before.board);
+    expect(s.offer?.kind === 'preset' && s.offer.preset).toBe('startAttack');
+    expect(run(s, { type: 'undoOffer' }).board).toEqual(before.board);
   });
 
   it('drops the offered Undo as soon as anything else changes the board', () => {
     const s = run(initialSession(), apply('startAttack'));
-    expect(run(s, mv(1500, 900)).presetUndo).toBeNull();
-    expect(run(s, { type: 'startRecording' }).presetUndo).toBeNull();
-    expect(run(s, { type: 'dismissPresetUndo' }).presetUndo).toBeNull();
-    expect(run(s, { type: 'selectStep', index: -1 }).presetUndo).not.toBeNull();
+    expect(run(s, mv(1500, 900)).offer).toBeNull();
+    expect(run(s, { type: 'startRecording' }).offer).toBeNull();
+    expect(run(s, { type: 'dismissOffer' }).offer).toBeNull();
+    expect(run(s, { type: 'selectStep', index: -1 }).offer).not.toBeNull();
   });
 
   it('AC-S111-5 changes positions only: identity of the pieces is not part of the state a preset can touch', () => {
@@ -70,7 +70,7 @@ describe('applying a preset (STORY-109, 111)', () => {
     const s = run(initialSession(), apply('corner', true));
     expect(currentLayout(s.board)).toEqual(presetLayout(presetById('corner'), true));
     expect(currentLayout(s.board)['s1-gk'].y).toBe(2000 - presetById('corner').layout['s1-gk'].y);
-    expect(run(s, { type: 'undoPreset' }).board).toEqual(initialSession().board);
+    expect(run(s, { type: 'undoOffer' }).board).toEqual(initialSession().board);
     // a preset without the option ignores the flag
     expect(currentLayout(run(initialSession(), apply('startAttack', true)).board)).toEqual(presetById('startAttack').layout);
   });
@@ -89,10 +89,10 @@ describe('presets and recording (AC-S111)', () => {
   it('AC-S111-1 the Undo offer works until the first step exists, and restores the old first frame', () => {
     const rec = run(initialSession(), { type: 'startRecording' });
     const s = run(rec, apply('startAttack'));
-    const back = run(s, { type: 'undoPreset' });
+    const back = run(s, { type: 'undoOffer' });
     expect(back.rec).toBe(rec.rec);
     expect(back.mode).toBe('recording');
-    expect(run(s, mv(1000, 900)).presetUndo).toBeNull(); // the first step removes the offer
+    expect(run(s, mv(1000, 900)).offer).toBeNull(); // the first step removes the offer
   });
 
   it('AC-S111-1 leftover net-zero operations do not leak into the new first frame', () => {

@@ -1,4 +1,4 @@
-import { commitMove, currentLayout, initialBoard, switchView, type BoardState } from './board';
+import { commitMove, currentLayout, enterView, initialBoard, resetView, type BoardState } from './board';
 import { clampToView } from './pieces';
 import { presetById, presetLayout, type Preset, type PresetId } from './presets';
 import {
@@ -20,14 +20,25 @@ export type Notice =
   | { readonly kind: 'presetAfterStep' }
   | { readonly kind: 'presetOtherCourt' }
   | { readonly kind: 'viewBlocked' }
+  | { readonly kind: 'resetBlocked'; readonly why: 'recording' | 'playing' }
   | { readonly kind: 'storage' };
 
-/** What "Undo" on the preset snackbar restores: the state just before the preset, in one operation (AC-S109-3, AC-S109-4). */
-export interface PresetUndo {
-  readonly preset: PresetId;
+/** The session as it was before an action that offers an Undo. */
+export interface Snapshot {
   readonly board: BoardState;
   readonly rec: Recording | null;
+  readonly mode: Mode;
+  readonly activeStep: number;
 }
+
+/**
+ * One Undo, offered for 8 s after a preset (AC-S109-3, 4), a Reset (AC-S008-1, DS 6.7) or the first entry into Half
+ * (AC-S007-2, 3). It restores the whole snapshot in one operation; any other change to the session drops it.
+ */
+export type UndoOffer =
+  | { readonly kind: 'preset'; readonly preset: PresetId; readonly snap: Snapshot }
+  | { readonly kind: 'reset'; readonly snap: Snapshot }
+  | { readonly kind: 'view'; readonly moved: number; readonly snap: Snapshot };
 
 export interface SessionState {
   readonly board: BoardState;
@@ -38,8 +49,8 @@ export interface SessionState {
   /** Step whose end state is shown (-1 = the initial layout). */
   readonly activeStep: number;
   readonly notice: Notice | null;
-  /** Offered right after a preset; any other change to the board drops it. Never stored. */
-  readonly presetUndo: PresetUndo | null;
+  /** Offered right after a preset, a reset or the first entry into Half; any other change drops it. Never stored. */
+  readonly offer: UndoOffer | null;
 }
 
 export type Intent =
@@ -62,11 +73,12 @@ export type Intent =
   | { readonly type: 'viewRefused' }
   | { readonly type: 'applyPreset'; readonly id: PresetId; readonly mirrored: boolean }
   | { readonly type: 'presetsRefused' }
-  | { readonly type: 'undoPreset' }
-  | { readonly type: 'dismissPresetUndo' };
+  | { readonly type: 'reset' }
+  | { readonly type: 'undoOffer' }
+  | { readonly type: 'dismissOffer' };
 
 export function initialSession(board: BoardState = initialBoard()): SessionState {
-  return { board, mode: 'idle', rec: null, addToStep: false, activeStep: -1, notice: null, presetUndo: null };
+  return { board, mode: 'idle', rec: null, addToStep: false, activeStep: -1, notice: null, offer: null };
 }
 
 export const stepsOf = (s: SessionState): readonly Step[] => (s.rec ? foldSteps(s.rec) : []);
@@ -121,27 +133,29 @@ function applyPreset(s: SessionState, id: PresetId, mirrored: boolean): SessionS
   const block = presetBlock(s, p);
   if (block) return { ...s, notice: { kind: block === 'afterStep' ? 'presetAfterStep' : 'presetOtherCourt' } };
   const layout = presetLayout(p, mirrored);
-  const undo: PresetUndo = { preset: id, board: s.board, rec: s.rec };
+  const offer: UndoOffer = { kind: 'preset', preset: id, snap: snapshot(s) };
   if (s.mode === 'recording' && s.rec) {
     // Zero steps: the preset is the starting position of the recording; no step, no action. Any leftover net-zero ops are dropped with it.
-    return { ...s, rec: newRecording(s.rec.view, layout), activeStep: -1, notice: null, presetUndo: undo };
+    return { ...s, rec: newRecording(s.rec.view, layout), activeStep: -1, notice: null, offer };
   }
   // Idle: the preset's court is shown and gets this layout; the other court is untouched (a court never opened stays "not yet opened").
   const layouts = p.view === 'full' ? { ...s.board.layouts, full: layout } : { ...s.board.layouts, half: layout };
-  return { ...s, board: { ...s.board, view: p.view, layouts }, notice: null, presetUndo: undo };
+  return { ...s, board: { ...s.board, view: p.view, layouts }, notice: null, offer };
 }
+
+const snapshot = (s: SessionState): Snapshot => ({ board: s.board, rec: s.rec, mode: s.mode, activeStep: s.activeStep });
 
 /** The court can be switched only when no recording exists: the court type belongs to the recording (DS 3.3, AC-S006-6). */
 export const viewSwitchable = (s: SessionState): boolean => s.mode === 'idle';
 
 /** Intents that leave the offered preset Undo alone; everything else that changes the session drops it. */
-const KEEPS_PRESET_UNDO: ReadonlySet<Intent['type']> = new Set([
-  'applyPreset', 'undoPreset', 'presetsRefused', 'viewRefused', 'dismissPresetUndo', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
+const KEEPS_OFFER: ReadonlySet<Intent['type']> = new Set([
+  'applyPreset', 'setView', 'reset', 'undoOffer', 'presetsRefused', 'viewRefused', 'dismissOffer', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
 ]);
 
 export function reduce(s: SessionState, i: Intent): SessionState {
   const next = step(s, i);
-  return next.presetUndo && next !== s && !KEEPS_PRESET_UNDO.has(i.type) ? { ...next, presetUndo: null } : next;
+  return next.offer && next !== s && !KEEPS_OFFER.has(i.type) ? { ...next, offer: null } : next;
 }
 
 function step(s: SessionState, i: Intent): SessionState {
@@ -199,21 +213,30 @@ function step(s: SessionState, i: Intent): SessionState {
       return { ...s, notice: { kind: 'storage' } };
     case 'dismissNotice':
       return s.notice ? { ...s, notice: null } : s;
-    case 'setView':
-      return s.mode === 'idle' ? { ...s, board: switchView(s.board, i.view), notice: null } : s;
+    case 'setView': {
+      if (s.mode !== 'idle' || s.board.view === i.view) return s;
+      const { board, moved } = enterView(s.board, i.view);
+      // Only the first entry into a view places pieces, and only then is an Undo offered (AC-S007-2).
+      return { ...s, board, notice: null, offer: moved > 0 ? { kind: 'view', moved, snap: snapshot(s) } : null };
+    }
+    case 'reset': {
+      if (s.mode === 'recording' || s.mode === 'playing') return { ...s, notice: { kind: 'resetBlocked', why: s.mode } };
+      // Only the current view returns to its defaults; a finished recording is dropped with it (the UI confirms first, AC-S008-2).
+      return { ...initialSession(resetView(s.board)), offer: { kind: 'reset', snap: snapshot(s) } };
+    }
     case 'viewRefused':
       return s.mode === 'idle' ? s : { ...s, notice: { kind: 'viewBlocked' } };
     case 'applyPreset':
       return applyPreset(s, i.id, i.mirrored);
     case 'presetsRefused':
       return presetsLocked(s) ? { ...s, notice: { kind: 'presetAfterStep' } } : s;
-    case 'undoPreset': {
-      if (!s.presetUndo) return s;
-      const { board, rec } = s.presetUndo;
-      return { ...s, board, rec, activeStep: -1, notice: null, presetUndo: null };
+    case 'undoOffer': {
+      if (!s.offer) return s;
+      const { board, rec, mode, activeStep } = s.offer.snap;
+      return { ...s, board, rec, mode, activeStep, notice: null, offer: null };
     }
-    case 'dismissPresetUndo':
-      return s.presetUndo ? { ...s, presetUndo: null } : s;
+    case 'dismissOffer':
+      return s.offer ? { ...s, offer: null } : s;
   }
 }
 
