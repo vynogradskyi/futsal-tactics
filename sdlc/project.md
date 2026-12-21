@@ -83,10 +83,12 @@ Real since STORY-094 (branch `feat/phase-1-board`). Node 24 is pinned in `.nvmrc
 | Unit, property, scene structure, boundary-rule tests (Vitest, Node environment) | `npm test` |
 | E2E, Chromium and WebKit; builds the app and serves it with `vite preview`; every test runs under the zero-request guard | `npm run test:e2e` (first time on a machine: `npx playwright install chromium webkit`) |
 | Production build (target `es2020` and `safari15`; prints bundle sizes) | `npm run build` |
+| Pixel goldens of the GIF frame (Wood, White, Blue), Chromium only, no server, about 2 s | `npm run test:goldens` (needs `npx playwright install chromium` once) |
+| Update goldens after a reviewed visual change | `npm run test:goldens -- --update-snapshots`, then look at the three PNGs in `tests/goldens/png/` and commit them in a change labelled "visual" |
 | Bundle budget, initial JS at most 200 KB gzip | `npm run size` (needs a build first) |
 | Pre-commit gate: typecheck, lint, test, build, size | `npm run check` |
-| Definition of Done gate: `npm run check` plus `npm run test:e2e` | run both |
-| Clean-checkout verification: `npm ci`, `check`, e2e, `public/` rebuild | `npm run verify` |
+| Definition of Done gate: `npm run check` plus `npm run test:e2e` (plus `npm run test:goldens` when `src/render`, `src/gif` or the tokens changed) | run them |
+| Clean-checkout verification: `npm ci`, `check`, e2e, goldens, `public/` rebuild | `npm run verify` |
 | Rebuild `public/` from the allow-list and check it (no dependencies, no network; must print the six files and no error) | `node tools/build-public.mjs` |
 | Syntax check of the build script and the probe | `node --check tools/build-public.mjs && node --check tools/device-probe/probe.js` |
 | Project id for Firebase commands | local `.env` (ignored) holds `FIREBASE_PROJECT_ID`; never echo it |
@@ -95,6 +97,13 @@ Real since STORY-094 (branch `feat/phase-1-board`). Node 24 is pinned in `.nvmrc
 Library versions are in `package.json` (exact) and the lockfile: React 18.3, Vite, TypeScript 6 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Vitest, fast-check, Playwright, ESLint 10 flat config, size-limit. The "e2e in `check`" question is answered: it is NOT inside `check` (it needs browsers and a build); it is part of the Definition of Done and `npm run verify`. The `public/` build still publishes only the static preview (landing, prototype, probe); whether and how the real app joins the allow-list is a devops decision before any deploy.
 
 "Tests passed" in a report names the exact command that was run.
+
+### Pixel goldens
+
+- What: `tests/goldens/goldens.spec.ts` bundles `tests/goldens/entry.ts` in memory with Vite (fonts inlined as data URLs), paints ONE fixed synthetic GIF frame (Full court, default layout, one step titled with Latin and Cyrillic letters, labels off so the only text is the caption in the bundled Inter) through `renderFrame`, the same function the GIF Worker calls, and compares the PNG with `tests/goldens/png/{wood,white,blue}.png` (about 65 KB each) using Playwright's image comparison, threshold 0.01 and at most 0.02% differing pixels (about 50 px). That catches a colour drift of about 10 levels in a theme token, a moved line or piece, and a changed caption of a few letters; it ignores single anti-aliasing pixels.
+- Pinned environment: Chromium of the pinned `@playwright/test` version (exact in `package.json`; the browser build is tied to it), on the developer's macOS machine. WebKit is excluded (its canvas anti-aliasing differs). The goldens were produced on macOS; a Linux run (a future CI) may differ in sub-pixel anti-aliasing and would need its own regenerated goldens, a known limitation. Three runs in a row gave zero difference; no hook exists in production code (the page is built by the test itself).
+- Update: only after a reviewed visual change labelled "visual" and approved by the designer: `npm run test:goldens -- --update-snapshots`.
+- What they do not cover: the SVG board painter, piece numbers and the GK badge (system fonts, not deterministic across machines), the Half view and recorded colours.
 
 ### Test-hook policy
 

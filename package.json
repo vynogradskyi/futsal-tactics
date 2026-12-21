@@ -9,10 +9,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:goldens": "playwright test -c playwright.goldens.config.ts",
     "build": "tsc --noEmit && vite build",
     "size": "size-limit",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run size",
-    "verify": "npm ci && npm run check && npm run test:e2e && node tools/build-public.mjs"
+    "verify": "npm ci && npm run check && npm run test:e2e && npm run test:goldens && node tools/build-public.mjs"
   },
   "repository": {
     "type": "git",

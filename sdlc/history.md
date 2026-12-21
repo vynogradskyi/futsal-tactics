@@ -44,3 +44,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-101, 102 Shell with named nav and guest rules, loading/empty/error/offline states (phase 1 scope)
 2026-12-21 STORY-017 e2e proof: two viewers see one board in two themes, playback and GIF follow the theme
 2026-12-21 STORY-035 Bundled Inter Bold (OFL) Latin+Cyrillic 32 KB for GIF captions, FontFace in Worker, precached
+2026-12-22 STORY-089 Pixel goldens for GIF frame in Wood, White, Blue on pinned Chromium, update flag documented
