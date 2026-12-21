@@ -749,12 +749,18 @@ Phase 1. PM P1. Status Backlog.
 AC: Given the Tier-1 iPhone 17 Pro and the Android reference mid-range phone (still to be named, QA O-1) the board is drag-ready in at most 2.5 s (p75) and desktop 1.5 s; GIF per STORY-034.
 
 ### STORY-088 Offline after first load (M4)
-Phase 1. PM P2. Status Backlog. Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
+Phase 1. PM P2. Status In progress (partial: desktop emulation done; HTTPS device proof pending). Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
 AC (decision 22: offline after first load is MVP, with a service worker):
 - Given the app was loaded once, then it opens offline and the guest board, recording, playback and GIF work with the network blocked (fonts and worker bundled, BD-19).
 - After the first load no request goes to a third-party origin; same-origin static fetches (service worker, `version.json`, bundled assets) are allowed.
 - Supported browsers are named in the acceptance: Safari on iOS and iPadOS including both Tier-1 devices, and desktop Chrome, Edge, Firefox; the Telegram in-app browsers only if SP-7 proves it. Unsupported browsers still work online.
 - Update strategy (new version offered, no loss of an unsaved recording) comes from SP-7.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- A hand-written service worker is emitted at build time by `tools/sw-plugin.mjs` (no extra dependency): precaches every built file under a content-hash cache name, serves same-origin GETs cache-first, falls back to the cached page for navigations, drops old caches on activation, and waits for the user before replacing a running version (an "A new version is ready" bar with Reload; nothing is lost because the board is saved to `localStorage` on every change). `version.json` is emitted next to it. Vite's `publicDir` is off because `public/` is the Firebase Hosting root, not Vite static assets.
+- Tests: `tests/e2e/offline.spec.ts` (Chromium and WebKit, network blocked after the first load: reload, drag, record and GIF all work; `version.json`). This is emulation on desktop engines. Safari on the Tier-1 iPad and iPhone, Add to Home Screen and an HTTPS URL (SP-7, STORY-132) remain the owner's real-device checks; the worker needs HTTPS, so a local LAN HTTP run cannot prove it.
+- Not done: bundled fonts (BD-19; the GIF caption and piece numbers use the system font, so offline needs nothing external but is not font-deterministic), the update path across two real builds (needs two deployments), Telegram in-app browsers (phase 2).
+- Devops before any deploy: the CSP in `firebase.json` (`default-src 'none'`, `connect-src 'none'`) must allow the app's own scripts, styles, workers, `sw.js` and same-origin fetches; it was written for the static prototype only.
 
 ### STORY-089 Browser and device matrix
 Phase 1-2. PM P2. Status Backlog.

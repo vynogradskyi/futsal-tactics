@@ -4,6 +4,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 
 | Date | Task | What was done |
 |---|---|---|
+| 21.12.2026 | STORY-088 | Offline after first load: generated service worker, version.json, update bar (desktop emulation) |
 | 21.12.2026 | STORY-034..037 | GIF: LZW, delta encoder, Canvas painter, Worker, dialog, 60 s guard (desktop numbers, on review) |
 | 21.12.2026 | STORY-011, 022..033 | Guest persistence, recording model, steps, undo, caps, timeline and playback (branch, on review) |
 | 21.12.2026 | STORY-001..003 | Full court, 11 pieces, drag with two thresholds, themes, Settings shell (branch, on review) |
