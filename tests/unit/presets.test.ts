@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { config } from '@/core/config';
+import { boundsOf, PIECE_IDS, PIECES } from '@/core/pieces';
+import { mirrorLayout, PRESETS, presetById, presetLayout } from '@/core/presets';
+import type { PieceId, ViewKind } from '@/core/types';
+import { createViewport, pieceDiameter } from '@/core/viewport';
+
+const PLAYERS = PIECE_IDS.filter((id) => id !== 'ball');
+
+/** Drawn board areas of the two reference widths (AC-S110-2): a phone at 360 px and a desktop at 1280 px wide. */
+const AREAS: readonly { readonly name: string; readonly w: number; readonly h: number }[] = [
+  { name: '360 px phone', w: 344, h: 480 },
+  { name: '1280 px desktop', w: 960, h: 560 },
+];
+
+describe('preset data (AC-S110-1)', () => {
+  it('has exactly the six presets, each on the court the owner decided', () => {
+    expect(PRESETS.map((p) => [p.id, p.view])).toEqual([
+      ['corner', 'half'], ['out', 'half'], ['startAttack', 'full'], ['startDefence', 'full'], ['attack5', 'half'], ['defence5', 'full'],
+    ]);
+    expect(PRESETS.filter((p) => p.mirrorable).map((p) => p.id)).toEqual(['corner', 'out']);
+  });
+
+  it('gives every piece exactly once, as integer centimetres', () => {
+    for (const p of PRESETS) {
+      expect(Object.keys(p.layout).sort(), p.id).toEqual([...PIECE_IDS].sort());
+      for (const id of PIECE_IDS) {
+        expect(Number.isInteger(p.layout[id].x) && Number.isInteger(p.layout[id].y), `${p.id} ${id}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps every piece inside the bounds of its own court, also when mirrored', () => {
+    for (const p of PRESETS) {
+      const b = boundsOf(p.view);
+      for (const mirrored of [false, true]) {
+        const l = presetLayout(p, mirrored);
+        for (const id of PIECE_IDS) {
+          expect(l[id].x, `${p.id} ${id} x`).toBeGreaterThanOrEqual(b.xMin);
+          expect(l[id].x, `${p.id} ${id} x`).toBeLessThanOrEqual(b.xMax);
+          expect(l[id].y, `${p.id} ${id} y`).toBeGreaterThanOrEqual(b.yMin);
+          expect(l[id].y, `${p.id} ${id} y`).toBeLessThanOrEqual(b.yMax);
+        }
+      }
+    }
+  });
+
+  it('AC-S110-2 no two players closer than one piece diameter at 360 px and 1280 px; the ball is never under a disc', () => {
+    for (const area of AREAS) {
+      for (const p of PRESETS) {
+        for (const mirrored of [false, true]) {
+          const l = presetLayout(p, mirrored);
+          const vp = createViewport({ view: p.view, areaWidth: area.w, areaHeight: area.h });
+          const d = pieceDiameter(Math.min(vp.width, vp.height));
+          const at = (id: PieceId) => vp.toScreen(l[id]);
+          for (let i = 0; i < PLAYERS.length; i++) {
+            for (let j = i + 1; j < PLAYERS.length; j++) {
+              const a = at(PLAYERS[i]!);
+              const b = at(PLAYERS[j]!);
+              expect(Math.hypot(a.x - b.x, a.y - b.y), `${p.id} ${PLAYERS[i]}-${PLAYERS[j]} at ${area.name}`).toBeGreaterThanOrEqual(d);
+            }
+            const a = at(PLAYERS[i]!);
+            const ball = at('ball');
+            expect(Math.hypot(a.x - ball.x, a.y - ball.y), `${p.id} ball-${PLAYERS[i]} at ${area.name}`).toBeGreaterThanOrEqual(d / 2);
+          }
+        }
+      }
+    }
+  });
+
+  it('AC-S110-3 Attack 5 with GK puts the goalkeeper among the attackers (ahead of the other field players of its side) and keeps one GK per side', () => {
+    const l = presetById('attack5').layout;
+    const field = (['s1-1', 's1-2', 's1-3', 's1-4'] as const).map((id) => l[id].x);
+    expect(l['s1-gk'].x).toBeGreaterThan(config.half.xMin + 800);
+    expect(l['s1-gk'].x).toBeLessThan(Math.max(...field));
+    expect(PIECES.filter((p) => p.gk && p.side === 1)).toHaveLength(1);
+    expect(PIECES.filter((p) => p.gk && p.side === 2)).toHaveLength(1);
+  });
+
+  it('AC-S110-4 Attack 5 with GK and Defence against 5 are two separate presets', () => {
+    expect(presetById('attack5').view).not.toBe(presetById('defence5').view);
+    expect(presetById('attack5').layout).not.toEqual(presetById('defence5').layout);
+  });
+});
+
+describe('mirror (STORY-112)', () => {
+  it('AC-S112-1 flips canonical y and nothing else, and only Corner and Out have the option', () => {
+    for (const p of PRESETS) {
+      const m = presetLayout(p, true);
+      if (!p.mirrorable) {
+        expect(m, p.id).toBe(p.layout);
+        continue;
+      }
+      for (const id of PIECE_IDS) {
+        expect(m[id].x).toBe(p.layout[id].x);
+        expect(m[id].y).toBe(config.court.height - p.layout[id].y);
+      }
+      expect(presetLayout(p, false)).toBe(p.layout);
+    }
+  });
+
+  it('is an involution: mirroring twice gives the original', () => {
+    for (const p of PRESETS) expect(mirrorLayout(mirrorLayout(p.layout))).toEqual(p.layout);
+  });
+
+  it('Half bounds are symmetric about the court axis, so a mirrored layout stays on the court', () => {
+    const b: ReturnType<typeof boundsOf> = boundsOf('half' satisfies ViewKind);
+    expect(b.yMin + b.yMax).toBe(config.court.height);
+  });
+});
