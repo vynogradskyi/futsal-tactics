@@ -1,14 +1,22 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { goalkeeperWarnings, lowContrastThemes, sideWarnings, type ColorWarning } from '@/core/colorCheck';
+import type { ColorChoice } from '@/core/look';
 import { deriveBall, type LookColors } from '@/core/palette';
 import type { LabelMode, ThemeKey } from '@/core/types';
 import { t, type MessageKey } from '@/i18n';
 import { BallCheck } from './BallCheck';
+import { ColorSwatches } from './ColorSwatches';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
 
 interface Props {
   readonly theme: ThemeKey;
   readonly onTheme: (k: ThemeKey) => void;
   readonly colors: LookColors;
+  readonly onColor: (which: ColorChoice, hex: string | null) => void;
+  /** Called when a blocked swatch is pressed: the colour is already used by the other side, or colours are locked. */
+  readonly onColorBlocked: (reason: 'taken' | 'locked') => void;
+  /** Colours cannot change while a recording exists (STORY-021). */
+  readonly colorsLocked: boolean;
   readonly labels: LabelMode;
   readonly onLabels: (m: LabelMode) => void;
   readonly onClose: () => void;
@@ -17,8 +25,40 @@ interface Props {
 const LABEL_MODES: readonly LabelMode[] = ['numbers', 'numbersNames', 'none'];
 
 /** Settings: labels and the board theme (the one place to choose it, decision 12, STORY-013/017/009). */
-export function SettingsPanel({ theme, onTheme, colors, labels, onLabels, onClose }: Props) {
+const SURFACES = Object.fromEntries(THEME_KEYS.map((k) => [k, { court: THEMES[k].court, key: THEMES[k].key_ }])) as Record<ThemeKey, { court: string; key: string }>;
+
+export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked, colorsLocked, labels, onLabels, onClose }: Props) {
   const ball = deriveBall(colors);
+  // When a colour change moves the ball, say so in the live region (AC-S010-2).
+  const [shift, setShift] = useState<{ from: string; to: string } | null>(null);
+  const lastBall = useRef(ball.id);
+  useEffect(() => {
+    if (lastBall.current !== ball.id) {
+      setShift({ from: lastBall.current, to: ball.id });
+      lastBall.current = ball.id;
+    }
+  }, [ball.id]);
+  const themeGk = THEMES[theme].gk;
+  const warningLines = (which: 'side1' | 'side2' | 'gk'): string[] => {
+    const list: ColorWarning[] = which === 'gk' ? goalkeeperWarnings(colors) : sideWarnings(which, colors, themeGk);
+    const lines: string[] = [];
+    for (const w of list) {
+      if (w.kind === 'similar') lines.push(t('colors.warn.similar') + (w.suggest ? ` ${t('colors.warn.suggest', { color: t(`color.${w.suggest}` as MessageKey).toLowerCase() })}` : ''));
+      else lines.push(t('colors.warn.nearGk'));
+    }
+    if (which !== 'gk') {
+      const low = lowContrastThemes(colors[which], SURFACES);
+      if (low.includes(theme)) lines.push(t('colors.warn.lowContrast', { theme: t(`theme.${theme}` as MessageKey) }));
+      const others = low.filter((k) => k !== theme);
+      if (others.length > 0) lines.push(t('colors.warn.alsoLow', { themes: others.map((k) => t(`theme.${k}` as MessageKey)).join(', ') }));
+    }
+    return lines;
+  };
+  const rows = [
+    { which: 'side1' as const, label: t('settings.side1'), taken: { hex: colors.side2, by: t('settings.side2') } },
+    { which: 'side2' as const, label: t('settings.side2'), taken: { hex: colors.side1, by: t('settings.side1') } },
+    { which: 'gk' as const, label: t('settings.gk'), taken: null },
+  ];
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -73,8 +113,22 @@ export function SettingsPanel({ theme, onTheme, colors, labels, onLabels, onClos
         </div>
         <section aria-labelledby="colors-title">
           <h3 id="colors-title">{t('settings.colors.title')}</h3>
+          {colorsLocked ? <p className="warn" role="status" data-testid="colors-locked">{t('colors.lockedNote')}</p> : null}
+          {rows.map((r) => (
+            <div key={r.which} className="color-row">
+              <h4 id={`color-${r.which}`} className="color-row-title">{r.label}</h4>
+              <ColorSwatches
+                which={r.which} labelId={`color-${r.which}`} value={r.which === 'gk' ? colors.gk : colors[r.which]} taken={r.taken}
+                themeGk={themeGk} locked={colorsLocked} onPick={(hex) => onColor(r.which, hex)} onBlocked={onColorBlocked}
+              />
+              <ul className="color-warnings" data-testid={`warnings-${r.which}`}>
+                {warningLines(r.which).map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            </div>
+          ))}
           <p className="note ball-line" role="status" data-testid="ball-line">
             {t('settings.ball.line', { color: t(`ball.${ball.id}` as MessageKey) })}
+            {shift ? <span data-testid="ball-shift"> {t('colors.ballShift', { from: t(`ball.${shift.from}` as MessageKey), to: t(`ball.${shift.to}` as MessageKey) })}</span> : null}
           </p>
           <h4 className="ball-check-title">{t('settings.ballCheck.title')}</h4>
           <BallCheck colors={colors} />

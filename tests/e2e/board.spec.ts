@@ -70,8 +70,9 @@ test('AC-S003-4 a piece dropped far outside stays inside the court plus margin',
 
 test('AC-S015-2 theme is chosen in Settings and survives a reload', async ({ page }) => {
   await page.getByTestId('open-settings').click();
-  await page.getByRole('radio', { name: /Blue/ }).click();
-  await expect(page.getByRole('radio', { name: /Blue/ })).toHaveAttribute('aria-checked', 'true');
+  const blue = page.getByRole('radiogroup', { name: 'Board theme' }).getByRole('radio', { name: /Blue/ }); // the colour rows have a Blue swatch too
+  await blue.click();
+  await expect(blue).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator('.app')).toHaveAttribute('data-theme', 'blue');
   await page.reload();

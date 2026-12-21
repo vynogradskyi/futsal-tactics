@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { PRESETS, type PresetId } from '@/core/presets';
 import type { PresetBlock } from '@/core/session';
+import type { LookColors } from '@/core/palette';
 import type { ThemeKey } from '@/core/types';
 import { t, type MessageKey } from '@/i18n';
 import { PresetThumb } from './PresetThumb';
@@ -9,6 +10,8 @@ interface Props {
   /** `rail`: persistent, not modal (1024 px and wider). `overlay`: side drawer or bottom sheet, a modal dialog. */
   readonly variant: 'rail' | 'overlay';
   readonly theme: ThemeKey;
+  /** Thumbnails use the board's colours, so a colour change shows at once (AC-S014-6). */
+  readonly colors: LookColors;
   readonly mirrored: boolean;
   readonly onMirror: (mirrored: boolean) => void;
   /** Every card is disabled with the panel line (a step exists). */
@@ -23,7 +26,7 @@ interface Props {
 const REASON_ID = 'presets-locked-reason';
 
 /** The Positions side menu (STORY-109, DS 8.17 and R36). */
-export function PositionsPanel({ variant, theme, mirrored, onMirror, locked, blockOf, onApply, onClose }: Props) {
+export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, locked, blockOf, onApply, onClose }: Props) {
   const ref = useRef<HTMLElement>(null);
   const overlay = variant === 'overlay';
 
@@ -105,7 +108,7 @@ export function PositionsPanel({ variant, theme, mirrored, onMirror, locked, blo
                 data-testid={`preset-${p.id}`} data-court={p.view}
                 onClick={() => onApply(p.id)}
               >
-                <PresetThumb preset={p} mirrored={mirrored} theme={theme} />
+                <PresetThumb preset={p} mirrored={mirrored} theme={theme} colors={colors} />
                 <span className="preset-name">{t(key('name'))}</span>
                 <span className="preset-idea">{t(key('idea'))}</span>
                 <span className="preset-pill">{t(p.view === 'half' ? 'presets.court.half' : 'presets.court.full')}</span>

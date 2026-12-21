@@ -1,5 +1,5 @@
 import { config } from './config';
-import { DEFAULT_COLORS, deriveBall, type LookColors } from './palette';
+import { DEFAULT_COLORS, deriveBall, paletteHex, type LookColors } from './palette';
 import { PIECES } from './pieces';
 import { cleanText, truncateGraphemes } from './text';
 import type { PieceId, PieceInfo } from './types';
@@ -50,3 +50,22 @@ export function setGoalkeeper(look: Look, id: PieceId): Look {
 
 /** The effective ball colour of a look. */
 export const ballOf = (look: Look): string => deriveBall(look.colors).hex;
+
+export type ColorChoice = 'side1' | 'side2' | 'gk';
+
+/**
+ * Choose a palette colour for Side 1, Side 2 or the goalkeepers (`null` = follow the theme). A colour outside the
+ * palette is `invalid`; the same colour on both sides is `same` (blocked, AC-S014-2); otherwise the new look.
+ */
+export function chooseColor(look: Look, which: ColorChoice, hex: string | null): Look | 'invalid' | 'same' {
+  const picked = hex === null ? null : paletteHex(hex);
+  if (hex !== null && picked === null) return 'invalid';
+  if (which !== 'gk') {
+    if (picked === null) return 'invalid';
+    const other = which === 'side1' ? look.colors.side2 : look.colors.side1;
+    if (picked === other) return 'same';
+  }
+  const key = which === 'gk' ? 'gk' : which;
+  if (look.colors[key] === picked) return look;
+  return { ...look, colors: { ...look.colors, [key]: picked } };
+}

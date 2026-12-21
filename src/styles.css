@@ -147,3 +147,14 @@ a.btn { text-decoration: none; }
 .ball-check svg { display: block; max-width: 100%; height: auto; }
 .ball-check-title { margin: 10px 0 4px; font-size: 0.85rem; }
 .ball-line { margin-top: 0; }
+
+.color-row { margin: 8px 0; }
+.color-row-title { margin: 0 0 4px; font-size: 0.85rem; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.swatch-btn { position: relative; width: 44px; height: 44px; padding: 0; border: 2px solid #c9ced6; border-radius: 10px; background: #f5f6f8; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.swatch-btn[aria-checked='true'] { border-color: var(--accent); background: #e7efff; }
+.swatch-btn[aria-disabled='true'] { opacity: 0.4; cursor: not-allowed; }
+.swatch-check { position: absolute; right: 1px; bottom: -1px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 11px; line-height: 14px; text-align: center; font-weight: 700; }
+.swatch-auto { position: absolute; left: 2px; bottom: 0; font-size: 10px; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, 0.85); border-radius: 4px; padding: 0 2px; }
+.color-warnings { margin: 4px 0 0; padding: 0 0 0 16px; font-size: 0.8rem; color: #8a5a00; }
+.color-warnings:empty { display: none; }

@@ -12,6 +12,8 @@ export function noticeText(n: Notice): string {
     case 'presetAfterStep': return t('presets.reason.afterStep');
     case 'presetOtherCourt': return t('presets.reason.otherCourt');
     case 'labelsLocked': return t('label.locked');
+    case 'sameColor': return t('colors.same');
+    case 'colorsLocked': return t('colors.locked');
     case 'viewBlocked': return t('view.reason');
     case 'resetBlocked': return t(n.why === 'recording' ? 'reset.blocked.recording' : 'reset.blocked.playing');
     case 'refused':

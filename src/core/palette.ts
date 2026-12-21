@@ -82,3 +82,8 @@ export function deriveBall(c: LookColors): PaletteColor<BallColorId> {
   }
   return best;
 }
+
+/** The palette colour with this hex (any case), or null: only palette colours can be chosen (a palette, not a colour wheel). */
+export function paletteHex(hex: string): string | null {
+  return SIDE_PALETTE.find((c) => c.hex.toLowerCase() === hex.toLowerCase())?.hex ?? null;
+}

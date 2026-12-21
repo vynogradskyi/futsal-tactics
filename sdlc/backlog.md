@@ -270,13 +270,19 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: e2e AC-S015-2 opens Settings and closes it with Esc.
 
 ### STORY-014 Side and goalkeeper colours
-Req B1. Phase 1. PM P1. Status Backlog. Depends STORY-013.
+Req B1. Phase 1. PM P1. Status On review. Depends STORY-013.
 As a user I want to choose colours of Side 1, Side 2 and goalkeepers.
 AC:
 - Given a palette (not free colour wheel), when I pick a colour, then all pieces of that group change at once.
 - Both sides cannot get the same colour; refusal is explained.
 - While recording, colours are locked with a hint (STORY-021).
 Design: DS 2.5.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Settings "Colours" section: three radio rows (Side 1, Side 2, Goalkeeper colour incl. "Automatic") of ten palette swatches, each a real piece preview with a number, 44 px, a check mark on the chosen one (not only a ring), arrow keys that skip the colour the other side uses. `setColor` / `colorRefused` intents; `chooseColor` accepts palette colours only ("a palette, not a colour wheel"), blocks the same colour on both sides with a reason, and applies to every piece of the group at once. Board, Positions thumbnails and the GIF job use `look.colors`, so a change shows without a reload; colours persist in `futsal.board` (`board.look.colors`) and are re-validated on load.
+- Advisory checks (`src/core/colorCheck.ts`, non-blocking): similar sides by CIEDE2000 and by luminance contrast after protanopia/deuteranopia simulation with a suggested alternative, close to the goalkeeper colour, low contrast on the viewed board with the other affected boards named; number text contrast 4.5:1 on every palette colour (halo never needed). The ball shift message and the Ball check strip (STORY-010) update live in the same panel.
+- Tests: `tests/unit/colors.test.ts` (AC-S014-1..6, AC-S008-4 colours, property: sides never equal, persistence and repair of stored colours, warnings including the colour-blind pair green and orange, contrast of every palette colour) and e2e `colors.spec.ts` (AC-S014-1, 2, 3, 4, 6, keyboard, AC-S010-2 live ball shift). Commands: `npm run check`, `npm run test:e2e`.
+- Not built: custom colours (v1, DS 2.5), "last used colours remembered for new boards" (with the tactic library), the phone bottom-sheet form of Settings (it is a centred dialog, as since STORY-013). Designer sign-off of the swatch previews and the default-board advisory lines is pending.
 
 ### STORY-015 Theme: Wood
 Req 6b. Phase 1. PM P1. Status On review. Depends STORY-001.

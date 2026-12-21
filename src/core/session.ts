@@ -1,4 +1,4 @@
-import { editLabel, setGoalkeeper } from './look';
+import { chooseColor, editLabel, setGoalkeeper, type ColorChoice } from './look';
 import { commitMove, currentLayout, enterView, initialBoard, resetView, type BoardState } from './board';
 import { clampToView } from './pieces';
 import { presetById, presetLayout, type Preset, type PresetId } from './presets';
@@ -23,6 +23,8 @@ export type Notice =
   | { readonly kind: 'viewBlocked' }
   | { readonly kind: 'resetBlocked'; readonly why: 'recording' | 'playing' }
   | { readonly kind: 'labelsLocked' }
+  | { readonly kind: 'sameColor' }
+  | { readonly kind: 'colorsLocked' }
   | { readonly kind: 'storage' };
 
 /** The session as it was before an action that offers an Undo. */
@@ -77,6 +79,8 @@ export type Intent =
   | { readonly type: 'presetsRefused' }
   | { readonly type: 'editLabel'; readonly id: PieceId; readonly number?: string; readonly name?: string }
   | { readonly type: 'setGoalkeeper'; readonly id: PieceId }
+  | { readonly type: 'setColor'; readonly which: ColorChoice; readonly hex: string | null }
+  | { readonly type: 'colorRefused'; readonly why: 'taken' | 'locked' }
   | { readonly type: 'reset' }
   | { readonly type: 'undoOffer' }
   | { readonly type: 'dismissOffer' };
@@ -154,7 +158,7 @@ export const viewSwitchable = (s: SessionState): boolean => s.mode === 'idle';
 
 /** Intents that leave the offered preset Undo alone; everything else that changes the session drops it. */
 const KEEPS_OFFER: ReadonlySet<Intent['type']> = new Set([
-  'applyPreset', 'setView', 'reset', 'undoOffer', 'presetsRefused', 'viewRefused', 'dismissOffer', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
+  'applyPreset', 'setView', 'reset', 'undoOffer', 'presetsRefused', 'viewRefused', 'colorRefused', 'dismissOffer', 'dismissNotice', 'storageFailed', 'tooShort', 'selectStep',
 ]);
 
 export function reduce(s: SessionState, i: Intent): SessionState {
@@ -233,6 +237,14 @@ function step(s: SessionState, i: Intent): SessionState {
           : editLabel(s.board.look, i.id, { ...(i.number !== undefined ? { number: i.number } : {}), ...(i.name !== undefined ? { name: i.name } : {}) });
       return look === s.board.look ? s : { ...s, board: { ...s.board, look }, notice: null };
     }
+    case 'setColor': {
+      const look = chooseColor(s.board.look, i.which, i.hex);
+      if (look === 'invalid') return s;
+      if (look === 'same') return { ...s, notice: { kind: 'sameColor' } };
+      return look === s.board.look ? s : { ...s, board: { ...s.board, look }, notice: null };
+    }
+    case 'colorRefused':
+      return { ...s, notice: { kind: i.why === 'taken' ? 'sameColor' : 'colorsLocked' } };
     case 'reset': {
       if (s.mode === 'recording' || s.mode === 'playing') return { ...s, notice: { kind: 'resetBlocked', why: s.mode } };
       // Only the current view returns to its defaults; a finished recording is dropped with it (the UI confirms first, AC-S008-2).

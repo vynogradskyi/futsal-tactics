@@ -27,3 +27,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-008 Reset per view with confirm for steps, 8 s Undo, disabled while recording and playback
 2026-12-21 STORY-009 Piece labels: number and name editor, Labels setting, goalkeeper role move, persisted look
 2026-12-21 STORY-010 Derived ball colour (CIEDE2000, exhaustive 990-combination test), Settings ball line and Ball check
+2026-12-21 STORY-014 Side and goalkeeper colour palette in Settings, blocking, colour-blind and contrast advice

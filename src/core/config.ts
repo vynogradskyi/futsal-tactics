@@ -167,6 +167,12 @@ export const config = {
     /** CIEDE2000 floor between the ball and every player colour (decision 10). */
     ballMinDeltaE: 25,
     minFillContrastOnCourt: 1.5,
+    /** Warning thresholds of the colour check (DS 2.5): sides that are too close, a side close to the goalkeeper blue, and luminance contrast after a colour-blind simulation. */
+    sidesMinDeltaE: 25,
+    goalkeeperMinDeltaE: 20,
+    colorBlindMinContrast: 1.5,
+    /** Number text must reach this contrast on its disc (DS 2.5, DS 11). */
+    minTextContrast: 4.5,
   },
 
   storage: {

@@ -208,7 +208,7 @@ export function BoardScreen() {
   const dismissOffer = useCallback(() => dispatch({ type: 'dismissOffer' }), []);
   const positionsPanel = (variant: 'rail' | 'overlay') => (
     <PositionsPanel
-      variant={variant} theme={theme} mirrored={mirrored} onMirror={setMirrored} locked={locked}
+      variant={variant} theme={theme} colors={session.board.look.colors} mirrored={mirrored} onMirror={setMirrored} locked={locked}
       blockOf={(id) => presetBlock(session, presetById(id))} onApply={onApplyPreset} onClose={closePositions}
     />
   );
@@ -369,7 +369,7 @@ export function BoardScreen() {
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
-      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} onColor={(which, hex) => dispatch({ type: 'setColor', which, hex })} onColorBlocked={(why) => dispatch({ type: 'colorRefused', why })} colorsLocked={false} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
           title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}
