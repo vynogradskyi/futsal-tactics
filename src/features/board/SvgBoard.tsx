@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { config } from '@/core/config';
-import { classifyDrag, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
+import { classifyDrag, grabOffset, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
 import type { LookColors } from '@/core/palette';
 import { boundsOf, PIECES } from '@/core/pieces';
 import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
@@ -70,7 +70,8 @@ export function SvgBoard(p: SvgBoardProps) {
   const { viewport: vp } = p;
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<DragState | null>(null);
-  const pointers = useRef(new Set<number>());
+  /** Pointers that are down, by id and type: the second finger cancels a drag, a palm resting while a Pencil draws is ignored. */
+  const pointers = useRef(new Map<number, string>());
   const returnTimer = useRef(0);
   // Handlers read the latest props through a ref, so they never act on stale closures.
   const props = useRef(p);
@@ -139,7 +140,10 @@ export function SvgBoard(p: SvgBoardProps) {
     const onKey = (e: KeyboardEvent<Element> | globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') endDrag(true);
     };
-    const onBlur = () => endDrag(true);
+    const onBlur = () => {
+      pointers.current.clear(); // a lost pointer-up must not leave a pen "down" and block the fingers for ever
+      endDrag(true);
+    };
     const onRelease = (e: PointerEvent) => void pointers.current.delete(e.pointerId);
     window.addEventListener('keydown', onKey as EventListener);
     window.addEventListener('blur', onBlur);
@@ -162,9 +166,13 @@ export function SvgBoard(p: SvgBoardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vp]);
 
+  /** A touch while a Pencil is down is the palm: iPadOS rejects most of it, the rest is ignored here (STORY-116). */
+  const palm = (type: string): boolean => type === 'touch' && [...pointers.current.values()].includes('pen');
+
   const onDown = (e: ReactPointerEvent<SVGGElement>, id: PieceId) => {
     const cur = props.current;
     if (cur.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (palm(e.pointerType)) return; // a palm next to a Pencil is not a second finger
     if (drag.current || pointers.current.size > 1) {
       endDrag(true); // a second pointer cancels the drag and never makes a piece jump
       return;
@@ -173,9 +181,11 @@ export function SvgBoard(p: SvgBoardProps) {
     const node = nodes.current.find((n) => n.id === id);
     if (!svg || !node) return;
     const rect = svg.getBoundingClientRect();
+    const kind = kindOf(e.pointerType);
+    const grab = grabOffset(kind, { x: e.clientX - rect.left - node.x, y: e.clientY - rect.top - node.y });
     const d: DragState = {
-      id, pointerId: e.pointerId, kind: kindOf(e.pointerType), startX: e.clientX, startY: e.clientY,
-      offX: e.clientX - rect.left - node.x, offY: e.clientY - rect.top - node.y, startCourt: { ...cur.layout[id] },
+      id, pointerId: e.pointerId, kind, startX: e.clientX, startY: e.clientY,
+      offX: grab.x, offY: grab.y, startCourt: { ...cur.layout[id] },
       scale: node.scale, el: e.currentTarget, last: { ...cur.layout[id] }, dist: 0, moved: false,
     };
     window.clearTimeout(returnTimer.current);
@@ -242,7 +252,8 @@ export function SvgBoard(p: SvgBoardProps) {
       data-testid="board"
       data-view={vp.view}
       onPointerDownCapture={(e) => {
-        pointers.current.add(e.pointerId);
+        if (palm(e.pointerType)) return;
+        pointers.current.set(e.pointerId, e.pointerType);
         if (drag.current && e.pointerId !== drag.current.pointerId) endDrag(true); // second finger anywhere cancels
       }}
       onPointerDown={(e) => {

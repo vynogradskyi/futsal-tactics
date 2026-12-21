@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { config } from '@/core/config';
-import { classifyDrag, startThreshold, type PointerKind } from '@/core/gesture';
+import { classifyDrag, grabOffset, startThreshold, type PointerKind } from '@/core/gesture';
 import { moveThreshold } from '@/core/viewport';
 
 const mt = moveThreshold(800);
@@ -10,7 +10,7 @@ describe('drag classification (AC-S003)', () => {
   it('thresholds come from config', () => {
     expect(startThreshold('mouse')).toBe(config.drag.startThresholdMouse);
     expect(startThreshold('touch')).toBe(config.drag.startThresholdTouch);
-    expect(startThreshold('pen')).toBe(config.drag.startThresholdMouse);
+    expect(startThreshold('pen')).toBe(config.drag.startThresholdTouch); // BD-13: the Pencil uses the finger's 6 px
   });
 
   it('below the start threshold is a tap', () => {
@@ -45,5 +45,24 @@ describe('drag classification (AC-S003)', () => {
         expect(rl).toBeLessThanOrEqual(rh);
       }),
     );
+  });
+});
+
+describe('lift offset (AC-S116-3, BD-12)', () => {
+  it('moves the piece above a finger, never above a Pencil or a mouse', () => {
+    expect(grabOffset('touch', { x: 3, y: 4 }, 24)).toEqual({ x: 3, y: 28 });
+    expect(grabOffset('pen', { x: 3, y: 4 }, 24)).toEqual({ x: 3, y: 4 });
+    expect(grabOffset('mouse', { x: 3, y: 4 }, 24)).toEqual({ x: 3, y: 4 });
+  });
+  it('the shipped default is no lift (OQ-14)', () => {
+    expect(config.drag.touchLiftOffsetPx).toBe(0);
+    expect(grabOffset('touch', { x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
+  });
+  it('pen and touch share the start threshold and the move threshold with the mouse', () => {
+    for (const pointer of ['touch', 'pen'] as const) {
+      expect(classifyDrag({ pointer, distance: 5, moveThreshold: mt, cancelled: false }).kind).toBe('tap');
+      expect(classifyDrag({ pointer, distance: 6, moveThreshold: mt, cancelled: false }).kind).toBe('cancelled-short');
+      expect(classifyDrag({ pointer, distance: mt, moveThreshold: mt, cancelled: false }).kind).toBe('move');
+    }
   });
 });

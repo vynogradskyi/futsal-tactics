@@ -34,3 +34,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-004 Arrow-key moves 1.25%/5% of the court width, one action per press run, live announcement
 2026-12-21 STORY-005 Tools in the header row, court fills the area, phone landscape rail, resize frozen while a pointer is down
 2026-12-21 STORY-115, 133 Tablet layouts and rotation, Split View widths, phone step bottom sheet (emulation only)
+2026-12-21 STORY-116 Finger and Pencil drag: same pointer path, Pencil threshold 6 px, lift offset hook, palm ignored
+2026-12-21 STORY-117 44 px targets scan, hover-only styles guarded, safe-area variables on every fixed surface
+2026-12-21 STORY-118 visualViewport keyboard inset, sheets above the keyboard, Enter and Esc in step fields
+2026-12-21 STORY-120 Quota error told apart from blocked storage, one warning, device note in Settings

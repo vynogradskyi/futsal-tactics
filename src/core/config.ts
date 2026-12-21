@@ -96,7 +96,10 @@ export const config = {
   drag: {
     /** Pointer-start thresholds in px: below them the gesture is a tap (STORY-003). */
     startThresholdMouse: 4,
+    /** Finger and Apple Pencil share one threshold (BD-13). */
     startThresholdTouch: 6,
+    /** A finger covers the piece it drags; the piece may be drawn this many px above the finger. Default 0: OQ-14 says no lift offset unless testing shows the finger hides the piece. A Pencil never gets it (BD-12). */
+    touchLiftOffsetPx: 0,
     /** Move threshold: larger of a fixed floor and a share of the drawn court width. */
     moveThresholdMinPx: 12,
     moveThresholdRatio: 0.015,
@@ -108,6 +111,10 @@ export const config = {
     stepRatio: 0.0125,
     stepRatioShift: 0.05,
     mergeWindowMs: 600,
+    /** The on-screen keyboard counts as open when the visual viewport lost at least this many px at the bottom (a URL bar is less) (STORY-118). */
+    minInsetPx: 120,
+    /** Wait before a focused field is scrolled into view, so the keyboard has finished opening, ms. */
+    scrollIntoViewDelayMs: 300,
   },
 
   recording: {

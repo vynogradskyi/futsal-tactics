@@ -127,6 +127,7 @@ export const en = {
   'notice.mergeShared': 'Both steps move the same piece, so they cannot be merged.',
   'notice.nothingToUndo': 'Nothing to undo.',
   'notice.storage': 'This device will not keep your board: it still works, but a reload starts fresh.',
+  'notice.storageFull': 'This browser has no room left to keep your board. It still works, but unsaved work may be cleared when you leave.',
   'notice.noop': 'Nothing changed.',
   'notice.badIndex': 'That step does not exist any more.',
   'notice.noPrevious': 'There is no previous step to merge with.',

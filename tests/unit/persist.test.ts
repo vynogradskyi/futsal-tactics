@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { localBoardStore } from '@/adapters/boardStore';
+import { isQuotaError, localBoardStore } from '@/adapters/boardStore';
 import { localSettingsStore } from '@/adapters/settingsStore';
 import { config } from '@/core/config';
 import { parseStored, serialize } from '@/core/persist';
@@ -86,8 +86,17 @@ describe('stores survive hostile storage (AC-S011-2, AC-S011-3)', () => {
   it('board store never throws and reports a failed save', () => {
     const store = localBoardStore(throwing);
     expect(store.load()).toBeNull();
-    expect(store.save(initialSession())).toBe(false);
+    expect(store.save(initialSession())).toBe('blocked');
     expect(() => store.clear()).not.toThrow();
+  });
+
+  it('AC-S120-1 a quota error is told apart from blocked storage, whatever the engine calls it', () => {
+    const failing = (e: unknown) => ({ getItem: () => null, setItem: () => { throw e; }, removeItem: () => undefined });
+    expect(localBoardStore(failing(new DOMException('full', 'QuotaExceededError'))).save(initialSession())).toBe('full');
+    expect(localBoardStore(failing({ name: 'NS_ERROR_DOM_QUOTA_REACHED' })).save(initialSession())).toBe('full');
+    expect(localBoardStore(failing({ code: 22 })).save(initialSession())).toBe('full');
+    expect(localBoardStore(failing(new DOMException('no', 'SecurityError'))).save(initialSession())).toBe('blocked');
+    expect(isQuotaError(null)).toBe(false);
   });
 
   it('settings store falls back to the defaults', () => {
@@ -100,7 +109,7 @@ describe('stores survive hostile storage (AC-S011-2, AC-S011-3)', () => {
     const mem = new Map<string, string>();
     const store = localBoardStore({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: (k) => void mem.delete(k) });
     const s = run(initialSession(), mv('s1-1', 900, 800));
-    expect(store.save(s)).toBe(true);
+    expect(store.save(s)).toBe('ok');
     expect(store.load()!.board.layouts.full['s1-1']).toEqual({ x: 900, y: 800 });
     store.clear();
     expect(store.load()).toBeNull();

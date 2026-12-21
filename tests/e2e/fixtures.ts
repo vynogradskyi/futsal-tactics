@@ -103,3 +103,26 @@ export async function smallTargets(page: Page): Promise<string[]> {
 export async function pageFits(page: Page): Promise<{ h: number; v: number }> {
   return page.evaluate(() => ({ h: document.documentElement.scrollWidth - document.documentElement.clientWidth, v: document.documentElement.scrollHeight - document.documentElement.clientHeight }));
 }
+
+/**
+ * A drag with a touch or pen pointer, sent as pointer events (Playwright's touchscreen only taps, and WebKit has no touch drag API).
+ * The events reach the same handlers a finger or a Pencil would; the pointer type is what differs.
+ */
+export async function pointerDrag(
+  page: Page, id: string, dx: number, dy: number, opts: { type: 'touch' | 'pen' | 'mouse'; pointerId?: number; release?: boolean; from?: { x: number; y: number } } = { type: 'touch' },
+): Promise<{ start: { x: number; y: number }; end: { x: number; y: number } }> {
+  const c = opts.from ?? (await settled(page, id));
+  const send = (name: string, x: number, y: number, onPiece: string | null) =>
+    page.evaluate(
+      ([n, px, py, piece, type, pid]) => {
+        const el = piece ? document.querySelector(`[data-piece="${piece}"]`) : window;
+        el?.dispatchEvent(new PointerEvent(n as string, { bubbles: true, cancelable: true, composed: true, clientX: px as number, clientY: py as number, pointerId: pid as number, pointerType: type as string, isPrimary: true, button: 0, buttons: n === 'pointerup' ? 0 : 1 }));
+      },
+      [name, x, y, onPiece, opts.type, opts.pointerId ?? 41] as const,
+    );
+  await send('pointerdown', c.x, c.y, id);
+  const steps = 6;
+  for (let i = 1; i <= steps; i++) await send('pointermove', c.x + (dx * i) / steps, c.y + (dy * i) / steps, null);
+  if (opts.release !== false) await send('pointerup', c.x + dx, c.y + dy, null);
+  return { start: c, end: { x: c.x + dx, y: c.y + dy } };
+}

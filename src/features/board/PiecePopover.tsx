@@ -91,10 +91,11 @@ export function PiecePopover({ info, label, anchor, locked, focusField, onCommit
       {row('name', name, pieceNameMax)}
       <button
         type="button" className="btn toggle" aria-pressed={info.gk} disabled={locked || info.gk} onClick={onGoalkeeper}
-        title={info.gk ? t('label.goalkeeperHint') : undefined} data-testid="piece-gk"
+        aria-describedby={info.gk ? 'pop-gk-hint' : undefined} data-testid="piece-gk"
       >
         {t('label.goalkeeper')}
       </button>
+      {info.gk ? <p className="note" id="pop-gk-hint">{t('label.goalkeeperHint')}</p> : null}
       {locked ? <p className="note" data-testid="piece-locked">{t('label.lockedNote')}</p> : null}
       <div className="row-end">
         <button type="button" className="btn" onClick={onClose}>{t('label.cancel')}</button>

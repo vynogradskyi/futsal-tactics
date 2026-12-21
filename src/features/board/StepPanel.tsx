@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { config } from '@/core/config';
 import type { Step } from '@/core/recording';
 import { graphemeCount, truncateGraphemes } from '@/core/text';
@@ -17,12 +17,35 @@ interface Props {
   readonly onSheet: (open: boolean) => void;
 }
 
+/**
+ * A hardware keyboard in a step field: Enter confirms the title and Ctrl or Cmd with Enter confirms the description (a plain Enter there
+ * is a line break); Escape puts back what the field held when it got focus. Confirming leaves the field, which closes the on-screen keyboard.
+ */
+function editKeys(initial: { current: string }, restore: (v: string) => void) {
+  return {
+    onFocus: (e: { currentTarget: { value: string } }) => void (initial.current = e.currentTarget.value),
+    onKeyDown: (e: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const multiline = e.currentTarget instanceof HTMLTextAreaElement;
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        restore(initial.current);
+        e.currentTarget.blur();
+      } else if (e.key === 'Enter' && (!multiline || e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        e.currentTarget.blur();
+      }
+    },
+  };
+}
+
 export const stepName = (s: Step, i: number): string => (s.title !== '' ? s.title : t('step.auto', { n: i + 1 }));
 
 /** Step list (STORY-023) with title and description editing (STORY-028), merge and split (STORY-025, 026). */
 export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, onSplit, sheetOpen, onSheet }: Props) {
   const cur = steps[active];
   const ref = useRef<HTMLElement>(null);
+  const initialTitle = useRef('');
+  const initialDescription = useRef('');
   // Escape collapses the phone sheet wherever focus is (a tap on a button does not focus it in Safari); a modal dialog takes Escape first.
   useEffect(() => {
     if (!sheetOpen) return;
@@ -64,7 +87,7 @@ export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, 
           <label>
             <span>{t('step.titleLabel')}</span>
             <input
-              type="text" value={cur.title} data-testid="step-title"
+              type="text" value={cur.title} data-testid="step-title" dir="auto" {...editKeys(initialTitle, (v) => onText(active, { title: v }))}
               onChange={(e) => onText(active, { title: truncateGraphemes(e.target.value, config.recording.titleMax) })}
             />
             <small>{t('step.counter', { used: graphemeCount(cur.title), max: config.recording.titleMax })}</small>
@@ -72,7 +95,7 @@ export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, 
           <label>
             <span>{t('step.descriptionLabel')}</span>
             <textarea
-              rows={3} value={cur.description}
+              rows={3} value={cur.description} dir="auto" data-testid="step-description" {...editKeys(initialDescription, (v) => onText(active, { description: v }))}
               onChange={(e) => onText(active, { description: truncateGraphemes(e.target.value, config.recording.descriptionMax) })}
             />
             <small>{t('step.counter', { used: graphemeCount(cur.description), max: config.recording.descriptionMax })}</small>

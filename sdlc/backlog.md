@@ -1030,30 +1030,53 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: e2e `layout.spec.ts` AC-S133-1 at 360x640, 402x874, 390x844 (drag with the sheet open), 320x568 and under reduced motion; verified in Chromium and WebKit. The designer's peek content was not delivered; the peek shows the handle and the active step. Real-phone check stays with the owner.
 
 ### STORY-116 Touch and Apple Pencil dragging
-Req H7, OQ-I2. Phase 1. PM P1. Status Backlog. Depends STORY-003.
+Req H7, OQ-I2. Phase 1. PM P1. Status On review. Depends STORY-003.
 AC:
 - Given finger or Pencil, then dragging works through the same pointer input, with the same two thresholds (pointer start 6 px for touch and pen, BD-13; move threshold larger of 12 px and 1.5% of drawn court width); no pressure, tilt or hover feature is required.
 - Given a drag on the court, then the page does not scroll, rubber-band or zoom (pinch or double-tap) and edge gestures do not cancel it; outside the court normal scroll works.
 - Given a finger drag, then the piece is not hidden under the finger (lift offset decision OQ-14 applied to touch, not to Pencil).
 - Drop precision (BD-12): within 1 px of the pointer position plus the fixed lift offset for touch; within 1 px of the pointer for Pencil; checked on the Tier-1 iPad.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Finger, Apple Pencil and mouse use one pointer path. Start thresholds: mouse 4 px, finger and Pencil 6 px (BD-13; the Pencil used the mouse value before, fixed with a test); the move threshold is the larger of 12 px and 1.5% of the drawn court width for all three. No pressure, tilt or hover is used.
+- Page behaviour: the court SVG has `touch-action: none`, `user-select: none` and no callout; the body has `overscroll-behavior: none`; buttons use `touch-action: manipulation`; the viewport meta does not block pinch zoom; Settings and the step panel scroll normally. Window-level pointer listeners keep a drag alive when the pointer leaves the court and the page edge; the piece stops at the court margin.
+- Lift offset: `config.drag.touchLiftOffsetPx = 0` (OQ-14: no offset unless testing shows the finger hides the piece), applied to a finger only through the pure `grabOffset`; a Pencil and a mouse never get it. The grab offset is kept, so a piece grabbed off-centre does not jump; dropping a piece grabbed at its centre lands within 1 px of the pointer.
+- Palm: a touch while a Pencil is down is ignored (it neither cancels the Pencil drag nor moves another piece); a second finger during a finger drag still cancels it.
+- Tests: unit `gesture.test.ts` (thresholds, lift offset); e2e `touch.spec.ts` AC-S116-1..3 with synthetic pointer events of type touch and pen in Chromium and WebKit. NOT verified: a real finger or Pencil, iOS rubber band, pinch, double-tap zoom, edge back-swipe, the on-device drop precision (BD-12). Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
+
 ### STORY-117 Touch targets, no hover, safe areas
-Req H7. Phase 1. PM P1. Status Backlog. Depends STORY-101, STORY-013.
+Req H7. Phase 1. PM P1. Status On review. Depends STORY-101, STORY-013.
 AC:
 - Given any control on iPad, then its touch target is at least 44 px and nothing is reachable by hover only (tooltips have a touch alternative, DS 10).
 - Given safe-area insets (rounded corners, home indicator), then no control is covered or clipped in portrait and landscape.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Touch targets: a scan of every visible interactive element outside the board finds none under 44 px in idle, label editor, recording, review and playback at 820x1180, 1180x820, 390x844 and 844x390, and in Settings, Positions and the confirm dialog; piece hit areas (including the ball) are at least 44 px at 390, 820 and 1280 px wide. The goalkeeper hint in the label editor was a `title` tooltip, now visible text.
+- No hover dependence: every hover style sits under `@media (hover: hover)` (checked through the CSSOM); every `title` that explains a disabled control (Reset, Positions, Full or Half) is also shown as a toast when the control is tapped (tested in recording, with a step, and in playback). Colour swatch titles are only their names, which are also their accessible names.
+- Safe areas: `viewport-fit=cover` was already set; the insets are CSS variables (`--safe-top` and so on) read by the page padding, the Settings panel and sheet, the Positions drawer and sheet, the label sheet, the toast, the Undo snackbar and the update bar. The test overrides the variables (24, 30, 34, 30 px) and checks that nothing on screen enters the left and right insets, the bottom of the page and the bottom of the scrolled Settings keep the 34 px, and the top controls start below the top inset, in portrait, landscape and phone.
+- Tests: e2e `touch.spec.ts` AC-S117-1, AC-S117-2 (Chromium and WebKit). NOT verified: a real notch, rounded corners and home indicator, real hover-less behaviour. Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
+
 ### STORY-118 Keyboard when editing labels and descriptions
-Req H7. Phase 1-2. PM P2. Status Backlog. Depends STORY-009, STORY-028.
+Req H7. Phase 1-2. PM P2. Status On review. Depends STORY-009, STORY-028.
 AC: Given the on-screen keyboard opens for a label, step title or description, then the field stays visible and not covered, the court remains usable, and with a hardware keyboard Enter confirms and Esc cancels; closing the keyboard restores the layout without a jump.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `useKeyboardInset` reads `visualViewport`: the covered height is published as `--kb` and `data-keyboard="open"` on the root when it is at least 120 px and the page is not pinch-zoomed (a URL bar or a zoom is not a keyboard). The page bottom padding, the toast, the snackbar, Settings, Positions and the label editor sheet all sit above `--kb`; with the keyboard open the label editor docks as a sheet above it on any width. A focused field is scrolled to the middle after 300 ms. Closing the keyboard sets `--kb` back to 0 and the board returns to the same place (checked as a fraction of the board). Fields are 16 px (Safari does not zoom in); the step fields and the label fields are `dir="auto"` (right-to-left text).
+- Hardware keyboard: in the label editor Enter confirms and Escape cancels (earlier); in the step title Enter confirms and Escape restores what the field held on focus; in the step description Ctrl or Cmd plus Enter confirms (a plain Enter is a line break) and Escape restores it.
+- Tests: e2e `touch.spec.ts` AC-S118-1 with a fake `visualViewport` injected by the test (headless browsers have no keyboard) on a phone and a tablet; the real keyboard is NOT verified: iOS panning of the visual viewport, Scribble and the real height are device checks. Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
 
 ### STORY-119 GIF on iPad Safari
 Req H7. Phase 1. PM P0. Status Backlog. Depends STORY-035, STORY-036.
 AC: Given 30 steps on the Tier-1 iPad (10.5-inch, older), then 10 consecutive exports complete without a reload and within the STORY-034 time (BD-14), and the file can be saved (Files or Photos) from the Download GIF button; failure shows a clear message. The spike (STORY-034) must also be run on an iPad, not only on a phone.
 
 ### STORY-120 Safari storage limits and clearing
-Req H8, OQ-I5. Phase 1. PM P2. Status Backlog. Depends STORY-011.
+Req H8, OQ-I5. Phase 1. PM P2. Status On review. Depends STORY-011.
 AC: Given the storage quota or browser cleanup is hit, then the app works, shows once that unsaved work may be cleared, and loses nothing logged-in. Pass = the warning appears once under an injected quota-exceeded error and the app keeps working (BD-15); QA records the real Safari limits on the Tier-1 iPad as a note.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- A quota error is told apart from blocked storage (`SaveResult`, `isQuotaError`: QuotaExceededError, code 22, Firefox names). The board keeps working. The warning appears once per page load, as a toast: "This browser has no room left to keep your board. It still works, but unsaved work may be cleared when you leave." (blocked storage keeps its own text). A settings change that cannot be stored still applies for the session. Settings has a quiet "This device" note: the board and settings live in this browser only and a browser can clear them, for example Safari after a week without a visit. Logged-in data does not exist yet, so "loses nothing logged-in" is for phase 2.
+- Tests: unit `persist.test.ts` (error classification across engines); e2e `touch.spec.ts` AC-S120-1 (injected quota error: one toast, drag, record and a second step still work, no second toast), unsettable settings, the note. The injected-error pass criterion of BD-15 is met.
+- QA note for the owner: record the real Safari limits on the Tier-1 iPad (`navigator.storage.estimate()`, the seven-day eviction) as information. Whether to request persistent storage (`navigator.storage.persist()`) or to hint "add to Home Screen" is left open: it can prompt in some browsers, so it is not built (OQ-I3, STORY-121).
 
 ### STORY-121 Add to Home Screen (v1)
 Req H8, OQ-I3. Phase v1. PM P3. Status Backlog. Depends STORY-088.

@@ -3,10 +3,19 @@ import { parseStored, serialize } from '@/core/persist';
 import type { SessionState } from '@/core/session';
 
 /** Port: where the guest board lives between visits. */
+/** `full`: the browser's quota for this site is used up; `blocked`: storage is unavailable (private mode, sandbox). Both leave the app working (STORY-120). */
+export type SaveResult = 'ok' | 'full' | 'blocked';
+
+/** True for the quota error of every engine (Chromium and WebKit: QuotaExceededError / code 22, Firefox: NS_ERROR_DOM_QUOTA_REACHED / code 1014). */
+export function isQuotaError(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null) return false;
+  const { name, code } = e as { name?: unknown; code?: unknown };
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014;
+}
+
 export interface BoardStore {
   load(): SessionState | null;
-  /** Returns false when the board could not be kept (blocked or full storage). */
-  save(s: SessionState): boolean;
+  save(s: SessionState): SaveResult;
   clear(): void;
 }
 
@@ -24,9 +33,9 @@ export function localBoardStore(storage?: Pick<Storage, 'getItem' | 'setItem' | 
     save: (s) => {
       try {
         get().setItem(config.storage.boardKey, JSON.stringify(serialize(s)));
-        return true;
-      } catch {
-        return false;
+        return 'ok';
+      } catch (e) {
+        return isQuotaError(e) ? 'full' : 'blocked';
       }
     },
     clear: () => {

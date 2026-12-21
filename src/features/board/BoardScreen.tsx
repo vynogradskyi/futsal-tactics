@@ -30,6 +30,7 @@ import { useServiceWorker } from './useServiceWorker';
 import { effectiveTime, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
 import { useMediaQuery } from './useMediaQuery';
+import { useKeyboardInset } from './useKeyboardInset';
 
 const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
@@ -49,6 +50,7 @@ export function BoardScreen() {
   const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
   const sw = useServiceWorker();
+  useKeyboardInset();
 
   // Positions menu (DS 8.17, R36): a persistent rail from 1024 px, a modal drawer or sheet below. Left/Right is kept for the session only.
   const wide = useMediaQuery(`(min-width: ${config.layout.railMinWidth}px)`);
@@ -134,9 +136,10 @@ export function BoardScreen() {
   latest.current = session;
   const warnedStorage = useRef(false);
   const persist = useCallback(() => {
-    if (!boardStore.save(latest.current) && !warnedStorage.current) {
-      warnedStorage.current = true;
-      dispatch({ type: 'storageFailed' });
+    const saved = boardStore.save(latest.current);
+    if (saved !== 'ok' && !warnedStorage.current) {
+      warnedStorage.current = true; // said once, then quiet: the board keeps working (STORY-120)
+      dispatch({ type: 'storageFailed', why: saved });
     }
   }, []);
   useEffect(() => {

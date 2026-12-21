@@ -4,7 +4,16 @@ export type PointerKind = 'mouse' | 'touch' | 'pen';
 
 /** Pointer-start threshold in px: below it the gesture is a tap (STORY-003 a). */
 export function startThreshold(kind: PointerKind): number {
-  return kind === 'touch' ? config.drag.startThresholdTouch : config.drag.startThresholdMouse;
+  return kind === 'mouse' ? config.drag.startThresholdMouse : config.drag.startThresholdTouch; // finger and Pencil: 6 px (BD-13)
+}
+
+/**
+ * Where a piece sits relative to the pointer during a drag: the grab offset (pointer minus piece centre, px) kept from the
+ * pointer-down, plus the lift offset for a finger only, so the finger does not hide the piece (STORY-116, BD-12). A Pencil and a
+ * mouse put the piece exactly where it was grabbed.
+ */
+export function grabOffset(kind: PointerKind, grab: { readonly x: number; readonly y: number }, lift: number = config.drag.touchLiftOffsetPx): { x: number; y: number } {
+  return { x: grab.x, y: kind === 'touch' ? grab.y + lift : grab.y };
 }
 
 export type DragOutcome =

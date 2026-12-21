@@ -26,7 +26,8 @@ export type Notice =
   | { readonly kind: 'labelsLocked' }
   | { readonly kind: 'sameColor' }
   | { readonly kind: 'colorsLocked' }
-  | { readonly kind: 'storage' };
+  | { readonly kind: 'storage' }
+  | { readonly kind: 'storageFull' };
 
 /** The session as it was before an action that offers an Undo. */
 export interface Snapshot {
@@ -76,7 +77,7 @@ export type Intent =
   | { readonly type: 'discard' }
   | { readonly type: 'play' }
   | { readonly type: 'closePlayback' }
-  | { readonly type: 'storageFailed' }
+  | { readonly type: 'storageFailed'; readonly why: 'full' | 'blocked' }
   | { readonly type: 'dismissNotice' }
   | { readonly type: 'setView'; readonly view: ViewKind }
   | { readonly type: 'viewRefused' }
@@ -246,7 +247,7 @@ function step(s: SessionState, i: Intent): SessionState {
     case 'closePlayback':
       return s.mode === 'playing' ? { ...s, mode: 'review' } : s;
     case 'storageFailed':
-      return { ...s, notice: { kind: 'storage' } };
+      return { ...s, notice: { kind: i.why === 'full' ? 'storageFull' : 'storage' } };
     case 'dismissNotice':
       return s.notice ? { ...s, notice: null } : s;
     case 'setView': {
