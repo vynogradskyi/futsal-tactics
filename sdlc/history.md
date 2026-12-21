@@ -1,6 +1,12 @@
-# История работ
+# Work history
 
-Одна строка на выполненную задачу: дата, ID, что сделано (до 100 символов). Новые строки — сверху. Подробности — в коммитах и `backlog.md`. Персональных данных здесь нет.
+One line per completed task: date, ID, what was done (up to 100 characters). New lines go on top. Details are in commits and `backlog.md`. No personal data here.
 
-| Дата | Задача | Что сделано |
+| Date | Task | What was done |
 |---|---|---|
+| 21.12.2026 | stack | Owner chose React 18 over Preact; manual deploy approved as a rule; docs and rules updated |
+| 21.12.2026 | docs | AGENTS.md, project profile, decision log (rules.md) and deploy notes filled in |
+| 21.12.2026 | ci | Kit workflow template removed (no Actions before 2027-01-01); two failed runs remain in history |
+| 21.12.2026 | repo | Public repo futsal-tactics created, kit submodule connected, initial planning commit pushed |
+| 21.12.2026 | deploy | Static preview (landing, prototype, device probe) on a Firebase preview channel, expires 28.12.2026 |
+| 21.12.2026 | planning | PM, design, QA, platform and stack docs; backlog of 17 epics; prototype; sprint plan |
