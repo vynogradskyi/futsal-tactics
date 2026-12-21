@@ -69,6 +69,8 @@ export const en = {
   'gif.retry': 'Try again',
   'gif.preview': 'Preview of the GIF',
   'gif.fileName': 'tactic.gif',
+  'update.ready': 'A new version is ready.',
+  'update.reload': 'Reload to update',
   'play.play': 'Play',
   'play.pause': 'Pause',
   'play.close': 'Close playback',

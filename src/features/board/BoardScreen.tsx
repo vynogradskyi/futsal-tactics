@@ -19,6 +19,7 @@ import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
 import { Toast } from './Toast';
+import { useServiceWorker } from './useServiceWorker';
 import { effectiveTime, prefersReducedMotion, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
 
@@ -33,6 +34,7 @@ export function BoardScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
+  const sw = useServiceWorker();
 
   const areaRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -219,6 +221,12 @@ export function BoardScreen() {
         ) : null}
       </div>
 
+      {sw.updateReady ? (
+        <div className="update-bar" role="status" data-testid="update-bar">
+          <span>{t('update.ready')}</span>
+          <button type="button" className="btn primary" onClick={sw.applyUpdate}>{t('update.reload')}</button>
+        </div>
+      ) : null}
       <Toast notice={session.notice} onDone={dismiss} />
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
