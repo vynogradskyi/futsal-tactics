@@ -246,7 +246,7 @@ AC:
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - `BoardStore` port with a versioned `localStorage` snapshot (`futsal.board`, `schemaVersion: 0`, `migrate()` stub); stores both view layouts, stacking order, the recording as initial layout plus op log, mode and the add toggle (only while recording); theme is separate. Parse is defensive: corrupt, old or out-of-bounds data gives the default board, and a log that does not replay through the reducer is dropped while the board is kept. Storage is resolved lazily (blocked storage cannot crash the app) and a one-time notice appears when saving fails. Saves after every change and on `pagehide`/`visibilitychange`.
-- Tests: `tests/unit/persist.test.ts` (round trip property, nine corrupt fixtures, hostile storage), e2e `persistence.spec.ts` (AC-S011-1, 2, 5). AC-S011-4 (two tabs): last writer wins by construction (one atomic `setItem`); no multi-tab test. Half-view layout is stored but the half view UI is STORY-006/007.
+- Tests: `tests/unit/persist.test.ts` (round trip property, nine corrupt fixtures, hostile storage), e2e `persistence.spec.ts` (AC-S011-1, 2, 5). AC-S011-4 (two tabs): last writer wins by construction (one atomic `setItem`); no multi-tab test. Half-view layout is stored; the Half view UI is now in (STORY-006/007), with a reload test.
 
 ### STORY-012 Spare pieces tray (Later)
 Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
@@ -266,7 +266,7 @@ AC:
 Design: DS 8.13; [settings panel].
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
-- Gear button opens a modal Settings dialog (focus moved in and restored, focus trapped, Esc and scrim close). Only the "Board theme" section exists so far. Side colours, GK colour, ball check and labels are added with STORY-014, 010 and 009. Phone sheet layout is a centred dialog for now.
+- Gear button opens a modal Settings dialog (focus moved in and restored, focus trapped, Esc and scrim close). Only the "Board theme" section exists so far. Side colours, GK colour, ball check and labels were added with STORY-014, 010 and 009 (done, see their results); it is still a centred dialog on a phone, not a sheet. Phone sheet layout is a centred dialog for now.
 - Tests: e2e AC-S015-2 opens Settings and closes it with Esc.
 
 ### STORY-014 Side and goalkeeper colours
@@ -330,9 +330,13 @@ Phase v1. PM P3. Status Backlog. Depends STORY-035.
 As a user I want to pick the theme for the GIF explicitly. AC: Given the GIF dialog, then I can choose a theme, defaulting to the current one.
 
 ### STORY-021 Colour lock while recording
-Req B1. Phase 1. PM P2. Status Backlog. Depends STORY-014, STORY-022.
+Req B1. Phase 1. PM P2. Status On review. Depends STORY-014, STORY-022.
 As a user I want colours not to change in the middle of a recording.
 AC: Given recording has started, then colour controls are disabled with a hint; theme (viewer-only) stays changeable.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- The reducer refuses `setColor` while `mode === 'recording'` (notice `colorsLocked`), so no route (swatch click, arrow keys, any other caller) can change a colour during a recording; colours picked before Record stay for every step. In Settings the three swatch rows become `aria-disabled` with the title "Colours are locked while there is a recording.", a visible note under the Colours heading says why, pressing a locked swatch toasts the same sentence, and the colours unlock as soon as Stop is pressed (review) or the recording is discarded. The board theme and the Labels setting stay changeable in recording; theme and piece style never touch a recording.
+- Tests: `tests/unit/colors.test.ts` (AC-S021-1: refusal for Side 1, goalkeeper and "automatic", unlock in review and after Discard, pre-Record colours kept) and e2e `colors.spec.ts` (AC-S021-1: disabled rows, hint, toast, no change by click or arrow keys, theme and labels still work, unlock after Stop; the GIF carries the chosen colours). Commands: `npm run check`, `npm run test:e2e`.
 
 ---
 
@@ -354,7 +358,7 @@ Design: DS 7.1-7.3; [s-board].
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Real operation model from the start: `src/core/recording.ts` (initial layout plus append-only op log, steps derived by folding, one reducer for every rule), `src/core/session.ts` (idle, recording, review, playing), UI in `BoardScreen` (Record and Stop with four recording cues: dot, word, red frame, square Stop button).
-- Tests: `recording.test.ts`, `session.test.ts` (AC-S022-1..7, 9), e2e `recording.spec.ts` (AC-S022-1, 2, 3, 5, 7, 9). AC-S022-8 (view, labels, colours, GK locked while recording) holds because those controls do not exist yet; revisit with STORY-006, 009, 014. AC-S022-10 (keyframes stored) is SUPERSEDED by the ADR (no keyframes stored; round trip is in `persist.test.ts`).
+- Tests: `recording.test.ts`, `session.test.ts` (AC-S022-1..7, 9), e2e `recording.spec.ts` (AC-S022-1, 2, 3, 5, 7, 9). AC-S022-8 (view, labels, colours, GK locked while recording): now covered by real controls and tests (view switch STORY-006, labels and goalkeeper STORY-009, colours STORY-021). AC-S022-10 (keyframes stored) is SUPERSEDED by the ADR (no keyframes stored; round trip is in `persist.test.ts`).
 
 ### STORY-023 Step list
 Req C2. Phase 1. PM P1. Status On review. Depends STORY-022.

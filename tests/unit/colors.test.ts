@@ -140,3 +140,29 @@ describe('colour checks (STORY-014, DS 2.5)', () => {
     }
   });
 });
+
+describe('colour lock while recording (STORY-021)', () => {
+  const pick: Intent = { type: 'setColor', which: 'side1', hex: hex('green') };
+
+  it('AC-S021-1 once Record is pressed a colour pick is refused with a message and changes nothing', () => {
+    const rec = run(initialSession(), { type: 'startRecording' });
+    for (const intent of [pick, { type: 'setColor', which: 'gk', hex: hex('purple') }, { type: 'setColor', which: 'gk', hex: null }] as Intent[]) {
+      const after = run(rec, intent);
+      expect(after.board.look).toBe(rec.board.look);
+      expect(after.notice).toEqual({ kind: 'colorsLocked' });
+    }
+    expect(run(rec, { type: 'colorRefused', why: 'locked' }).notice).toEqual({ kind: 'colorsLocked' });
+  });
+
+  it('AC-S021-1 after Stop (review), after Discard and before Record they change freely', () => {
+    expect(run(initialSession(), pick).board.look.colors.side1).toBe(hex('green'));
+    const review = run(initialSession(), { type: 'startRecording' }, { type: 'move', id: 's1-1', to: { x: 1000, y: 900 } }, { type: 'stop' });
+    expect(run(review, pick).board.look.colors.side1).toBe(hex('green'));
+    expect(run(review, { type: 'discard' }, pick).board.look.colors.side1).toBe(hex('green'));
+  });
+
+  it('colours picked before Record stay for the whole recording', () => {
+    const s = run(initialSession(), pick, { type: 'startRecording' }, { type: 'move', id: 's1-1', to: { x: 1000, y: 900 } }, { type: 'setColor', which: 'side1', hex: hex('cyan') });
+    expect(s.board.look.colors.side1).toBe(hex('green'));
+  });
+});

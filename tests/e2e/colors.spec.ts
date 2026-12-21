@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { GifReader } from 'omggif';
 import { dragBy, expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -123,4 +125,57 @@ test('AC-S014 keyboard: arrows move through a swatch row and skip the colour the
   await swatch(page, 'side1', '#F28C28').focus();
   await page.keyboard.press('ArrowRight'); // white is taken: skip to black
   await expect(swatch(page, 'side1', '#1A1A1A')).toBeFocused();
+});
+
+test('AC-S021-1 colours are locked while recording with a hint; theme and labels stay changeable; Stop unlocks', async ({ page }) => {
+  await page.getByTestId('record').click();
+  await openSettings(page);
+  await expect(page.getByTestId('colors-locked')).toContainText('Colours are locked while there is a recording');
+  for (const which of ['side1', 'side2', 'gk'] as const) {
+    await expect(page.locator(`[data-swatches="${which}"] [role="radio"]`).first()).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator(`[data-swatches="${which}"] [aria-checked="true"]`)).toHaveAttribute('title', 'Colours are locked while there is a recording.');
+  }
+  await swatch(page, 'side1', GREEN).click({ force: true });
+  await expect(page.getByTestId('toast')).toHaveText('Colours are locked while there is a recording.');
+  expect(await discFill(page, 's1-1')).toBe('#C93A36');
+  await page.keyboard.press('ArrowRight'); // no keyboard route around the lock
+  await page.locator('[data-swatches="side1"] [aria-checked="true"]').focus();
+  await page.keyboard.press('ArrowRight');
+  expect(await discFill(page, 's1-1')).toBe('#C93A36');
+  // The viewer-only settings still work.
+  await page.locator('.theme-card[data-theme="blue"]').click();
+  await expect(page.locator('.app')).toHaveAttribute('data-theme', 'blue');
+  await page.getByRole('radio', { name: 'None', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await dragBy(page, 's1-1', 60, 20);
+  await page.getByTestId('stop').click();
+  await openSettings(page);
+  await expect(page.getByTestId('colors-locked')).toHaveCount(0);
+  await swatch(page, 'side1', GREEN).click();
+  expect(await discFill(page, 's1-1')).toBe(GREEN);
+});
+
+test('AC-S014-6 the GIF uses the chosen colours of the board', async ({ page }, info) => {
+  await openSettings(page);
+  await swatch(page, 'side1', GREEN).click();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('record').click();
+  await dragBy(page, 's2-1', -60, 20);
+  await page.getByTestId('stop').click();
+  await page.getByTestId('gif-button').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 60_000 })]);
+  const path = info.outputPath('green.gif');
+  await download.saveAs(path);
+  const rd = new GifReader(await readFile(path));
+  const canvas = new Uint8Array(640 * 378 * 4);
+  rd.decodeAndBlitFrameRGBA(0, canvas);
+  // Side 1's piece 4 starts at canonical (1100, 1480): about (200, 224) in the 640 x 320 court area. Count green pixels in the disc box.
+  let green = 0;
+  for (let y = 206; y < 242; y++) {
+    for (let x = 182; x < 218; x++) {
+      const i = (y * 640 + x) * 4;
+      if (canvas[i + 1]! > canvas[i]! + 40 && canvas[i + 1]! > canvas[i + 2]! + 40) green++;
+    }
+  }
+  expect(green).toBeGreaterThan(200);
 });

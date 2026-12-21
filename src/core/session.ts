@@ -238,6 +238,8 @@ function step(s: SessionState, i: Intent): SessionState {
       return look === s.board.look ? s : { ...s, board: { ...s.board, look }, notice: null };
     }
     case 'setColor': {
+      // Colours are fixed for the whole recording so every step keeps the same look (STORY-021); they unlock on Stop.
+      if (s.mode === 'recording') return { ...s, notice: { kind: 'colorsLocked' } };
       const look = chooseColor(s.board.look, i.which, i.hex);
       if (look === 'invalid') return s;
       if (look === 'same') return { ...s, notice: { kind: 'sameColor' } };
