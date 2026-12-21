@@ -698,7 +698,7 @@ AC: Given any text or image from a user, then server rules enforce length and ty
 # EPIC-013 DevOps, CI, observability
 
 ### STORY-094 Local project scaffold
-Phase 1. PM P0. Status Ready.
+Phase 1. PM P0. Status On review (implemented on branch `feat/phase-1-board`, 21.12.2026).
 As a developer I want a local web project skeleton with build, lint, test and a pure renderer module so that work can begin.
 AC (decision 22; developer split 094-A/B/C, about 12 h):
 - Given a clean checkout, then install, build, lint, unit tests, e2e tests and one aggregate `test` command run; a placeholder page loads; no remote repository, secrets or deploy yet (gated by PP-4, OQ-11).
@@ -706,6 +706,11 @@ AC (decision 22; developer split 094-A/B/C, about 12 h):
 - A config module holds all numbers (thresholds, caps, durations, limits); the clock and id generation are injectable; an i18n stub (string catalogue, English) exists and no user-facing string is hard-coded.
 - A Playwright zero-request guard fails any guest-board test that makes a request other than same-origin static fetches (M4); a test-hook policy (what test-only hooks may exist and how they are excluded from production) is written in the project profile.
 - Coordinates are integer centimetres in the canonical full-court frame (x 0..4000, y 0..2000); the stack and renderer outline are the developer defaults from sprint 0 (no architect role).
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Done: one npm package; React 18.3, TypeScript 6 strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Vite 8 with `es2020`/`safari15`; ESLint flat config with module-boundary rules (`core` imports nothing outside `core`, no DOM globals, no `Date.now`/`Math.random`; `render/scene` pure; `adapters` not `features`; Firebase forbidden outside ports) proven by `tests/unit/boundaries.test.ts`; `src/core/config.ts` holds every number; `Clock` and `IdGenerator` ports; i18n catalogue with typed keys (`intl-messageformat`); Vitest plus fast-check; Playwright (Chromium and WebKit) with the zero-request guard (foreign request, failed request, console error or page error fails a test); size-limit 200 KB; `.nvmrc` and `engines`; "Commands" and the test-hook policy in `sdlc/project.md`.
+- Run: `npm run check` (typecheck, lint, unit, build, size) green; `npm run test:e2e` green (Chromium and WebKit); `node tools/build-public.mjs` still prints the six files.
+- Not done on purpose: the "Copy diagnostics" button stub (no AC; i18n key reserved), `wouter` (added with STORY-040), the real app in the `public/` allow-list (devops decision before deploy).
 
 ### STORY-095 Create the remote repository
 Phase 1. PM P1. Status Backlog. Gates PP-4, OQ-11.

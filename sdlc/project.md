@@ -2,7 +2,7 @@
 
 Read by all kit agents (`.kit/ai/agents`) and processes (`.kit/ai/skills`). Only what differs from the common rules in `.kit/rules/common.md` is written here. Dated owner decisions go to `rules.md`. Language of project documents: English.
 
-Status on 2026-12-21: planning is done, the app is NOT scaffolded yet (STORY-094 is the first code task). What exists in the repository today: planning documents (`docs/`), the design prototype, the device probe, a hand-written static preview site (`public/`) with its build script, and `firebase.json`. Requirements: `docs/01-pm-requirements.md` (wins over the backlog when they disagree); design: `docs/02-design-draft.md` (DS) and `docs/design-prototype.html`; QA plan and acceptance criteria: `docs/03-qa-review.md`; platform: `docs/04-platform-integration.md`; architecture proposal: `docs/05-architecture-proposal.md`; developer grooming: `docs/05-dev-grooming.md`; stack ADR: `docs/06-stack-decision.md`; deploy plan: `docs/07-deploy-plan.md`; work items: `sdlc/backlog.md`.
+Status on 2026-12-21: planning is done and the app is scaffolded on the branch `feat/phase-1-board` (STORY-094); phase 1 stories are being implemented there (see `sdlc/backlog.md` and `sdlc/history.md`). What exists in the repository today: planning documents (`docs/`), the design prototype, the device probe, a hand-written static preview site (`public/`) with its build script, and `firebase.json`. Requirements: `docs/01-pm-requirements.md` (wins over the backlog when they disagree); design: `docs/02-design-draft.md` (DS) and `docs/design-prototype.html`; QA plan and acceptance criteria: `docs/03-qa-review.md`; platform: `docs/04-platform-integration.md`; architecture proposal: `docs/05-architecture-proposal.md`; developer grooming: `docs/05-dev-grooming.md`; stack ADR: `docs/06-stack-decision.md`; deploy plan: `docs/07-deploy-plan.md`; work items: `sdlc/backlog.md`.
 
 Legend (as in `docs/06`): **[OWNER]** stated by the owner; **[REC]** recommendation covered by the owner's blanket approval (decision 22), cheap to reverse until STORY-094 lands; **[HYP]** unverified claim about a device or browser, to be confirmed by the device probe; **to confirm** = not sourced or not verified when this file was written.
 
@@ -28,7 +28,7 @@ Legend (as in `docs/06`): **[OWNER]** stated by the owner; **[REC]** recommendat
 
 ## Stack and layout
 
-Source: `docs/06-stack-decision.md` (ADR-001, status ACCEPTED by the owner, with open items). Library versions are NOT named in the ADR; the first scaffold (STORY-094) records exact versions in the lockfile and here.
+Source: `docs/06-stack-decision.md` (ADR-001, status ACCEPTED by the owner, with open items). Library versions are recorded exactly in `package.json` and the lockfile (STORY-094); see "Commands".
 
 - Language and UI: TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), React 18, Vite with a hand-written minimal config. [REC]
 - Routing: tiny History-API router (`wouter`), chosen at scaffold time, added only when STORY-040 needs it. [REC]
@@ -48,17 +48,17 @@ Source: `docs/06-stack-decision.md` (ADR-001, status ACCEPTED by the owner, with
 - Layout decisions never use the user agent (iPadOS reports a Mac UA): use viewport width and `(hover: none)` / `(pointer: coarse)`.
 - Defaults for architecture questions: there is no `architect` role in this project; the developer's defaults apply and the owner decides. They are recorded in `docs/06`.
 
-Where things are (planned layout from ADR section 4; items marked "exists" are in the repository today):
+Where things are (layout from ADR section 4; items marked "exists" are in the repository today; the `@/` import alias means `src/`; the SVG painter is `src/render/svg/`, the only render folder allowed to use React):
 
 ```
-/                      one npm package, no workspaces (package.json: planned, STORY-094)
-  src/core/            pure TS: types, config (EVERY limit, timing, threshold), viewport/coordinates, reducer, ops, timeline, presets, clock/id ports   (planned)
-  src/render/          pure TS: tokens, buildScene, SVG painter, Canvas2D painter                                                                    (planned)
+/                      one npm package, no workspaces (package.json: exists)
+  src/core/            pure TS: types, config (EVERY limit, timing, threshold), viewport/coordinates, reducer, ops, timeline, presets, clock/id ports  (exists)
+  src/render/          pure TS: tokens, buildScene, SVG painter, Canvas2D painter  (exists)
   src/gif/             palette, diff, LZW, GIF writer, worker entry                                                                                  (planned)
-  src/adapters/        BoardStore (localStorage), later Firebase adapters, clock, id generator                                                       (planned)
-  src/features/        board, recording, playback, export, settings; later auth, teams, library, roster                                              (planned)
-  src/i18n/            messages, typed keys                                                                                                           (planned)
-  tests/               unit, property, e2e                                                                                                            (planned)
+  src/adapters/        BoardStore (localStorage), later Firebase adapters, clock, id generator  (exists)
+  src/features/        board, recording, playback, export, settings; later auth, teams, library, roster  (exists)
+  src/i18n/            messages, typed keys  (exists)
+  tests/               unit, property, e2e  (exists)
   tools/device-probe/  static device probe page: index.html + probe.js (exists)
   tools/build-public.mjs  builds public/ from an explicit allow-list (exists)
   public/              Firebase Hosting root: hand-written index.html, 404.html, robots.txt (exist; tracked) + generated prototype/ and probe/ (exist, rebuilt by the script)
@@ -72,36 +72,36 @@ Lint-enforced boundaries (ADR section 4): `core` imports nothing outside `core` 
 
 ## Commands
 
-The app is not scaffolded. Script names for the app are proposals from `docs/06` section 13 and become real when STORY-094 lands; STORY-094 must replace the "planned" rows with the real commands and delete the "planned" marks.
-
-Exist today:
+Real since STORY-094 (branch `feat/phase-1-board`). Node 24 is pinned in `.nvmrc` (`engines.node >= 20`); `.npmrc` sets `save-exact`, so `package.json` and `package-lock.json` hold exact versions. Run everything from the repository root.
 
 | What | Command |
 |---|---|
+| Install exactly the locked versions | `npm ci` |
+| Dev server (add `-- --host` to open it from the iPad over LAN HTTP) | `npm run dev` |
+| Type check | `npm run typecheck` (`tsc --noEmit`) |
+| Lint, including the module-boundary rules | `npm run lint` |
+| Unit, property, scene structure, boundary-rule tests (Vitest, Node environment) | `npm test` |
+| E2E, Chromium and WebKit; builds the app and serves it with `vite preview`; every test runs under the zero-request guard | `npm run test:e2e` (first time on a machine: `npx playwright install chromium webkit`) |
+| Production build (target `es2020` and `safari15`; prints bundle sizes) | `npm run build` |
+| Bundle budget, initial JS at most 200 KB gzip | `npm run size` (needs a build first) |
+| Pre-commit gate: typecheck, lint, test, build, size | `npm run check` |
+| Definition of Done gate: `npm run check` plus `npm run test:e2e` | run both |
+| Clean-checkout verification: `npm ci`, `check`, e2e, `public/` rebuild | `npm run verify` |
 | Rebuild `public/` from the allow-list and check it (no dependencies, no network; must print the six files and no error) | `node tools/build-public.mjs` |
-| Syntax check of the build script and the probe (no dependencies) | `node --check tools/build-public.mjs && node --check tools/device-probe/probe.js` |
-| Project id for Firebase commands | local `.env` (ignored by Git) holds `FIREBASE_PROJECT_ID` (and `FIREBASE_PROJECT_NAME`). Load it into the shell without printing it: `set -a; . ./.env; set +a`. Never echo the values into chat, documents or logs |
-| Preview deploy to a temporary channel (does not touch `live`; Spark allows it). Only on the owner's request, see "Release" | `firebase hosting:channel:deploy preview --project "$FIREBASE_PROJECT_ID" --expires 1d` (CLI version: the precedent pins `firebase-tools` 15.37.0; exact local version and `npx firebase-tools` vs global install **to confirm**) |
-| Device probe | the page `tools/device-probe/index.html`, served after the build at `/probe/` (preview channel or live; HTTPS is needed for service worker, share and clipboard). Run on the iPad and the iPhone in Safari (not a private tab), press the heavy checks one at a time, "Copy report", paste into the task. A local copy opens from disk or over LAN HTTP, but then secure-context features are reported as unavailable. The probe makes no network requests |
-| Local web server for `public/` | none defined; `firebase emulators:start --only hosting` is a candidate, **to confirm** with devops |
+| Syntax check of the build script and the probe | `node --check tools/build-public.mjs && node --check tools/device-probe/probe.js` |
+| Project id for Firebase commands | local `.env` (ignored) holds `FIREBASE_PROJECT_ID`; never echo it |
+| Preview or live deploy | only on the owner's request, see "Release"; not part of any npm script |
 
-Planned (STORY-094; do not run, they do not exist yet):
+Library versions are in `package.json` (exact) and the lockfile: React 18.3, Vite, TypeScript 6 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Vitest, fast-check, Playwright, ESLint 10 flat config, size-limit. The "e2e in `check`" question is answered: it is NOT inside `check` (it needs browsers and a build); it is part of the Definition of Done and `npm run verify`. The `public/` build still publishes only the static preview (landing, prototype, probe); whether and how the real app joins the allow-list is a devops decision before any deploy.
 
-| What | Command |
-|---|---|
-| Install exactly the locked versions (Node version pinned in `engines` and `.nvmrc`; the number is **to confirm**, docs say any current LTS, v20 or newer) | `npm ci` (planned, STORY-094) |
-| Dev server (add `-- --host` to open it from the iPad over LAN HTTP) | `npm run dev` (planned, STORY-094) |
-| Type check | `npm run typecheck` = `tsc --noEmit` (planned, STORY-094) |
-| Lint including module-boundary rules | `npm run lint` (planned, STORY-094) |
-| Unit, property, scene structure, GIF decode | `npm test` (Vitest; planned, STORY-094) |
-| E2E, Chromium and WebKit smoke, includes the guest zero-request guard | `npm run test:e2e` (Playwright; planned, STORY-094; the name `e2e` vs `test:e2e` is to be fixed there) |
-| Production build (target `safari15`, prints bundle sizes) | `npm run build` (planned, STORY-094) |
-| Bundle budget, initial JS at most 200 KB gzip | `npm run size` (size-limit; planned, STORY-094) |
-| Aggregate pre-push / Definition of Done gate: typecheck + lint + test + build + size (e2e smoke is part of the Definition of Done, whether it sits in `check` or next to it is decided in STORY-094) | `npm run check` (planned, STORY-094) |
-| Full clean-checkout verification before merge (the `asia-todo` analogue) | `npm run verify` (planned, STORY-094; scope **to confirm**) |
-| Build of `public/` including the real app | planned: the allow-list in `tools/build-public.mjs` will then include the Vite output; **to confirm** with devops |
+"Tests passed" in a report names the exact command that was run.
 
-Until the "planned" rows exist, nothing about tests is claimed as run. "Tests passed" in a report names the exact command that was run.
+### Test-hook policy
+
+- Production code contains NO test-only code paths: no `window.__test`, no query-string switches, no globals, no env-dependent behaviour. Time and ids are injected through the `Clock` and `IdGenerator` ports, so unit tests are exact without hooks.
+- The only test affordances in the DOM are inert attributes: `data-testid` on the board and controls, `data-piece="<id>"` on pieces, `data-view`, `data-theme`. They ship to production on purpose (a few bytes, no behaviour).
+- E2E tests read state through the DOM and `localStorage` only, as a user's browser would. If a test needs something the DOM does not expose, the fix is a real accessible name or role, not a hook.
+- Every e2e test runs inside the guard in `tests/e2e/fixtures.ts`: a request outside the app's own origin, a failed request, a `console.error` or a page error fails the test (metric M4, AC-PERF-4).
 
 ## Data
 
@@ -113,7 +113,7 @@ This repository is **PUBLIC**. Everything committed is world-readable.
 - Public hosting has no authentication: only material the owner is content to publish may go to `public/` (the prototype and the probe are approved as public, noindex). The `public/` build uses an allow-list, so nothing else can leak in by accident.
 - Tasks hold anonymised descriptions and the path to local material only. Real accounts, tokens and bot secrets are never written to files, tasks or command output.
 - Backups: none exist for local material. Phase 2 and 3 data lives in `vynogradskyi-platform`; the backup status of live Firestore (point-in-time recovery) is OQ-D3, open. Backup procedure is **to confirm** later.
-- Synthetic fixtures for tests: `tests/fixtures/` (planned, STORY-094; fictional teams, shirt numbers and placeholder images only; image test files are generated, not photos of people).
+- Synthetic fixtures for tests: `tests/fixtures/` (exists, empty until a story needs one; fictional teams, shirt numbers and placeholder images only; image test files are generated, not photos of people).
 
 ### Data changes
 
@@ -130,7 +130,7 @@ Source: `docs/03-qa-review.md` sections 7 to 11 and the device matrix in section
 - Modes: guest / logged-in without team / player / team admin / platform Admin / multi-role / revoked access (phases 2 and 3 only).
 - Other dimensions: reduced motion, 200% text zoom, high contrast smoke, OS dark mode with light chrome; network Fast 4G, Slow 3G first load, offline after first load.
 
-What to run for which kind of change (proposal, to be ratified with QA; command names are those from "Commands", planned ones exist only after STORY-094):
+What to run for which kind of change (proposal, to be ratified with QA; command names are those from "Commands", ):
 
 | Change | Run |
 |---|---|
@@ -149,7 +149,7 @@ Real-device checks are done by the owner (the only available coach and tester of
 
 ## Release
 
-- Current mode (owner decision): NO CI on push or pull request until 1 January 2027 (GitHub Actions minutes); deploy is manual from the owner's machine (or from `devops` on the owner's machine after approval). Branch flow: work branch, rebase on `main`, local checks, **fast-forward merge to `main`**, push. Which local checks gate the merge: today none are automated; after STORY-094 `npm run check` and `npm run test:e2e` (planned) and, for UI work, `npm run verify` (planned).
+- Current mode (owner decision): NO CI on push or pull request until 1 January 2027 (GitHub Actions minutes); deploy is manual from the owner's machine (or from `devops` on the owner's machine after approval). Branch flow: work branch, rebase on `main`, local checks, **fast-forward merge to `main`**, push. Which local checks gate the merge: today none are automated; `npm run check` and `npm run test:e2e` and, for UI work, `npm run verify` (all exist).
 - GitHub Actions: there is currently NO workflow in the repository and none may run before 1 January 2027. The unconfigured kit template `.github/workflows/firebase-hosting.yml` (unresolved placeholders, so GitHub recorded a failed run on every push) was removed on 21.12.2026; the failed runs of commits 77cf488 and 67cbc9d remain in the Actions history. If needed later, `devops` adds a configured manual workflow (`workflow_dispatch` only). Nothing here may be called a CI/CD deploy.
 - Repository: https://github.com/vynogradskyi/futsal-tactics is PUBLIC and exists; the initial commit and the workflow fixes (manual-only, then template removed) are on `main`. The kit is the private submodule `.kit`.
 - Hosting: manual Firebase Hosting deploy to the Spark project whose id is in `.env` (`FIREBASE_PROJECT_ID`); publish folder `public/`; no SPA rewrite (a missing path returns the 404 page). `.firebaserc` is created by `firebase use` only after the owner approves and the project exists.

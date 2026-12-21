@@ -6,3 +6,13 @@ node_modules/
 .DS_Store
 
 /kt/*.progress.md
+
+# build output and tool state
+/dist/
+/test-results/
+/playwright-report/
+/blob-report/
+/coverage/
+*.tsbuildinfo
+# private local material (kit convention)
+/Data/

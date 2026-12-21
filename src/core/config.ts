@@ -1,0 +1,116 @@
+/**
+ * The single place for every number of the product: limits, timings, thresholds,
+ * geometry. No magic numbers elsewhere; tests import from here (sdlc/project.md).
+ * Coordinates are integer centimetres in the canonical full-court frame
+ * (x 0..4000, y 0..2000), see docs/06 section 5.
+ */
+export const config = {
+  schemaVersion: 0,
+
+  court: {
+    /** 40 x 20 m, centimetres. */
+    width: 4000,
+    height: 2000,
+    /** Out-of-play margin around the court where piece centres may go (DS 3.4). */
+    margin: 200,
+    centreCircleRadius: 300,
+    centreMarkRadius: 20,
+    penaltyAreaRadius: 600,
+    /** Goal width 3 m; goal depth 0.8 m drawn outside the goal line. */
+    goalWidth: 300,
+    goalDepth: 80,
+    penaltyMarkDistance: 600,
+    secondPenaltyMarkDistance: 1000,
+    markRadius: 16,
+    cornerArcRadius: 50,
+    /** Number of straight segments used to draw a quarter circle. */
+    arcSegmentsPerQuarter: 16,
+  },
+
+  /** Half view is a rectangle of the same frame (DS 3.6): x 1920..4160, y -120..2120. */
+  half: {
+    xMin: 1920,
+    xMax: 4160,
+    yMin: -120,
+    yMax: 2120,
+    /** The court drawing starts at the halfway line. */
+    courtXMin: 2000,
+    /** Stretch cap in either direction (decision 16, R18). */
+    stretchCap: 2.2,
+  },
+
+  piece: {
+    /** Screen diameter of a player disc: clamp(36, 0.085 x board short side, 56) (DS 4.1). */
+    minDiameter: 36,
+    maxDiameter: 56,
+    diameterRatio: 0.085,
+    ballRatio: 0.6,
+    /** Design-space (px at base diameter 40) radii, see render/scene/pieces. */
+    baseDiameter: 40,
+    hitPadding: 4,
+    maxLabelLength: 3,
+  },
+
+  drag: {
+    /** Pointer-start thresholds in px: below them the gesture is a tap (STORY-003). */
+    startThresholdMouse: 4,
+    startThresholdTouch: 6,
+    /** Move threshold: larger of a fixed floor and a share of the drawn court width. */
+    moveThresholdMinPx: 12,
+    moveThresholdRatio: 0.015,
+    /** Return animation of a cancelled drag, ms. */
+    returnMs: 120,
+  },
+
+  keyboard: {
+    stepRatio: 0.0125,
+    stepRatioShift: 0.05,
+    mergeWindowMs: 600,
+  },
+
+  recording: {
+    maxSteps: 100,
+    warnSteps: 80,
+    maxActionsPerStep: 11,
+    titleMax: 80,
+    descriptionMax: 500,
+  },
+
+  playback: {
+    /** One timeline for playback and GIF (decision 19). */
+    startHoldMs: 500,
+    moveMs: 1000,
+    holdMs: 500,
+    speeds: [0.5, 1, 2] as readonly number[],
+  },
+
+  gif: {
+    /** Download allowed up to 60 s = 0.5 s + 1.5 s x 39 (decision 21). */
+    maxSeconds: 60,
+    maxSteps: 39,
+  },
+
+  colors: {
+    /** CIEDE2000 floor between the ball and every player colour (decision 10). */
+    ballMinDeltaE: 25,
+    minFillContrastOnCourt: 1.5,
+  },
+
+  storage: {
+    boardKey: 'futsal.board',
+    settingsKey: 'futsal.settings',
+  },
+
+  text: {
+    pieceNumberMax: 3,
+    pieceNameMax: 12,
+  },
+} as const;
+
+export type Config = typeof config;
+
+/** Seconds a recording of n steps lasts when played or exported. */
+export function totalSeconds(n: number): number {
+  const { startHoldMs, moveMs, holdMs } = config.playback;
+  return (startHoldMs + n * (moveMs + holdMs)) / 1000;
+}
