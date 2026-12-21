@@ -121,6 +121,7 @@ test('AC-S022-9 Record on a finished recording asks before discarding', async ({
   await page.getByTestId('stop').click();
   await page.getByTestId('record').click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toContainText('The 1 step of this recording will be lost.');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(page.getByTestId('play')).toBeVisible(); // recording kept

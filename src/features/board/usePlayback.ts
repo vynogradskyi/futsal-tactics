@@ -6,20 +6,34 @@ import { stepIndexAt, stepWindow, totalMs } from '@/core/timeline';
 const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Under reduced motion a move is instant: inside a move window time snaps to its end. */
-export function effectiveTime(t: number, stepCount: number, reduced: boolean): number {
-  if (!reduced) return t;
+/**
+ * Step mode (reduced motion): a move is instant. Inside a move window time shows the step end,
+ * so the pieces jump; playback itself is content and is not dropped (docs/02).
+ */
+export function effectiveTime(t: number, stepCount: number, stepMode: boolean): number {
+  if (!stepMode) return t;
   const i = stepIndexAt(t, stepCount);
   if (i < 0) return t;
   const w = stepWindow(i);
   return t >= w.moveStart && t < w.moveEnd ? w.moveEnd : t;
 }
 
+/** The time a Next (1) or Previous (-1) jump lands on: the next or previous step end. */
+export function jumpTarget(t: number, stepCount: number, dir: 1 | -1): number {
+  const ends = Array.from({ length: stepCount }, (_, i) => stepWindow(i).moveEnd);
+  const eps = config.playback.jumpEpsMs;
+  if (dir > 0) return ends.find((e) => e > t + eps) ?? totalMs(stepCount);
+  return [...ends].reverse().find((e) => e < t - eps) ?? 0;
+}
+
 export interface Playback {
   readonly t: number;
   readonly playing: boolean;
+  /** Reduced motion: step by step, each Next is instant, no loop, until startAuto(). */
+  readonly stepMode: boolean;
   readonly total: number;
   toggle(): void;
+  startAuto(): void;
   seek(t: number): void;
   jump(dir: 1 | -1): void;
 }
@@ -29,14 +43,17 @@ export function usePlayback(steps: readonly Step[], active: boolean): Playback {
   const total = totalMs(steps.length);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const [stepMode, setStepMode] = useState(false);
   const last = useRef(0);
   const tRef = useRef(0);
   tRef.current = t;
 
   useEffect(() => {
     if (active) {
+      const reduced = prefersReducedMotion();
       setT(0);
-      setPlaying(true);
+      setStepMode(reduced);
+      setPlaying(!reduced);
     }
   }, [active]);
 
@@ -56,18 +73,18 @@ export function usePlayback(steps: readonly Step[], active: boolean): Playback {
 
   const seek = useCallback((v: number) => setT(Math.max(0, Math.min(total, v))), [total]);
   const toggle = useCallback(() => setPlaying((p) => !p), []);
+  const startAuto = useCallback(() => {
+    setStepMode(false);
+    setPlaying(true);
+  }, []);
   const jump = useCallback(
     (dir: 1 | -1) => {
       setPlaying(false);
-      const cur = tRef.current;
-      const ends = steps.map((_, i) => stepWindow(i).moveEnd);
-      const eps = config.playback.jumpEpsMs;
-      if (dir > 0) setT(ends.find((e) => e > cur + eps) ?? total);
-      else setT([...ends].reverse().find((e) => e < cur - eps) ?? 0);
+      setT(jumpTarget(tRef.current, steps.length, dir));
     },
-    [steps, total],
+    [steps.length],
   );
-  return { t, playing, total, toggle, seek, jump };
+  return { t, playing, stepMode, total, toggle, startAuto, seek, jump };
 }
 
 export { prefersReducedMotion };

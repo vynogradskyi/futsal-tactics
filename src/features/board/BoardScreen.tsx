@@ -20,7 +20,7 @@ import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
 import { Toast } from './Toast';
 import { useServiceWorker } from './useServiceWorker';
-import { effectiveTime, prefersReducedMotion, usePlayback } from './usePlayback';
+import { effectiveTime, usePlayback } from './usePlayback';
 import { useElementSize } from './useElementSize';
 
 const settingsStore = localSettingsStore();
@@ -53,10 +53,10 @@ export function BoardScreen() {
 
   const layout = useMemo(() => {
     if (playing && session.rec) {
-      return positionsAt(session.rec.initial, steps, effectiveTime(playback.t, steps.length, prefersReducedMotion()));
+      return positionsAt(session.rec.initial, steps, effectiveTime(playback.t, steps.length, playback.stepMode));
     }
     return displayedLayout(session);
-  }, [playing, session, steps, playback.t]);
+  }, [playing, session, steps, playback.t, playback.stepMode]);
 
   const order = useMemo(() => (dragId ? [...session.board.order.filter((o) => o !== dragId), dragId] : session.board.order), [dragId, session.board.order]);
 
@@ -232,7 +232,7 @@ export function BoardScreen() {
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
-          title={t('confirm.discard.title')} body={t('confirm.discard.body')} confirmLabel={t('confirm.discard.yes')}
+          title={t('confirm.discard.title')} body={t('confirm.discard.body', { count: steps.length })} confirmLabel={t('confirm.discard.yes')}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
             dispatch(confirm === 'record' ? { type: 'startRecording' } : { type: 'discard' });

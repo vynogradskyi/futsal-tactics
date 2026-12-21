@@ -123,11 +123,20 @@ Do not treat these as approved or start work that depends on them.
 
 Made by the developer role while the owner was away; the owner's blanket approval of defaults applies, but each item below is a judgement call to confirm. Architect-type questions were settled by the developer's documented defaults (no `architect` role).
 
-- Add-to-step toggle persistence: `sdlc/backlog.md` (BD-04, QA default) says no toggle state persists, `docs/03` AC-S011-1 and AC-S024-7 say the toggle returns after a reload while recording. Assumed: persist it WHILE RECORDING only (docs/03 wins, it is the acceptance document); it is never persisted outside a recording. To confirm.
+- Add-to-step toggle persistence: `sdlc/backlog.md` (BD-04, QA default) said no toggle state persists, `docs/03` AC-S011-1 and AC-S024-7 say the toggle returns after a reload while recording. Assumed: persist it WHILE RECORDING only (docs/03 wins, it is the acceptance document); it is never persisted outside a recording; reset on Stop. PM-confirmed 21.12.2026, BD-04 in the backlog aligned (see below).
 - Leaving a recording: Discard keeps the pieces where they stand (the board becomes the last shown state); a new Record starts from the board as it is. Record or Discard over a finished recording asks for confirmation (AC-S022-9). To confirm.
 - Drawn court width for the move threshold on the Half view: DS 3.6 worked numbers use the whole stretched area width (934 px gives 14.0 px), the prototype used 20 m of it. Assumed the DS numbers (area width). Full view: the 40 m side. To confirm with the designer.
 - Piece diameter: `clamp(36, 0.085 x board short side, 56)` from DS 4.1, where the board is the drawn area (court plus margin); the prototype used 0.11. To confirm visually on the iPad.
-- Playback interpolation is linear (AC-S031-1), playback loops forever, and under `prefers-reduced-motion` a move snaps to its end.
-- Phone layout of the step panel is a plain panel under the board, not the DS 7.2 bottom sheet; designer to specify before the iPad pass (STORY-115).
+- Playback interpolation is linear (AC-S031-1) and playback loops forever. (The earlier assumption "under `prefers-reduced-motion` a move snaps to its end" is REPLACED by the PM-confirmed decision below.)
+- Phone layout of the step panel is a plain panel under the board, not the DS 7.2 bottom sheet. PM-confirmed for phase 1; the bottom sheet is STORY-133 (see below).
 - Net zero in add mode: the UI snaps a drop within the move threshold of the step-start position to that position, so the reducer compares exact integers.
 - Wood plank texture is drawn as bands and joints through the same viewport transform (no raster pattern), so it follows rotation and stretch.
+
+## PM-confirmed review of the assumed list (21.12.2026)
+
+The product manager reviewed the assumed list above. These are PM-confirmed, NOT owner-confirmed: the owner can still change them. Every other assumed item above is ACCEPTED unchanged (still "to confirm" by the owner where marked).
+
+- Reduced motion (replaces the earlier "a move snaps to its end"): playback is content (docs/02 line 182) and still runs; it is not collapsed into one snap. Under `prefers-reduced-motion` playback opens in a step-by-step "tap to advance" mode: each Next or Previous shows the step end at once (pieces jump, no in-between positions), there is no auto-loop and no auto-advance until the user presses the visible "Play automatically" control, which starts the normal looping playback. A scrubber position inside a move shows the step end. UI transitions and pulses stay off.
+- Phone step panel: a plain panel under the board is accepted for phase 1. The design-system bottom sheet (docs/02 7.2: 112 px peek, expands to 60%) is STORY-133, tied to STORY-115.
+- BD-04 aligned with docs/03 AC-S011-1 and AC-S024-7: the add-to-step toggle is restored after a reload while recording and reset on Stop.
+- Record and Discard confirm dialogs name the number of steps that will be lost (docs/01 5.11), through an ICU plural message.

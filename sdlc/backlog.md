@@ -211,7 +211,7 @@ AC:
 - Given a reload, then positions, view, settings and unsaved recording return from local storage.
 - Given storage is blocked or full, then the app works and shows a short notice.
 - No backend request is sent for a guest (metric M4, stays strict: no analytics from the guest board).
-- Both views' positions and the unsaved recording survive reload; no toggle state persists except theme and piece style (BD-04, QA default).
+- Both views' positions and the unsaved recording survive reload; the add-to-step toggle is restored after reload while recording and reset on Stop; nothing else persists except theme and piece style (BD-04 aligned with docs/03 AC-S011-1 and AC-S024-7, PM-confirmed 21.12.2026).
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - `BoardStore` port with a versioned `localStorage` snapshot (`futsal.board`, `schemaVersion: 0`, `migrate()` stub); stores both view layouts, stacking order, the recording as initial layout plus op log, mode and the add toggle (only while recording); theme is separate. Parse is defensive: corrupt, old or out-of-bounds data gives the default board, and a log that does not replay through the reducer is dropped while the board is kept. Storage is resolved lazily (blocked storage cannot crash the app) and a one-time notice appears when saving fails. Saves after every change and on `pagehide`/`visibilitychange`.
@@ -922,6 +922,15 @@ AC:
 - Given an iPad in portrait and landscape, then the board, step list, settings and My tactics use the extra space (BD-11: the court is at least 90% of the container width at 768 and 1024 px; breakpoints from the designer's tokens); rotating keeps the court, positions, recording and open dialogs.
 - Given Split View or Slide Over down to 320 px width, then nothing is clipped and no horizontal scroll appears.
 Design: designer deliverable (iPad layouts), docs/01 section 12.
+
+### STORY-133 Phone step panel as a bottom sheet
+Req H7, DS 7.2. Phase 1. PM P2. Status Backlog. Depends STORY-115, STORY-028. Tied to STORY-115: implement within it if feasible, otherwise right after it.
+As a phone user I want the step panel as the design-system bottom sheet, so that the board keeps most of the screen while I record.
+AC:
+- Given a phone viewport (360x640 and 402x874), when a recording has steps, then the step panel is a bottom sheet with a 112 px peek that expands to 60% of the viewport height, and collapses again; the board stays usable and the dragged piece is never hidden by the sheet.
+- Given keyboard or screen reader use, then the sheet has an accessible name, a labelled expand and collapse control, focus stays in a sensible order, Escape collapses it, and no horizontal scroll appears down to 320 px.
+- Given reduced motion, then the sheet opens and closes without animation.
+Design: designer deliverable (peek content, handle, expanded state); phase 1 ships a plain panel under the board (PM-confirmed 21.12.2026, `sdlc/rules.md`).
 
 ### STORY-116 Touch and Apple Pencil dragging
 Req H7, OQ-I2. Phase 1. PM P1. Status Backlog. Depends STORY-003.
