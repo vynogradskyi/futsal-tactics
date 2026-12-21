@@ -95,6 +95,7 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
       const s = steps[op.index];
       if (!s) return refuse(steps, 'badIndex');
       if (s.actions.length < 2) return refuse(steps, 'noop');
+      if (steps.length - 1 + s.actions.length > config.recording.maxSteps) return refuse(steps, 'stepCap');
       const parts: Step[] = s.actions.map((a, k) => ({
         title: k === 0 ? s.title : '', description: k === 0 ? s.description : '', actions: [a],
       }));
@@ -122,6 +123,12 @@ export function foldSteps(rec: Recording): readonly Step[] {
 export function apply(rec: Recording, op: Op): { rec: Recording; refused?: Refusal } {
   const r = applyOp(rec.initial, foldSteps(rec), op);
   if (r.refused) return { rec, refused: r.refused };
+  const last = rec.ops[rec.ops.length - 1];
+  if (op.type === 'text' && last?.type === 'text' && last.index === op.index) {
+    // Typing is one edit, not one op per keystroke: consecutive edits of the same step coalesce.
+    const merged: Op = { ...last, ...(op.title !== undefined ? { title: op.title } : {}), ...(op.description !== undefined ? { description: op.description } : {}) };
+    return { rec: { ...rec, ops: [...rec.ops.slice(0, -1), merged] } };
+  }
   return { rec: { ...rec, ops: [...rec.ops, op] } };
 }
 
@@ -131,10 +138,20 @@ export function canUndo(rec: Recording): boolean {
   return rec.ops.some(isUndoable);
 }
 
-/** Undo drops the last structural operation and re-folds. Text edits are not on the undo stack. */
+/**
+ * Undo drops the last structural operation and re-folds. Text edits are not on the undo stack, but text edits
+ * made after the undone operation addressed steps by index in the state that included it: those that would now
+ * point at a missing or different step are dropped with it, so no title ever lands on another step.
+ */
 export function undo(rec: Recording): Recording | null {
   for (let k = rec.ops.length - 1; k >= 0; k--) {
-    if (isUndoable(rec.ops[k]!)) return { ...rec, ops: [...rec.ops.slice(0, k), ...rec.ops.slice(k + 1)] };
+    const gone = rec.ops[k]!;
+    if (!isUndoable(gone)) continue;
+    const before = rec.ops.slice(0, k);
+    const after = rec.ops.slice(k + 1); // text ops only, k is the last structural one
+    const limit = gone.type === 'merge' ? gone.index : gone.type === 'split' ? gone.index + 1 : foldSteps({ ...rec, ops: before }).length;
+    const kept = after.filter((o) => o.type === 'text' && o.index < limit);
+    return { ...rec, ops: [...before, ...kept] };
   }
   return null;
 }

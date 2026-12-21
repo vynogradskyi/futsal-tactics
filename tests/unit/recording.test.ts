@@ -120,6 +120,64 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ type: fc.constant('text' as const), index: fc.integer({ min: 0, max: 8 }), title: fc.string({ maxLength: 120 }) }) },
 );
 
+describe('text edits and undo (review 2)', () => {
+  const mv = (piece: PieceId, x: number, y: number): Op => ({ type: 'move', piece, to: { x, y }, mode: 'newStep' });
+  const add = (r: Recording, o: Op): Recording => {
+    const res = apply(r, o);
+    expect(res.refused).toBeUndefined();
+    return res.rec;
+  };
+
+  it('consecutive text edits of one step coalesce into one op', () => {
+    let r = add(fresh(), mv('s1-1', 100, 100));
+    for (const ch of ['a', 'ab', 'abc']) r = add(r, { type: 'text', index: 0, title: ch });
+    r = add(r, { type: 'text', index: 0, description: 'd' });
+    expect(r.ops).toHaveLength(2);
+    expect(foldSteps(r)[0]).toMatchObject({ title: 'abc', description: 'd' });
+  });
+
+  it('a title typed after a merge does not land on another step when the merge is undone', () => {
+    let r = fresh();
+    r = add(r, mv('s1-1', 100, 100));
+    r = add(r, mv('s1-2', 200, 200));
+    r = add(r, mv('s1-3', 300, 300));
+    r = add(r, { type: 'merge', index: 1 });
+    r = add(r, { type: 'text', index: 1, title: 'X' });
+    const back = undo(r)!;
+    expect(foldSteps(back).map((s) => s.title)).toEqual(['', '', '']);
+  });
+
+  it('undo after a text edit still replays cleanly and keeps older titles', () => {
+    let r = fresh();
+    r = add(r, mv('s1-1', 100, 100));
+    r = add(r, { type: 'text', index: 0, title: 'keep' });
+    r = add(r, mv('s1-2', 200, 200));
+    r = add(r, { type: 'text', index: 1, title: 'gone' });
+    const back = undo(r)!;
+    expect(foldSteps(back).map((s) => s.title)).toEqual(['keep']);
+    let replay = fresh();
+    for (const o of back.ops) replay = add(replay, o);
+    expect(foldSteps(replay)).toEqual(foldSteps(back));
+  });
+
+  it('every undo of any sequence with text edits replays without a refusal', () => {
+    fc.assert(
+      fc.property(fc.array(opArb, { maxLength: 40 }), fc.integer({ min: 0, max: 10 }), (ops, times) => {
+        let r = fresh();
+        for (const o of ops) r = apply(r, o).rec;
+        for (let k = 0; k < times; k++) r = undo(r) ?? r;
+        let replay = fresh();
+        for (const o of r.ops) {
+          const res = apply(replay, o);
+          expect(res.refused).toBeUndefined();
+          replay = res.rec;
+        }
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
 describe('recording properties', () => {
   it('AC-S027-1 undo k times equals the state after operation n-k (structure and positions)', () => {
     fc.assert(

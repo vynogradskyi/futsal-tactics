@@ -124,8 +124,8 @@ export function parseStored(text: string | null): SessionState | null {
   let rec: Recording | null = null;
   if (mode !== 'idle') {
     const r = s['rec'];
-    if (isObj(r) && (r['view'] === 'full' || r['view'] === 'half')) {
-      const rv = r['view'];
+    if (isObj(r) && r['view'] === view) {
+      const rv = view;
       const initial = parseLayout(r['initial'], rv);
       const ops = parseOps(r['ops'], rv);
       if (initial && ops) {

@@ -72,7 +72,7 @@ function op(s: SessionState, o: Op): SessionState {
   const r = apply(s.rec, o);
   if (r.refused) return { ...s, notice: { kind: 'refused', why: r.refused } };
   const steps = foldSteps(r.rec);
-  const activeStep = o.type === 'text' ? s.activeStep : Math.min(steps.length - 1, o.type === 'merge' ? o.index - 1 : steps.length - 1);
+  const activeStep = o.type === 'text' ? s.activeStep : Math.min(steps.length - 1, o.type === 'merge' ? o.index - 1 : o.type === 'split' ? o.index : steps.length - 1);
   return { ...s, rec: r.rec, activeStep, notice: null };
 }
 
@@ -104,7 +104,7 @@ export function reduce(s: SessionState, i: Intent): SessionState {
       const u = undo(s.rec);
       if (!u) return { ...s, notice: { kind: 'nothingToUndo' } };
       const n = foldSteps(u).length;
-      return { ...s, rec: u, activeStep: n - 1, notice: null };
+      return { ...s, rec: u, mode: n === 0 ? 'recording' : s.mode, activeStep: n - 1, notice: null };
     }
     case 'merge':
     case 'split':

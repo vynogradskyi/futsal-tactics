@@ -47,8 +47,10 @@ export function GifDialog({ job, onClose }: Props) {
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
+    return () => prev?.focus(); // the trigger, captured once when the dialog opens
+  }, []);
+  useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('button, a')?.focus();
-    return () => prev?.focus();
   }, [state.kind]);
 
   const close = () => {
