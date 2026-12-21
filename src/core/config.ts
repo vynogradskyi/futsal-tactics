@@ -74,6 +74,11 @@ export const config = {
     focusInset: 4,
     focusRingOuter: 5,
     focusRingInner: 2.5,
+    /** The Full court turns upright (goal at the top) only on a narrow, tall board area, i.e. a phone in portrait; a tablet in portrait keeps the wide court so it fills the width (BD-11, STORY-115). */
+    rotateBelowAreaWidth: 600,
+    /** Phone step panel as a bottom sheet (DS 7.2): collapsed height in px and expanded share of the viewport height (STORY-133). */
+    sheetPeekPx: 112,
+    sheetOpenRatio: 0.6,
   },
 
   /** How long an "Undo" snackbar (preset, reset, first entry into Half) stays (DS 6.7, 8.17). */

@@ -31,3 +31,6 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-021 Colour lock while recording with hint and toast; GIF verified with chosen colours
 2026-12-21 STORY-013, 019 Settings as right panel or bottom sheet, piece style Discs only, focus returns to the gear
 2026-12-21 STORY-030, 033 Keep recording / Discard confirm, restore after leaving; playback caption with title and description
+2026-12-21 STORY-004 Arrow-key moves 1.25%/5% of the court width, one action per press run, live announcement
+2026-12-21 STORY-005 Tools in the header row, court fills the area, phone landscape rail, resize frozen while a pointer is down
+2026-12-21 STORY-115, 133 Tablet layouts and rotation, Split View widths, phone step bottom sheet (emulation only)

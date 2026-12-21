@@ -81,3 +81,25 @@ export async function boardFraction(page: Page, id: string): Promise<{ fx: numbe
   if (!r) throw new Error(`board or piece ${id} not visible`);
   return r;
 }
+
+/** Visible interactive elements (outside the board) whose box is smaller than 44 px in either direction. */
+export async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const sel = 'button, a[href], input, textarea, select, [role="button"], [role="radio"], [role="slider"], summary';
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      if (el.closest('[data-testid="board"]') || el.closest('[inert]')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.width < 43.5 || r.height < 43.5) out.push(`${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return out;
+  });
+}
+
+/** No horizontal page scroll and no vertical page scroll. */
+export async function pageFits(page: Page): Promise<{ h: number; v: number }> {
+  return page.evaluate(() => ({ h: document.documentElement.scrollWidth - document.documentElement.clientWidth, v: document.documentElement.scrollHeight - document.documentElement.clientHeight }));
+}

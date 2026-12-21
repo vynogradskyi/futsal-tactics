@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { config } from '@/core/config';
 import type { Step } from '@/core/recording';
 import { graphemeCount, truncateGraphemes } from '@/core/text';
@@ -11,25 +12,45 @@ interface Props {
   readonly onText: (index: number, v: { title?: string; description?: string }) => void;
   readonly onMerge: (index: number) => void;
   readonly onSplit: (index: number) => void;
+  /** Phone bottom sheet (STORY-133): expanded or at its peek. Other layouts ignore it. */
+  readonly sheetOpen: boolean;
+  readonly onSheet: (open: boolean) => void;
 }
 
 export const stepName = (s: Step, i: number): string => (s.title !== '' ? s.title : t('step.auto', { n: i + 1 }));
 
 /** Step list (STORY-023) with title and description editing (STORY-028), merge and split (STORY-025, 026). */
-export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, onSplit }: Props) {
+export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, onSplit, sheetOpen, onSheet }: Props) {
   const cur = steps[active];
+  const ref = useRef<HTMLElement>(null);
+  // Escape collapses the phone sheet wherever focus is (a tap on a button does not focus it in Safari); a modal dialog takes Escape first.
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      const handle = ref.current?.querySelector('.sheet-handle');
+      if (e.key !== 'Escape' || !handle || getComputedStyle(handle).display === 'none' || document.querySelector('[aria-modal="true"]')) return;
+      onSheet(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sheetOpen, onSheet]);
   return (
-    <section className="steps" aria-labelledby="steps-title">
+    <section ref={ref} className="steps" aria-labelledby="steps-title" data-sheet={sheetOpen ? 'expanded' : 'peek'} data-testid="step-panel">
       <h2 id="steps-title">{t('steps.title')}</h2>
+      <button type="button" className="btn sheet-handle" aria-expanded={sheetOpen} aria-controls="step-body" onClick={() => onSheet(!sheetOpen)} data-testid="sheet-handle">
+        <span className="grip" aria-hidden="true" />
+        {sheetOpen ? t('steps.collapse') : t('steps.expand')}
+      </button>
+      <div id="step-body" className="step-body">
       <ol className="step-list" data-testid="step-list">
-        <li>
+        <li data-active={active === -1 ? '' : undefined}>
           <button type="button" className="step-row" aria-current={active === -1 ? 'step' : undefined} onClick={() => onSelect(-1)}>
             <span className="step-no" aria-hidden="true">0</span>
             <span className="step-name">{t('step.initial')}</span>
           </button>
         </li>
         {steps.map((s, i) => (
-          <li key={i}>
+          <li key={i} data-active={active === i ? '' : undefined}>
             <button type="button" className="step-row" aria-current={active === i ? 'step' : undefined} onClick={() => onSelect(i)}>
               <span className="step-no" aria-hidden="true">{i + 1}</span>
               <span className="step-name">{stepName(s, i)}</span>
@@ -62,6 +83,8 @@ export function StepPanel({ steps, active, editable, onSelect, onText, onMerge, 
           </div>
         </div>
       ) : null}
+      {steps.length === 0 ? <p className="note" data-testid="steps-empty">{t('steps.empty')}</p> : null}
+      </div>
     </section>
   );
 }

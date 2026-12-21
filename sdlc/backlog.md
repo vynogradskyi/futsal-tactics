@@ -141,20 +141,33 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/gesture.test.ts`, `board.test.ts` (property tests on commit), e2e AC-S003-1..4 in Chromium and WebKit (WebKit uses mouse events here, not a finger: real-device pass is the owner's, STORY-116/122). Not done: AC on multi-touch is covered by code but has no e2e (WebKit cannot emulate it); touch and Pencil drag on the iPad is SP-2 (STORY-126).
 
 ### STORY-004 Keyboard moves
-Req A4. Phase 1. PM P2. Status Backlog. Depends STORY-003.
+Req A4. Phase 1. PM P2. Status On review. Depends STORY-003.
 As a keyboard user I want to select a piece and move it with arrows.
 AC:
 - Given a focused piece, when I press an arrow, then it moves by 1.25% of drawn court width; with Shift 5%; presses on the same piece within 600 ms merge into one action (docs/03 AC-S004-*; designer aligns DS metre wording).
 - A visible focus ring is shown and the move is announced to screen readers.
 Design: DS 11.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- A focused piece moves with the arrow keys along the screen axes: 1.25% of the drawn court width, 5% with Shift (`keyboardStepPx`), in Full, Half and the upright phone court. The key ignores the move thresholds, rounds once to integer cm and clamps to the court plus margin. In recording a run of presses on one piece (each within 600 ms of the previous, nothing else in between) is one action: the reducer's `keyMove` intent keeps the run (`lastKey`) and uses the replace-end rule of the step; a press after 600 ms is a new step; arrowing back to the start removes the action. A piece at the edge says so and records nothing.
+- Announced in a polite live region ("Side 1 player 3 moved to 12.5 m, 8.0 m"; "... is at the edge of the court"); the double focus ring (white outer, accent inner) is checked on Wood, White and Blue. Enter, Space or F2 open the label editor and Escape returns focus to the piece (earlier work, retested).
+- Tests: unit `keyMove.test.ts` (merge window incl. exactly 600 ms and the sliding window, other piece or intent ends the run, add mode, idle, review ignored, clamp and rounding); e2e `keyboard.spec.ts` AC-S004-1..4 in Chromium and WebKit.
+- Assumed (rules.md): there is no separate "pick up" mode, arrows move a focused piece directly, so the Esc-cancels-a-pick-up part of AC-S004-3 has nothing to cancel.
+
 ### STORY-005 Responsive and wide desktop board
-Req A5. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+Req A5. Phase 1. PM P1. Status On review. Depends STORY-001.
 As a desktop user I want the board to use the available width so that the court is large.
 AC:
 - Given desktop 1280x720, when the board is shown, then the court uses the full available width and the controls sit around it (not a narrow centred column); phone portrait uses full width (docs/03 AC-S005-*).
 - No horizontal page scroll on 360 px width.
 Design: DS 6.1, 6.3; [s-board].
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- The tools moved into the header row: from 1024 px the title, the tool buttons and the gear share one row, so the court gets the height (1280x720 with the Positions rail closed: the court spans more than 85% of the window; with the rail open, which is the default from 1280 px (DS R36), it fills 97% of its own column). Below 1024 px the tools wrap under the title.
+- 1440x900 and 1920x1080: the court grows to the height limit and the page has no vertical scroll. 320, 360, 390, 402 px: no horizontal scroll and Reset, Positions, Full or Half, Record and the gear are fully inside the viewport (also in recording, with Stop, Add, Undo). Phone landscape 844x390: the tools are a right rail (140 px) and the board uses 92% of the height; the step column sits beside the board.
+- AC-S005-4: while a pointer is down the board keeps its size if only the height changes (a URL bar collapsing); a width change (rotation, window resize) still applies and cancels the drag (AC-S003-6, kept).
+- Tests: e2e `layout.spec.ts` AC-S005-1..4 in Chromium and WebKit (emulated viewports only).
+- Assumed (rules.md): AC-S005-1's "85% of the viewport width" is measured with the Positions rail closed, because the rail (300 px, open by default from 1280 px per R36) takes space the court cannot also have; the phone court in portrait is height-limited (a 2:1 court cannot be wider on a 360x640 screen), so full width applies where the height allows (390x844: 92%).
 
 ### STORY-006 Half court (goal at top, stretched)
 Req A6, decision 15. Phase 1. PM P1. Status On review. Depends STORY-001.
@@ -988,20 +1001,33 @@ AC: Given I started a recording from a preset, then the Save dialog suggests the
 Req H7, H8, OQ-I1..I5. The owner requires good quality on iPad. These are non-functional stories: they apply to the screens built in the other epics and are checked on a recent and an older iPad (Safari), portrait and landscape.
 
 ### STORY-115 iPad layout, rotation, Split View
-Req H7, OQ-I4. Phase 1. PM P1. Status Backlog. Depends STORY-005, STORY-101.
+Req H7, OQ-I4. Phase 1. PM P1. Status On review. Depends STORY-005, STORY-101.
 AC:
 - Given an iPad in portrait and landscape, then the board, step list, settings and My tactics use the extra space (BD-11: the court is at least 90% of the container width at 768 and 1024 px; breakpoints from the designer's tokens); rotating keeps the court, positions, recording and open dialogs.
 - Given Split View or Slide Over down to 320 px width, then nothing is clipped and no horizontal scroll appears.
 Design: designer deliverable (iPad layouts), docs/01 section 12.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Tablet layout: the Full court turns upright only when its area is narrower than 600 px (phone, Slide Over); an iPad in portrait keeps the wide court so it fills at least 90% of its container (768, 820, 834 px wide: 96%; 1024 px: 97%), with the step list under it (as a phone, DS 10.1). From 1024 px the Positions rail and the right step column apply; Settings is a right panel in landscape and a bottom sheet in portrait.
+- Rotation: the court, positions, recording, a paused playback time, an open Settings dialog and an open label editor with typed text all survive a viewport swap 820x1180 <-> 1180x820 (positions are in court coordinates; the layout is CSS).
+- Split View and Slide Over widths 320, 375, 438, 507, 678 px at 1024 px height, and the eight iPad sizes: no horizontal or vertical page scroll, the controls inside the viewport, every touch target at least 44 px, in idle and after a recording.
+- The bottom sheet (STORY-133) is done in the same commit, see its result.
+- Tests: e2e `layout.spec.ts` AC-S115-1..3, unit `viewport.test.ts` (rotation rule). Verified in Chromium and WebKit with resized viewports. NOT verified: a real iPad in Safari (real Split View, rotation animation, URL bar, notch and rounded corners). Real-device checks stay open for the owner (STORY-122).
+- Assumed (rules.md): BD-11 (90% of the width) wins over DS 10.1's "vertical court" on an iPad in portrait, which cannot reach 90%.
+
 ### STORY-133 Phone step panel as a bottom sheet
-Req H7, DS 7.2. Phase 1. PM P2. Status Backlog. Depends STORY-115, STORY-028. Tied to STORY-115: implement within it if feasible, otherwise right after it.
+Req H7, DS 7.2. Phase 1. PM P2. Status On review. Depends STORY-115, STORY-028. Tied to STORY-115: implement within it if feasible, otherwise right after it.
 As a phone user I want the step panel as the design-system bottom sheet, so that the board keeps most of the screen while I record.
 AC:
 - Given a phone viewport (360x640 and 402x874), when a recording has steps, then the step panel is a bottom sheet with a 112 px peek that expands to 60% of the viewport height, and collapses again; the board stays usable and the dragged piece is never hidden by the sheet.
 - Given keyboard or screen reader use, then the sheet has an accessible name, a labelled expand and collapse control, focus stays in a sensible order, Escape collapses it, and no horizontal scroll appears down to 320 px.
 - Given reduced motion, then the sheet opens and closes without animation.
 Design: designer deliverable (peek content, handle, expanded state); phase 1 ships a plain panel under the board (PM-confirmed 21.12.2026, `sdlc/rules.md`).
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- On a phone in portrait (width up to 599 px) the step panel is a bottom sheet: a 112 px peek (grip handle button "Show steps", the active step row) that expands to 60% of the viewport height ("Hide steps"); `aria-expanded`, `aria-controls`, the section is named "Steps". Escape collapses it wherever focus is (also when Safari did not focus the button; a modal dialog takes Escape first). Reduced motion: no transition. No horizontal scroll at 320 px; the handle is 44 px.
+- The sheet is in the page flow under the board, not floating over it, so the board shrinks above it and no piece can be under it (checked at 390x844: board and all pieces end above the sheet top). Collapsing it on a touch of the board was tried and removed: the board jumped under the finger.
+- Tests: e2e `layout.spec.ts` AC-S133-1 at 360x640, 402x874, 390x844 (drag with the sheet open), 320x568 and under reduced motion; verified in Chromium and WebKit. The designer's peek content was not delivered; the peek shows the handle and the active step. Real-phone check stays with the owner.
 
 ### STORY-116 Touch and Apple Pencil dragging
 Req H7, OQ-I2. Phase 1. PM P1. Status Backlog. Depends STORY-003.

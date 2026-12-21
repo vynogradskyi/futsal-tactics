@@ -21,9 +21,20 @@ describe('viewport', () => {
     const long = Math.max(cw, ch);
     const short = Math.min(cw, ch);
     expect(long / short).toBeCloseTo(2, 6);
-    expect(vp.portrait).toBe(h > w);
+    expect(vp.portrait).toBe(h > w && w < config.layout.rotateBelowAreaWidth); // only a narrow, tall area turns the court upright
     expect(vp.width).toBeLessThanOrEqual(w);
     expect(vp.height).toBeLessThanOrEqual(h);
+  });
+
+  it('AC-S115-1 a tall tablet area keeps the wide court so it fills the width; a phone area turns it upright', () => {
+    const tablet = createViewport({ view: 'full', areaWidth: 740, areaHeight: 900 });
+    expect(tablet.portrait).toBe(false);
+    expect(tablet.width).toBeGreaterThanOrEqual(Math.floor(740 * 0.9));
+    const phone = createViewport({ view: 'full', areaWidth: 360, areaHeight: 500 });
+    expect(phone.portrait).toBe(true);
+    const edge = config.layout.rotateBelowAreaWidth;
+    expect(createViewport({ view: 'full', areaWidth: edge - 1, areaHeight: edge + 200 }).portrait).toBe(true);
+    expect(createViewport({ view: 'full', areaWidth: edge, areaHeight: edge + 200 }).portrait).toBe(false);
   });
 
   it('AC-S001-3 round trip within 0.001 px for any size and view', () => {

@@ -167,6 +167,7 @@ test('AC-S033-1 a long description keeps four lines and scrolls inside the capti
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId('record').click();
   await dragBy(page, 's1-1', 90, 20);
+  await page.getByTestId('sheet-handle').click(); // on a phone the step editor is in the expanded sheet
   await page.locator('.step-editor textarea').fill(Array.from({ length: 40 }, (_, i) => `wordsmith${i + 1}`).join(' '));
   await page.getByTestId('stop').click();
   await page.getByTestId('play').click();

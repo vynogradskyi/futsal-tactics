@@ -39,7 +39,7 @@ export function createViewport({ view, areaWidth, areaHeight }: ViewportInput): 
   const bh = b.yMax - b.yMin;
 
   if (view === 'full') {
-    const portrait = areaHeight > areaWidth;
+    const portrait = areaHeight > areaWidth && areaWidth < config.layout.rotateBelowAreaWidth;
     const cw = portrait ? bh : bw; // screen-horizontal extent in cm
     const ch = portrait ? bw : bh;
     const k = Math.min(areaWidth / cw, areaHeight / ch);

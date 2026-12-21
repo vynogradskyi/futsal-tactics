@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { config } from '@/core/config';
+import { clampToView } from '@/core/pieces';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
 import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter } from '@/core/recording';
@@ -43,6 +44,8 @@ export function BoardScreen() {
   // The piece whose editor is open (STORY-009); `viaKey` is true when it was opened from the keyboard.
   const [editing, setEditing] = useState<{ id: PieceId; viaKey: boolean } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Phone step sheet: collapsed to its peek unless opened. It sits in the page flow under the board, so the board shrinks above it and a piece is never hidden (STORY-133).
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
   const sw = useServiceWorker();
@@ -57,7 +60,19 @@ export function BoardScreen() {
 
   const areaRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
-  const size = useElementSize(areaRef);
+  // The pointer is down on the board: the layout is frozen until it is released or cancelled (AC-S005-4).
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!pressed) return;
+    const up = () => setPressed(false);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [pressed]);
+  const size = useElementSize(areaRef, pressed);
 
   const { framePad, frameBorder, areaPad } = config.layout;
   const inner = (framePad + frameBorder + areaPad) * 2;
@@ -92,6 +107,26 @@ export function BoardScreen() {
       dispatch({ type: 'move', id, to: target });
     },
     [session, steps, viewport],
+  );
+
+  // Arrow keys (STORY-004): the move is committed by the reducer; what happened is said in a polite live region.
+  const [announcement, setAnnouncement] = useState('');
+  const onKeyMove = useCallback(
+    (id: PieceId, to: Point, at: number) => {
+      const info = session.board.look.pieces.find((p) => p.id === id);
+      const label = info ? pieceLabel(info) : id;
+      const next = clampToView(session.board.view, to);
+      const here = layout[id];
+      if (next.x === here.x && next.y === here.y) {
+        setAnnouncement(t('key.edge', { label }));
+        return;
+      }
+      dispatch({ type: 'keyMove', id, to, at });
+      setAnnouncement(t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
+      // A moved piece goes on top, which reorders the SVG nodes and drops focus: give it back after the render.
+      requestAnimationFrame(() => (document.querySelector(`[data-piece="${id}"]`) as SVGElement | null)?.focus());
+    },
+    [session.board.look.pieces, session.board.view, layout],
   );
 
   // Keep the board on this device: after every change, and again when the page is hidden (a synchronous write is the reliable one).
@@ -275,6 +310,55 @@ export function BoardScreen() {
             {t('rec.indicator')}
           </span>
         ) : null}
+        <div className="toolbar" role="toolbar" aria-label={t('toolbar.label')}>
+          <button
+            type="button" className="btn" aria-disabled={resetBlocked} onClick={onReset} data-testid="reset"
+            title={recording ? t('reset.blocked.recording') : playing ? t('reset.blocked.playing') : undefined}
+          >
+            {t('reset.button')}
+          </button>
+          <button
+            type="button" className="btn" ref={positionsRef} aria-disabled={locked}
+            aria-expanded={wide ? showRail : showOverlay} aria-controls={showRail || showOverlay ? 'positions-panel' : undefined}
+            aria-haspopup={wide ? undefined : 'dialog'} title={locked ? t('presets.reason.afterStep') : undefined}
+            onClick={onPositions} data-testid="positions"
+          >
+            {t('presets.button')}
+          </button>
+          <ViewSwitch
+            view={session.board.view} enabled={viewSwitchable(session)}
+            onChange={(view) => dispatch({ type: 'setView', view })} onRefused={() => dispatch({ type: 'viewRefused' })}
+          />
+          {session.board.view === 'half' ? <span className="schematic" data-testid="schematic">{t('view.schematic')}</span> : null}
+          {recording ? (
+            <button type="button" className="btn stop" onClick={() => dispatch({ type: 'stop' })} data-testid="stop">
+              <span className="sq" aria-hidden="true" />{t('rec.stop')}
+            </button>
+          ) : (
+            <button type="button" className="btn rec" disabled={playing} onClick={onRecord} data-testid="record">
+              <span className="cir" aria-hidden="true" />{t('rec.start')}
+            </button>
+          )}
+          {recording ? (
+            <button type="button" className="btn toggle" aria-pressed={session.addToStep} onClick={() => dispatch({ type: 'toggleAdd' })} data-testid="add-toggle">
+              {t('rec.add')}
+            </button>
+          ) : null}
+          {hasRec && !playing ? (
+            <button type="button" className="btn" disabled={!session.rec || !canUndo(session.rec)} onClick={() => dispatch({ type: 'undo' })} data-testid="undo">
+              {t('rec.undo')}
+            </button>
+          ) : null}
+          {mode === 'review' ? (
+            <>
+              <button type="button" className="btn primary" onClick={() => dispatch({ type: 'play' })} data-testid="play">{t('play.play')}</button>
+              <button type="button" className="btn" onClick={() => setConfirm('discard')} data-testid="discard">{t('rec.discard')}</button>
+            </>
+          ) : null}
+          {!recording && !playing ? gifButton : null}
+          {hasRec ? <span className="count" data-testid="step-count">{t('rec.steps', { count: steps.length })}</span> : null}
+          {hasRec && steps.length > 0 ? <span className="count" data-testid="gif-length">{t('gif.length', { seconds: gifSeconds, max: config.gif.maxSeconds })}</span> : null}
+        </div>
         <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>
         </button>
@@ -283,65 +367,16 @@ export function BoardScreen() {
       <div className="workspace">
         {showRail ? positionsPanel('rail') : null}
         <div className="main-col">
-          <div className="toolbar" role="toolbar" aria-label={t('rec.start')}>
-            <button
-              type="button" className="btn" aria-disabled={resetBlocked} onClick={onReset} data-testid="reset"
-              title={recording ? t('reset.blocked.recording') : playing ? t('reset.blocked.playing') : undefined}
-            >
-              {t('reset.button')}
-            </button>
-            <button
-              type="button" className="btn" ref={positionsRef} aria-disabled={locked}
-              aria-expanded={wide ? showRail : showOverlay} aria-controls={showRail || showOverlay ? 'positions-panel' : undefined}
-              aria-haspopup={wide ? undefined : 'dialog'} title={locked ? t('presets.reason.afterStep') : undefined}
-              onClick={onPositions} data-testid="positions"
-            >
-              {t('presets.button')}
-            </button>
-            <ViewSwitch
-              view={session.board.view} enabled={viewSwitchable(session)}
-              onChange={(view) => dispatch({ type: 'setView', view })} onRefused={() => dispatch({ type: 'viewRefused' })}
-            />
-            {session.board.view === 'half' ? <span className="schematic" data-testid="schematic">{t('view.schematic')}</span> : null}
-            {recording ? (
-              <button type="button" className="btn stop" onClick={() => dispatch({ type: 'stop' })} data-testid="stop">
-                <span className="sq" aria-hidden="true" />{t('rec.stop')}
-              </button>
-            ) : (
-              <button type="button" className="btn rec" disabled={playing} onClick={onRecord} data-testid="record">
-                <span className="cir" aria-hidden="true" />{t('rec.start')}
-              </button>
-            )}
-            {recording ? (
-              <button type="button" className="btn toggle" aria-pressed={session.addToStep} onClick={() => dispatch({ type: 'toggleAdd' })} data-testid="add-toggle">
-                {t('rec.add')}
-              </button>
-            ) : null}
-            {hasRec && !playing ? (
-              <button type="button" className="btn" disabled={!session.rec || !canUndo(session.rec)} onClick={() => dispatch({ type: 'undo' })} data-testid="undo">
-                {t('rec.undo')}
-              </button>
-            ) : null}
-            {mode === 'review' ? (
-              <>
-                <button type="button" className="btn primary" onClick={() => dispatch({ type: 'play' })} data-testid="play">{t('play.play')}</button>
-                <button type="button" className="btn" onClick={() => setConfirm('discard')} data-testid="discard">{t('rec.discard')}</button>
-              </>
-            ) : null}
-            {!recording && !playing ? gifButton : null}
-            {hasRec ? <span className="count" data-testid="step-count">{t('rec.steps', { count: steps.length })}</span> : null}
-            {hasRec && steps.length > 0 ? <span className="count" data-testid="gif-length">{t('gif.length', { seconds: gifSeconds, max: config.gif.maxSeconds })}</span> : null}
-          </div>
           {hasRec && gifReason && steps.length > 0 ? <p className="warn" id="gif-reason" role="status" data-testid="gif-reason">{gifReason}</p> : null}
           {nearLimit && recording ? <p className="warn" role="status">{t('rec.warnNearLimit', { count: steps.length, max: config.recording.maxSteps })}</p> : null}
 
-          <main className="board-area" ref={areaRef}>
+          <main className="board-area" ref={areaRef} onPointerDownCapture={() => setPressed(true)}>
             {ready ? (
               <div className={`frame${recording ? ' recording' : ''}`} style={{ padding: framePad }}>
                 <SvgBoard
                   viewport={viewport} theme={theme} layout={layout} order={order} selected={selected}
                   pieces={session.board.look.pieces} colors={session.board.look.colors} labels={labels}
-                  onSelect={onSelect} onMove={onMove} disabled={boardLocked}
+                  onSelect={onSelect} onMove={onMove} onKeyMove={onKeyMove} disabled={boardLocked}
                   onTooShort={() => dispatch({ type: 'tooShort' })}
                   onDragStart={(id) => {
                     setDragId(id);
@@ -362,7 +397,7 @@ export function BoardScreen() {
             onSelect={(index) => dispatch({ type: 'selectStep', index })}
             onText={(index, v) => dispatch({ type: 'text', index, ...v })}
             onMerge={(index) => dispatch({ type: 'merge', index })}
-            onSplit={(index) => dispatch({ type: 'split', index })}
+            onSplit={(index) => dispatch({ type: 'split', index })} sheetOpen={sheetOpen} onSheet={setSheetOpen}
           />
         ) : null}
       </div>
@@ -373,6 +408,7 @@ export function BoardScreen() {
           <button type="button" className="btn primary" onClick={sw.applyUpdate}>{t('update.reload')}</button>
         </div>
       ) : null}
+      <p className="sr-only" role="status" aria-live="polite" data-testid="move-announcement">{announcement}</p>
       <Toast notice={session.notice} onDone={dismiss} />
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}

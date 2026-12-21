@@ -4,7 +4,7 @@ import { classifyDrag, startThreshold, type DragOutcome, type PointerKind } from
 import type { LookColors } from '@/core/palette';
 import { boundsOf, PIECES } from '@/core/pieces';
 import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
-import type { Viewport } from '@/core/viewport';
+import { keyboardStepPx, type Viewport } from '@/core/viewport';
 import { t } from '@/i18n';
 import { buildCourt, buildPieces } from '@/render/scene/buildScene';
 import type { PieceNode } from '@/render/scene/types';
@@ -31,6 +31,8 @@ export interface SvgBoardProps {
   /** The drag really began (past the start threshold) or ended: used to raise the piece. */
   readonly onDragStart?: (id: PieceId) => void;
   readonly onDragEnd?: () => void;
+  /** An arrow-key move of the focused piece to a float court position; the caller commits (rounds) it (STORY-004). `at` is the key event time, ms. */
+  readonly onKeyMove?: (id: PieceId, to: Point, at: number) => void;
   readonly disabled?: boolean;
   readonly colors?: LookColors;
 }
@@ -53,6 +55,10 @@ interface DragState {
   moved: boolean;
 }
 
+/** Arrow keys move along the SCREEN axes, so they follow the rotated and stretched views as the eye does. */
+const ARROWS: Readonly<Record<string, { x: number; y: number }>> = {
+  ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+};
 const kindOf = (pointerType: string): PointerKind => (pointerType === 'touch' ? 'touch' : pointerType === 'pen' ? 'pen' : 'mouse');
 const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -209,6 +215,15 @@ export function SvgBoard(p: SvgBoardProps) {
   };
 
   const onKeyDown = (e: KeyboardEvent<SVGGElement>, id: PieceId) => {
+    const arrow = ARROWS[e.key];
+    if (arrow && !p.disabled && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      if (drag.current) return; // a pointer drag is in progress
+      const step = keyboardStepPx(vp.drawnCourtWidth, e.shiftKey);
+      const at = vp.toScreen(p.layout[id]);
+      p.onKeyMove?.(id, vp.toCourt(at.x + arrow.x * step, at.y + arrow.y * step), e.timeStamp);
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'F2') {
       e.preventDefault();
       p.onSelect(p.selected === id && e.key !== 'F2' ? null : id, 'key');

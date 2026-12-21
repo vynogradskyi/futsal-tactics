@@ -1,5 +1,6 @@
 import { chooseColor, editLabel, setGoalkeeper, type ColorChoice } from './look';
 import { commitMove, currentLayout, enterView, initialBoard, resetView, type BoardState } from './board';
+import { config } from './config';
 import { clampToView } from './pieces';
 import { presetById, presetLayout, type Preset, type PresetId } from './presets';
 import {
@@ -55,12 +56,16 @@ export interface SessionState {
   readonly notice: Notice | null;
   /** Offered right after a preset, a reset or the first entry into Half; any other change drops it. Never stored. */
   readonly offer: UndoOffer | null;
+  /** The last arrow-key move, so a quick run of presses on one piece merges into one action (AC-S004-2). Never stored; any other intent clears it. */
+  readonly lastKey: { readonly id: PieceId; readonly at: number; readonly ops: number } | null;
 }
 
 export type Intent =
   | { readonly type: 'startRecording' }
   | { readonly type: 'stop' }
   | { readonly type: 'move'; readonly id: PieceId; readonly to: Point }
+  /** An arrow-key move: `at` is the key event's time in ms. It ignores the move thresholds and merges with the previous press of the same piece inside the merge window. */
+  | { readonly type: 'keyMove'; readonly id: PieceId; readonly to: Point; readonly at: number }
   | { readonly type: 'tooShort' }
   | { readonly type: 'toggleAdd' }
   | { readonly type: 'undo' }
@@ -86,7 +91,7 @@ export type Intent =
   | { readonly type: 'dismissOffer' };
 
 export function initialSession(board: BoardState = initialBoard()): SessionState {
-  return { board, mode: 'idle', rec: null, addToStep: false, activeStep: -1, notice: null, offer: null };
+  return { board, mode: 'idle', rec: null, addToStep: false, activeStep: -1, notice: null, offer: null, lastKey: null };
 }
 
 export const stepsOf = (s: SessionState): readonly Step[] => (s.rec ? foldSteps(s.rec) : []);
@@ -162,8 +167,29 @@ const KEEPS_OFFER: ReadonlySet<Intent['type']> = new Set([
 ]);
 
 export function reduce(s: SessionState, i: Intent): SessionState {
-  const next = step(s, i);
-  return next.offer && next !== s && !KEEPS_OFFER.has(i.type) ? { ...next, offer: null } : next;
+  let next = step(s, i);
+  if (next.offer && next !== s && !KEEPS_OFFER.has(i.type)) next = { ...next, offer: null };
+  // Anything but an arrow key (or a message coming and going) ends a run of key presses.
+  if (next.lastKey && i.type !== 'keyMove' && !KEEPS_KEY_RUN.has(i.type)) next = { ...next, lastKey: null };
+  return next;
+}
+
+const KEEPS_KEY_RUN: ReadonlySet<Intent['type']> = new Set(['dismissNotice', 'storageFailed', 'tooShort', 'dismissOffer']);
+
+/** Whether an arrow press continues the previous one: same piece, nothing else in between, inside the merge window. */
+export function continuesKeyRun(s: SessionState, id: PieceId, at: number): boolean {
+  const k = s.lastKey;
+  return k !== null && s.rec !== null && k.id === id && k.ops === s.rec.ops.length && at - k.at <= config.keyboard.mergeWindowMs && at >= k.at;
+}
+
+function keyMove(s: SessionState, i: Extract<Intent, { type: 'keyMove' }>): SessionState {
+  if (s.mode === 'idle') return { ...s, board: commitMove(s.board, i.id, i.to), notice: null };
+  if (s.mode !== 'recording' || !s.rec) return s;
+  const to = clampToView(s.board.view, i.to);
+  const merge = continuesKeyRun(s, i.id, i.at);
+  const next = op(s, { type: 'move', piece: i.id, to, mode: s.addToStep || merge ? 'addToStep' : 'newStep' });
+  if (next === s || next.rec === s.rec) return next;
+  return { ...next, lastKey: { id: i.id, at: i.at, ops: next.rec?.ops.length ?? 0 } };
 }
 
 function step(s: SessionState, i: Intent): SessionState {
@@ -185,6 +211,8 @@ function step(s: SessionState, i: Intent): SessionState {
       const to = clampToView(s.board.view, i.to);
       return op(s, { type: 'move', piece: i.id, to, mode: s.addToStep ? 'addToStep' : 'newStep' });
     }
+    case 'keyMove':
+      return keyMove(s, i);
     case 'tooShort':
       return s.mode === 'recording' ? { ...s, notice: { kind: 'moveTooShort' } } : s;
     case 'toggleAdd':
