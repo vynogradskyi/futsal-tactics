@@ -181,7 +181,7 @@ export function BoardScreen() {
   const gifReason = steps.length === 0 ? t('gif.reason.noSteps') : gifTooLong ? t('gif.reason.tooLong', { total: gifSeconds, max: config.gif.maxSeconds, steps: config.gif.maxSteps }) : null;
   const startGif = () => {
     if (!session.rec || gifReason) return;
-    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, labels });
+    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, colors: session.board.look.colors, labels });
   };
   const gifButton = hasRec ? (
     <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={startGif} data-testid="gif-button">
@@ -332,7 +332,7 @@ export function BoardScreen() {
               <div className={`frame${recording ? ' recording' : ''}`} style={{ padding: framePad }}>
                 <SvgBoard
                   viewport={viewport} theme={theme} layout={layout} order={order} selected={selected}
-                  pieces={session.board.look.pieces} labels={labels}
+                  pieces={session.board.look.pieces} colors={session.board.look.colors} labels={labels}
                   onSelect={onSelect} onMove={onMove} disabled={boardLocked}
                   onTooShort={() => dispatch({ type: 'tooShort' })}
                   onDragStart={(id) => {
@@ -369,7 +369,7 @@ export function BoardScreen() {
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
-      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} labels={labels} onLabels={setLabels} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm ? (
         <ConfirmDialog
           title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}

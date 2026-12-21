@@ -1,11 +1,14 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { deriveBall, type LookColors } from '@/core/palette';
 import type { LabelMode, ThemeKey } from '@/core/types';
-import { t } from '@/i18n';
+import { t, type MessageKey } from '@/i18n';
+import { BallCheck } from './BallCheck';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
 
 interface Props {
   readonly theme: ThemeKey;
   readonly onTheme: (k: ThemeKey) => void;
+  readonly colors: LookColors;
   readonly labels: LabelMode;
   readonly onLabels: (m: LabelMode) => void;
   readonly onClose: () => void;
@@ -14,7 +17,8 @@ interface Props {
 const LABEL_MODES: readonly LabelMode[] = ['numbers', 'numbersNames', 'none'];
 
 /** Settings: labels and the board theme (the one place to choose it, decision 12, STORY-013/017/009). */
-export function SettingsPanel({ theme, onTheme, labels, onLabels, onClose }: Props) {
+export function SettingsPanel({ theme, onTheme, colors, labels, onLabels, onClose }: Props) {
+  const ball = deriveBall(colors);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -67,6 +71,14 @@ export function SettingsPanel({ theme, onTheme, labels, onLabels, onClose }: Pro
             <span aria-hidden="true">×</span>
           </button>
         </div>
+        <section aria-labelledby="colors-title">
+          <h3 id="colors-title">{t('settings.colors.title')}</h3>
+          <p className="note ball-line" role="status" data-testid="ball-line">
+            {t('settings.ball.line', { color: t(`ball.${ball.id}` as MessageKey) })}
+          </p>
+          <h4 className="ball-check-title">{t('settings.ballCheck.title')}</h4>
+          <BallCheck colors={colors} />
+        </section>
         <section aria-labelledby="labels-title">
           <h3 id="labels-title">{t('settings.labels.title')}</h3>
           <div role="radiogroup" aria-labelledby="labels-title" className="label-modes">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { config } from '@/core/config';
 import { classifyDrag, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
+import type { LookColors } from '@/core/palette';
 import { boundsOf, PIECES } from '@/core/pieces';
 import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
 import type { Viewport } from '@/core/viewport';
@@ -31,7 +32,7 @@ export interface SvgBoardProps {
   readonly onDragStart?: (id: PieceId) => void;
   readonly onDragEnd?: () => void;
   readonly disabled?: boolean;
-  readonly sideColors?: { readonly s1?: string; readonly s2?: string };
+  readonly colors?: LookColors;
 }
 
 interface DragState {
@@ -75,10 +76,9 @@ export function SvgBoard(p: SvgBoardProps) {
       buildPieces({
         viewport: vp, theme: p.theme, layout: p.layout, order: p.order, selected: p.selected, gkBadge: t('piece.badge.gk'),
         ...(p.pieces ? { pieces: p.pieces } : {}), ...(p.labels ? { labels: p.labels } : {}),
-        ...(p.sideColors?.s1 ? { side1Color: p.sideColors.s1 } : {}),
-        ...(p.sideColors?.s2 ? { side2Color: p.sideColors.s2 } : {}),
+        ...(p.colors ? { colors: p.colors } : {}),
       }),
-    [vp, p.theme, p.layout, p.order, p.selected, p.sideColors, p.pieces, p.labels],
+    [vp, p.theme, p.layout, p.order, p.selected, p.colors, p.pieces, p.labels],
   );
   const nodes = useRef(pieces);
   nodes.current = pieces;

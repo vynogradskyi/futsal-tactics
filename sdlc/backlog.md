@@ -220,7 +220,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/labels.test.ts` (AC-S009-1..4, 6, AC-S008-4, ZWJ and combining marks, hostile strings, properties, scene modes, pill width, persistence, settings parse) and e2e `labels.spec.ts` (AC-S009-1..6, keyboard, goalkeeper move, markup shown as literal text). Commands: `npm run check`, `npm run test:e2e` (Chromium and WebKit). Not verified: real iPad and iPhone passes; the contrast of labels on all themes is covered by STORY-014 AC-S014-5.
 
 ### STORY-010 Ball always distinct
-Req B2. Phase 1. PM P1. Status Backlog. Depends STORY-002.
+Req B2. Phase 1. PM P1. Status On review. Depends STORY-002.
 As a user I want the ball never to be confused with a player.
 AC:
 - Ball colour is derived and read-only, not a free choice (C-19, OQ-R11), with a shape cue (outline or pattern).
@@ -228,6 +228,12 @@ AC:
 - Given a side colour change that would clash with the ball, then the ball colour updates automatically (or the side colour is refused if no safe ball colour exists) and a message says so.
 - Handoff: DS 2.5 (selectable ball colour, "Ball check" strip) is aligned to the derived rule by the designer.
 Design: DS 4.5.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `src/core/color.ts` gains `hexToLab` and `deltaE2000` / `deltaE2000Lab` (CIEDE2000, checked against twelve published Sharma, Wu and Dalal test pairs). `src/core/palette.ts` holds the ten side colours, the default goalkeeper blues, the eight ordered ball candidates and `deriveBall(colors)`. `Look.colors` (Side 1, Side 2, goalkeeper or null for the theme default) is the single source of colours; `buildScene` takes `colors` and derives the ball itself (the old `ballColor`, `side1Color`, `gkColor` inputs are gone), so board, thumbnails and the GIF job cannot disagree. Colours are persisted in `board.look.colors` and re-validated on load (palette only, Side 2 never equals Side 1).
+- Settings now has a "Colours" section with the read-only line "Ball: white. It is chosen automatically ..." (live region) and the "Ball check" strip: Side 1, Side 2, ball and both goalkeepers on a Wood, a White and a Blue board, drawn with the real piece renderer (`BallCheck`). There is no control for the ball colour. The pattern cue (pentagon, seams, patches), 60 % size, no number and always-on-top were already in place and are now tested. Choosing side colours is STORY-014.
+- Tests: `tests/unit/ball.test.ts` (CIEDE2000 against the published pairs and against an independent oracle written in the test; the exhaustive 990 combinations of Side 1 x Side 2 x goalkeeper (default or ten colours), also with the effective goalkeeper colour of each of the three themes, at least 25 from every player fill; properties for palette and for arbitrary hex colours (never equal to a player fill); default white ball and yellow Side 2; ball scene: pattern, no number, 60 %, last) and e2e `colors.spec.ts` (AC-S010-3, AC-S010-4, Ball check on three boards, no ball control). Commands: `npm run check`, `npm run test:e2e`.
+- Not done: the designer's alignment of the DS 2.5 text ("Ball check" wording, selectable ball colour wording) is a designer task; the Photos and Stickers cue (AC-S010-5) belongs to phase 3.
 
 ### STORY-011 Guest local persistence
 Req A10. Phase 1. PM P2. Status On review. Depends STORY-007.

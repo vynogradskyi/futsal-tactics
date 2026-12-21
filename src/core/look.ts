@@ -1,4 +1,5 @@
 import { config } from './config';
+import { DEFAULT_COLORS, deriveBall, type LookColors } from './palette';
 import { PIECES } from './pieces';
 import { cleanText, truncateGraphemes } from './text';
 import type { PieceId, PieceInfo } from './types';
@@ -9,10 +10,12 @@ import type { PieceId, PieceInfo } from './types';
  */
 export interface Look {
   readonly pieces: readonly PieceInfo[];
+  /** Side 1, Side 2 and goalkeeper colours; the ball colour is derived from them and never stored (STORY-010). */
+  readonly colors: LookColors;
 }
 
 export function defaultLook(): Look {
-  return { pieces: PIECES };
+  return { pieces: PIECES, colors: DEFAULT_COLORS };
 }
 
 const defaultNumber = (id: PieceId): string => PIECES.find((p) => p.id === id)?.number ?? '';
@@ -44,3 +47,6 @@ export function setGoalkeeper(look: Look, id: PieceId): Look {
   if (!target || target.kind === 'ball' || target.gk) return look;
   return { ...look, pieces: look.pieces.map((p) => (p.kind === 'ball' || p.side !== target.side ? p : { ...p, gk: p.id === id })) };
 }
+
+/** The effective ball colour of a look. */
+export const ballOf = (look: Look): string => deriveBall(look.colors).hex;

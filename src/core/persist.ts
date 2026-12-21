@@ -4,6 +4,7 @@ import { defaultLook, normalizeName, normalizeNumber, type Look } from './look';
 import { boundsOf, PIECE_IDS } from './pieces';
 import { foldSteps, replay, type Op, type Recording } from './recording';
 import { initialSession, type Mode, type SessionState } from './session';
+import { DEFAULT_COLORS, SIDE_PALETTE, type LookColors } from './palette';
 import type { Layout, PieceId, PieceInfo, Point, ViewKind } from './types';
 
 /**
@@ -18,7 +19,10 @@ export interface StoredBoard {
     readonly full: Layout;
     readonly half: Layout | null;
     readonly order: readonly PieceId[];
-    readonly look: { readonly pieces: readonly { readonly id: PieceId; readonly number: string; readonly name: string; readonly gk: boolean }[] };
+    readonly look: {
+      readonly pieces: readonly { readonly id: PieceId; readonly number: string; readonly name: string; readonly gk: boolean }[];
+      readonly colors: LookColors;
+    };
   };
   readonly session: {
     readonly mode: Exclude<Mode, 'playing'>;
@@ -31,7 +35,7 @@ export interface StoredBoard {
 export function serialize(s: SessionState): StoredBoard {
   return {
     schemaVersion: config.schemaVersion,
-    board: { view: s.board.view, full: s.board.layouts.full, half: s.board.layouts.half, order: s.board.order, look: { pieces: s.board.look.pieces.filter((p) => p.kind === 'player').map((p) => ({ id: p.id, number: p.number, name: p.name, gk: p.gk })) } },
+    board: { view: s.board.view, full: s.board.layouts.full, half: s.board.layouts.half, order: s.board.order, look: { pieces: s.board.look.pieces.filter((p) => p.kind === 'player').map((p) => ({ id: p.id, number: p.number, name: p.name, gk: p.gk })), colors: s.board.look.colors } },
     session: {
       mode: s.mode === 'playing' ? 'review' : s.mode, // playback is never resumed
       rec: s.rec,
@@ -121,7 +125,20 @@ function parseLook(v: unknown): Look {
       for (const p of mine) pieces[pieces.indexOf(p)] = { ...p, gk: p.id === keep.id };
     }
   }
-  return { pieces };
+  return { pieces, colors: parseColors(isObj(v) ? v['colors'] : undefined) };
+}
+
+/** Only palette colours are accepted; Side 2 may not equal Side 1. Anything else falls back to the default for that field. */
+function parseColors(v: unknown): LookColors {
+  const pick = (x: unknown): string | null => {
+    const hit = typeof x === 'string' ? SIDE_PALETTE.find((c) => c.hex.toLowerCase() === x.toLowerCase()) : undefined;
+    return hit?.hex ?? null;
+  };
+  if (!isObj(v)) return DEFAULT_COLORS;
+  const side1 = pick(v['side1']) ?? DEFAULT_COLORS.side1;
+  const side2raw = pick(v['side2']) ?? DEFAULT_COLORS.side2;
+  const side2 = side2raw === side1 ? (side1 === DEFAULT_COLORS.side2 ? DEFAULT_COLORS.side1 : DEFAULT_COLORS.side2) : side2raw;
+  return { side1, side2, gk: pick(v['gk']) };
 }
 
 /** Version migrations live here from day one; only the experimental version 0 exists so far. */

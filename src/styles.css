@@ -141,3 +141,9 @@ a.btn { text-decoration: none; }
 @media (max-width: 599px) and (orientation: portrait) {
   .piece-popover { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; }
 }
+
+/* Colours (STORY-010, 014) */
+.ball-check { display: flex; flex-direction: column; gap: 4px; }
+.ball-check svg { display: block; max-width: 100%; height: auto; }
+.ball-check-title { margin: 10px 0 4px; font-size: 0.85rem; }
+.ball-line { margin-top: 0; }

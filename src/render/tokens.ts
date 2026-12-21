@@ -1,3 +1,4 @@
+import { DEFAULT_SIDE1, DEFAULT_SIDE2 } from '@/core/palette';
 import type { ThemeKey } from '@/core/types';
 
 /** Design tokens (DS 2.1, 2.6). One source for DOM (CSS variables) and canvas painters. */
@@ -35,9 +36,8 @@ export const THEME_KEYS: readonly ThemeKey[] = ['wood', 'white', 'blue'];
 
 /** Theme-independent tokens. */
 export const TOKENS = {
-  side1: '#C93A36',
-  side2: '#F2DD40',
-  ballDefault: '#FFFFFF',
+  side1: DEFAULT_SIDE1,
+  side2: DEFAULT_SIDE2,
   ringWhite: '#FFFFFF',
   ringDark: '#1A1A1A',
   ink: '#1A1A1A',

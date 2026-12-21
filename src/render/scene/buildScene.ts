@@ -1,5 +1,6 @@
 import { config } from '@/core/config';
 import { courtShapes, type CourtShape } from '@/core/court';
+import { DEFAULT_COLORS, deriveBall, type LookColors } from '@/core/palette';
 import { PIECES, PIECE_IDS, pieceInfo } from '@/core/pieces';
 import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
 import type { Viewport } from '@/core/viewport';
@@ -13,11 +14,8 @@ export interface SceneInput {
   readonly theme: ThemeKey;
   /** Positions in canonical centimetres (may be float during a drag preview). */
   readonly layout: Readonly<Record<PieceId, { readonly x: number; readonly y: number }>> | Layout;
-  readonly side1Color?: string;
-  readonly side2Color?: string;
-  /** Goalkeeper colour override; null or undefined = the theme default. */
-  readonly gkColor?: string | null;
-  readonly ballColor?: string;
+  /** Side and goalkeeper colours (goalkeeper null = the theme default); the ball colour is derived from them, never passed in. */
+  readonly colors?: LookColors;
   readonly selected?: PieceId | null;
   /** Back-to-front order of non-ball pieces; defaults to the canonical order. */
   readonly order?: readonly PieceId[];
@@ -81,12 +79,8 @@ export function buildScene(input: SceneInput): Scene {
 export function buildPieces(input: SceneInput): PieceNode[] {
   const { viewport: vp } = input;
   const theme = THEMES[input.theme];
-  const colors: PieceColors = {
-    side1: input.side1Color ?? TOKENS.side1,
-    side2: input.side2Color ?? TOKENS.side2,
-    gk: input.gkColor ?? theme.gk,
-    ball: input.ballColor ?? TOKENS.ballDefault,
-  };
+  const look = input.colors ?? DEFAULT_COLORS;
+  const colors: PieceColors = { side1: look.side1, side2: look.side2, gk: look.gk ?? theme.gk, ball: deriveBall(look).hex };
   const infos = new Map((input.pieces ?? PIECES).map((p) => [p.id, p]));
   const order = (input.order ?? PIECE_IDS).filter((id) => id !== 'ball');
   const seen = new Set(order);

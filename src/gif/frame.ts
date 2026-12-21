@@ -1,4 +1,5 @@
 import { config } from '@/core/config';
+import type { LookColors } from '@/core/palette';
 import type { Step } from '@/core/recording';
 import { positionsAt, stepIndexAt } from '@/core/timeline';
 import type { LabelMode, Layout, PieceInfo, ThemeKey, ViewKind } from '@/core/types';
@@ -13,8 +14,8 @@ export interface GifJob {
   readonly theme: ThemeKey;
   readonly initial: Layout;
   readonly steps: readonly Step[];
-  readonly side1Color?: string;
-  readonly side2Color?: string;
+  /** Side and goalkeeper colours as on the board; the ball is derived from them. */
+  readonly colors?: LookColors;
   /** Numbers, names and goalkeepers as on the board, and what to show on the pieces. */
   readonly pieces?: readonly PieceInfo[];
   readonly labels?: LabelMode;
@@ -45,8 +46,7 @@ export function renderFrame(ctx: Ctx2D, job: GifJob, t: number): void {
   const vp = createViewport({ view: job.view, areaWidth: width, areaHeight: courtHeight });
   const scene = buildScene({
     viewport: vp, theme: job.theme, layout: positionsAt(job.initial, job.steps, t), gkBadge: job.gkBadge,
-    ...(job.side1Color ? { side1Color: job.side1Color } : {}),
-    ...(job.side2Color ? { side2Color: job.side2Color } : {}),
+    ...(job.colors ? { colors: job.colors } : {}),
     ...(job.pieces ? { pieces: job.pieces } : {}), ...(job.labels ? { labels: job.labels } : {}),
   });
   // Court area: the margin colour fills the 640 x 320 box, the scene is centred in it.
