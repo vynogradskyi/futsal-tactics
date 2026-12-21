@@ -117,3 +117,17 @@ Do not treat these as approved or start work that depends on them.
 
 - Agent proposals live in `docs/` with status "proposal"; after the owner agrees, the decision is moved here with a date.
 - Requirements in `docs/01-pm-requirements.md` win over the backlog when they disagree. A new general rule goes into this file or `sdlc/design-rules.md` only with the owner's explicit consent.
+
+
+## Developer decisions during the unattended phase 1 run (21.12.2026, "assumed, to confirm" unless stated)
+
+Made by the developer role while the owner was away; the owner's blanket approval of defaults applies, but each item below is a judgement call to confirm. Architect-type questions were settled by the developer's documented defaults (no `architect` role).
+
+- Add-to-step toggle persistence: `sdlc/backlog.md` (BD-04, QA default) says no toggle state persists, `docs/03` AC-S011-1 and AC-S024-7 say the toggle returns after a reload while recording. Assumed: persist it WHILE RECORDING only (docs/03 wins, it is the acceptance document); it is never persisted outside a recording. To confirm.
+- Leaving a recording: Discard keeps the pieces where they stand (the board becomes the last shown state); a new Record starts from the board as it is. Record or Discard over a finished recording asks for confirmation (AC-S022-9). To confirm.
+- Drawn court width for the move threshold on the Half view: DS 3.6 worked numbers use the whole stretched area width (934 px gives 14.0 px), the prototype used 20 m of it. Assumed the DS numbers (area width). Full view: the 40 m side. To confirm with the designer.
+- Piece diameter: `clamp(36, 0.085 x board short side, 56)` from DS 4.1, where the board is the drawn area (court plus margin); the prototype used 0.11. To confirm visually on the iPad.
+- Playback interpolation is linear (AC-S031-1), playback loops forever, and under `prefers-reduced-motion` a move snaps to its end.
+- Phone layout of the step panel is a plain panel under the board, not the DS 7.2 bottom sheet; designer to specify before the iPad pass (STORY-115).
+- Net zero in add mode: the UI snaps a drop within the move threshold of the step-start position to that position, so the reducer compares exact integers.
+- Wood plank texture is drawn as bands and joints through the same viewport transform (no raster pattern), so it follows rotation and stretch.

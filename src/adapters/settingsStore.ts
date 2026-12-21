@@ -26,18 +26,20 @@ export function parseSettings(raw: string | null): Settings {
   }
 }
 
-export function localSettingsStore(storage: Pick<Storage, 'getItem' | 'setItem'> = window.localStorage): SettingsStore {
+/** Storage is resolved lazily inside try blocks: reading window.localStorage itself can throw (blocked cookies, sandboxed frames). */
+export function localSettingsStore(storage?: Pick<Storage, 'getItem' | 'setItem'>): SettingsStore {
+  const get = (): Pick<Storage, 'getItem' | 'setItem'> => storage ?? window.localStorage;
   return {
     load: () => {
       try {
-        return parseSettings(storage.getItem(config.storage.settingsKey));
+        return parseSettings(get().getItem(config.storage.settingsKey));
       } catch {
         return DEFAULT_SETTINGS; // storage blocked (private mode)
       }
     },
     save: (s) => {
       try {
-        storage.setItem(config.storage.settingsKey, JSON.stringify(s));
+        get().setItem(config.storage.settingsKey, JSON.stringify(s));
       } catch {
         /* storage blocked or full: the setting just lasts for this session */
       }

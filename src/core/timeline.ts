@@ -1,0 +1,66 @@
+import { config } from './config';
+import { positionsAfter, type Step } from './recording';
+import type { Layout, PieceId, Point } from './types';
+
+/**
+ * The single timeline (decision 19): a 0.5 s hold at the start, then per step a
+ * 1.0 s move plus a 0.5 s hold. Playback and the GIF both call these functions.
+ */
+const { startHoldMs, moveMs, holdMs } = config.playback;
+const STEP_MS = moveMs + holdMs;
+
+export function totalMs(stepCount: number): number {
+  return startHoldMs + stepCount * STEP_MS;
+}
+
+export interface StepWindow {
+  readonly moveStart: number;
+  readonly moveEnd: number;
+  readonly holdEnd: number;
+}
+
+export function stepWindow(index: number): StepWindow {
+  const moveStart = startHoldMs + index * STEP_MS;
+  return { moveStart, moveEnd: moveStart + moveMs, holdEnd: moveStart + STEP_MS };
+}
+
+/** Which step is current at time t: -1 during the opening hold. */
+export function stepIndexAt(t: number, stepCount: number): number {
+  if (t < startHoldMs || stepCount === 0) return -1;
+  return Math.min(stepCount - 1, Math.floor((t - startHoldMs) / STEP_MS));
+}
+
+/**
+ * Piece positions at time t (ms): linear interpolation, all actions of a step in
+ * parallel; at the end of each move positions are exactly the recorded integers.
+ */
+export function positionsAt(initial: Layout, steps: readonly Step[], t: number): Record<PieceId, Point> {
+  const pos: Record<PieceId, Point> = { ...initial };
+  for (let i = 0; i < steps.length; i++) {
+    const w = stepWindow(i);
+    const step = steps[i]!;
+    if (t >= w.moveEnd) {
+      for (const a of step.actions) pos[a.pieceId] = a.to;
+      continue;
+    }
+    if (t > w.moveStart) {
+      const u = (t - w.moveStart) / moveMs;
+      for (const a of step.actions) {
+        const from = pos[a.pieceId];
+        pos[a.pieceId] = { x: from.x + (a.to.x - from.x) * u, y: from.y + (a.to.y - from.y) * u };
+      }
+    }
+    break;
+  }
+  return pos;
+}
+
+/** End-of-step layouts, derived on demand (never stored). */
+export function keyframes(initial: Layout, steps: readonly Step[]): Layout[] {
+  return Array.from({ length: steps.length + 1 }, (_, n) => positionsAfter(initial, steps, n));
+}
+
+/** Time the recording starts to show the state after step i (end of its move). */
+export function timeAfterStep(index: number): number {
+  return index < 0 ? 0 : stepWindow(index).moveEnd;
+}

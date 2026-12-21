@@ -26,7 +26,7 @@ describe('themes meet the contrast rules of DS 2.1 and 2.6 (AC-S016)', () => {
     }
   });
 
-  it('the three themes share one court geometry key set and differ only in tokens', () => {
+  it('the three themes are distinct and keyed wood, white, blue', () => {
     expect(THEME_KEYS).toEqual(['wood', 'white', 'blue']);
     expect(new Set(THEME_KEYS.map((k) => THEMES[k].court)).size).toBe(3);
   });

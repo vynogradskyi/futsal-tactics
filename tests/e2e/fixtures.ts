@@ -33,3 +33,24 @@ export async function centre(page: Page, id: string): Promise<{ x: number; y: nu
   if (!box) throw new Error(`piece ${id} not visible`);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
+
+/** Wait until a piece stops moving between two reads: panels appearing re-lay out the board asynchronously. */
+export async function settled(page: Page, id: string): Promise<{ x: number; y: number }> {
+  let prev = await centre(page, id);
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(40);
+    const now = await centre(page, id);
+    if (Math.hypot(now.x - prev.x, now.y - prev.y) < 0.01) return now;
+    prev = now;
+  }
+  return prev;
+}
+
+/** Drag a piece by a pixel offset with the mouse, in a few steps. */
+export async function dragBy(page: Page, id: string, dx: number, dy: number): Promise<void> {
+  const c = await settled(page, id);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + dx, c.y + dy, { steps: 6 });
+  await page.mouse.up();
+}

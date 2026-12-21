@@ -23,6 +23,10 @@ export const config = {
     secondPenaltyMarkDistance: 1000,
     markRadius: 16,
     cornerArcRadius: 50,
+    /** Wood planks: 1 m wide bands, 6 m long, joints staggered by 2 m per row. */
+    plankWidth: 100,
+    plankLength: 600,
+    plankStagger: 200,
     /** Number of straight segments used to draw a quarter circle. */
     arcSegmentsPerQuarter: 16,
   },
@@ -51,6 +55,19 @@ export const config = {
     maxLabelLength: 3,
   },
 
+  /** Board chrome in px; the CSS reads the same numbers through custom properties. */
+  layout: {
+    framePad: 8,
+    frameBorder: 1,
+    areaPad: 6,
+    minHitRadius: 24,
+    liftScale: 1.12,
+    toastMs: 3500,
+    focusInset: 4,
+    focusRingOuter: 5,
+    focusRingInner: 2.5,
+  },
+
   drag: {
     /** Pointer-start thresholds in px: below them the gesture is a tap (STORY-003). */
     startThresholdMouse: 4,
@@ -72,6 +89,8 @@ export const config = {
     maxSteps: 100,
     warnSteps: 80,
     maxActionsPerStep: 11,
+    /** Upper bound on the operation log read back from storage (a sanity limit, not a user limit). */
+    maxOps: 2000,
     titleMax: 80,
     descriptionMax: 500,
   },

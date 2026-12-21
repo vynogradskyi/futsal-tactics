@@ -205,13 +205,17 @@ AC:
 Design: DS 4.5.
 
 ### STORY-011 Guest local persistence
-Req A10. Phase 1. PM P2. Status Backlog. Depends STORY-007.
+Req A10. Phase 1. PM P2. Status On review. Depends STORY-007.
 As a guest I want my board to survive a page reload.
 AC:
 - Given a reload, then positions, view, settings and unsaved recording return from local storage.
 - Given storage is blocked or full, then the app works and shows a short notice.
 - No backend request is sent for a guest (metric M4, stays strict: no analytics from the guest board).
 - Both views' positions and the unsaved recording survive reload; no toggle state persists except theme and piece style (BD-04, QA default).
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `BoardStore` port with a versioned `localStorage` snapshot (`futsal.board`, `schemaVersion: 0`, `migrate()` stub); stores both view layouts, stacking order, the recording as initial layout plus op log, mode and the add toggle (only while recording); theme is separate. Parse is defensive: corrupt, old or out-of-bounds data gives the default board, and a log that does not replay through the reducer is dropped while the board is kept. Storage is resolved lazily (blocked storage cannot crash the app) and a one-time notice appears when saving fails. Saves after every change and on `pagehide`/`visibilitychange`.
+- Tests: `tests/unit/persist.test.ts` (round trip property, nine corrupt fixtures, hostile storage), e2e `persistence.spec.ts` (AC-S011-1, 2, 5). AC-S011-4 (two tabs): last writer wins by construction (one atomic `setItem`); no multi-tab test. Half-view layout is stored but the half view UI is STORY-006/007.
 
 ### STORY-012 Spare pieces tray (Later)
 Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
@@ -300,7 +304,7 @@ AC: Given recording has started, then colour controls are disabled with a hint; 
 Model: docs/01 section 5.
 
 ### STORY-022 Record steps (one drag = one step)
-Req C1, section 5. Phase 1. PM P0. Status Ready. Depends STORY-003. Sprint 2; splits 022-A (recording model), 022-B (UI and the pure `timeline()` function, which playback, GIF and the spike share).
+Req C1, section 5. Phase 1. PM P0. Status On review. Depends STORY-003. Sprint 2; splits 022-A (recording model), 022-B (UI and the pure `timeline()` function, which playback, GIF and the spike share).
 As a user I want to start recording and have every drag become a step.
 AC:
 - The recording model stores the initial layout plus actions per step in integer cm; keyframes are derived by `timeline()` (decision 22).
@@ -311,14 +315,21 @@ AC:
 - Presets are allowed only before the first step exists (STORY-111); the 100-step cap and warning at 80 are in STORY-029.
 Design: DS 7.1-7.3; [s-board].
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Real operation model from the start: `src/core/recording.ts` (initial layout plus append-only op log, steps derived by folding, one reducer for every rule), `src/core/session.ts` (idle, recording, review, playing), UI in `BoardScreen` (Record and Stop with four recording cues: dot, word, red frame, square Stop button).
+- Tests: `recording.test.ts`, `session.test.ts` (AC-S022-1..7, 9), e2e `recording.spec.ts` (AC-S022-1, 2, 3, 5, 7, 9). AC-S022-8 (view, labels, colours, GK locked while recording) holds because those controls do not exist yet; revisit with STORY-006, 009, 014. AC-S022-10 (keyframes stored) is SUPERSEDED by the ADR (no keyframes stored; round trip is in `persist.test.ts`).
+
 ### STORY-023 Step list
-Req C2. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+Req C2. Phase 1. PM P1. Status On review. Depends STORY-022.
 As a user I want to see the list of steps and jump to one.
 AC: Given steps exist, then a list (phone: strip under the court, desktop: side panel) shows step number, title and number of actions; tapping selects it and the board shows the state after that step (docs/03 AC-S023-*).
 Design: DS 7.3.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Step list with number, title (or "Step n") and number of moves, plus the "Start position" row; selecting shows the state after that step (side panel on wide screens, strip under the board on phones). Tested in `session.test.ts` and e2e. The phone layout is a plain panel, not yet the DS 7.2 bottom sheet (designer follow-up); with the editor open the board gets small on a 390 x 844 phone.
+
 ### STORY-024 "Add to current step" toggle
-Req C3, decision 12. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+Req C3, decision 12. Phase 1. PM P1. Status On review. Depends STORY-022.
 As a user I want several pieces to move at the same time in one step.
 AC:
 - Given the toggle is off (default), then each drag makes a new step.
@@ -327,59 +338,90 @@ AC:
 - Given Stop, then the toggle returns to off.
 Design: DS 7.3.2.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Toggle "Add to current step" (`aria-pressed`, off at every recording start and on Stop); one action per piece, replace-end rule, net zero removes the action (the UI snaps a drop within the move threshold of the step start to the start), 11-action cap, add mode allowed at the 100-step cap. Tests: `recording.test.ts` (AC-S024-1..6, 8), `session.test.ts` (AC-S024-1, 7), e2e AC-S024-2/7.
+
 ### STORY-025 Merge with previous
-Req C3. Phase 1. PM P1. Status Backlog. Depends STORY-024.
+Req C3. Phase 1. PM P1. Status On review. Depends STORY-024.
 As a user I want to merge a step into the previous one.
 AC: Given two adjacent steps with different pieces, when I merge, then they become one; the previous step's title and description win; if the same piece is in both, merge is refused with a message; works on unsaved recording and review only (QA? new).
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Merge with previous in the step editor; refused with a message when the same piece moves in both; the previous title and description win. Works while recording and in review. Tests: `recording.test.ts`.
+
 ### STORY-026 Split step
-Req C3. Phase 1. PM P2. Status Backlog. Depends STORY-025.
+Req C3. Phase 1. PM P2. Status On review. Depends STORY-025.
 As a user I want to split a multi-action step into one step per action.
 AC: Given a step with N actions, then Split creates N steps in the original order of actions; title stays on the first (QA?).
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Split into one step per action in order, title and description stay on the first. Tests: `recording.test.ts`.
+
 ### STORY-027 Undo
-Req C4. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+Req C4. Phase 1. PM P1. Status On review. Depends STORY-022.
 As a user I want to undo the last operation, including merge and split.
 AC: Given any recording operation, when I press Undo, then it is reversed (operation-based; no Redo; reverses merge and split with no time limit inside the recording, C-14); disabled when nothing to undo (docs/03 AC-S027-*).
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Operation-based undo, no redo, reverses merge and split, disabled when nothing to undo, works in review (AC-S027-5). Text edits are off the undo stack (ADR; AC-S027-1 wording change pending with QA). Property test: undo k times equals the state after operation n-k (200 runs). Tests: `recording.test.ts`, e2e AC-S027-2.
+
 ### STORY-028 Step title and description
-Req C5-feedback. Phase 1. PM P1. Status Backlog. Depends STORY-023.
+Req C5-feedback. Phase 1. PM P1. Status On review. Depends STORY-023.
 As a coach I want a title (up to 80 chars) and a description (up to 500) per step.
 AC: Given a step, then I can edit both; a counter shows the remaining characters; over-limit input is blocked; the description is shown on playback but is not printed in the GIF caption (QA? caption strip rewrite).
 Design: DS 7.3.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Title (80) and description (500) with counters, limits counted in grapheme clusters, control characters stripped, over-limit input cut. Description shown in the editor only; playback caption and GIF caption come with STORY-033/035. Tests: `recording.test.ts`, e2e AC-S028.
+
 ### STORY-029 Recording limits
-Req C-caps. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+Req C-caps. Phase 1. PM P1. Status On review. Depends STORY-022.
 AC (C-17; limits table docs/01 OQ-12):
 - Given 80 steps, then a warning appears.
 - Given 100 steps, when a drag would create a new step, then it is refused: the piece returns to where it started and a message appears (board always equals the recorded state). Drags may still be added to the current step in add mode; merging frees room.
 - Max 11 actions in one step; limits are the same for guest and logged in.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Warning from 80 steps, refusal at 100 (piece returns, notice shown), merge frees room, 11 actions per step; same for guest and logged in (one reducer). Tests: `recording.test.ts` (AC-S029-1, 2), `session.test.ts`.
+
 ### STORY-030 Leaving with unsaved recording
-Req C6. Phase 1. PM P2. Status Backlog. Depends STORY-022.
+Req C6. Phase 1. PM P2. Status In progress (partial). Depends STORY-022.
 As a user I want a warning before I lose a recording.
 AC: Given unsaved steps, when I reload, close or start a new recording, then I am warned; guest recording survives reload by STORY-011.
 
 ---
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Browser `beforeunload` prompt while an unsaved recording exists (e2e AC-S030-1), in-app confirm before Record or Discard replaces a finished recording (Cancel keeps it). The recording survives reload through STORY-011, so AC-S030-2's restore is implicit (no "Restore your last board" prompt yet). Browser Back (AC-S030-3) is not handled; there is no routing yet.
+
 # EPIC-004 Playback and GIF (phase 1)
 
 ### STORY-031 Playback
-Req D1. Phase 1. PM P0. Status Ready. Depends STORY-022.
+Req D1. Phase 1. PM P0. Status On review. Depends STORY-022.
 As a user I want to play my recording so that I can see the sequence.
 AC:
 - Given steps, when I press Play, then pieces follow ONE `timeline()` (C-26): 0.5 s hold at the very start, then for each step a 1.0 s move plus a 0.5 s hold; playback loops (docs/03 AC-S031-*).
 - Pause, stop, and restart work; the ball and pieces end in the recorded final positions.
 Design: DS 8.1.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `positionsAt`, `stepIndexAt`, `totalMs`, `keyframes` in `src/core/timeline.ts` (the one timeline for playback and GIF): 0.5 s hold, then per step 1.0 s move (linear) plus 0.5 s hold, no extra end hold; playback loops; pause and resume keep the time; pieces are locked; Record is disabled; Settings stays reachable; `prefers-reduced-motion` snaps a move to its end.
+- Tests: `timeline.test.ts` (AC-S031-1, 2, 5, 7 incl. n = 1, 2, 30, 39, 40, 100; no drift property), e2e AC-S031-1/2/3/4. AC-S031-6 is implemented (`effectiveTime`) but has no e2e (needs reduced-motion emulation).
+
 ### STORY-032 Simultaneous actions in playback
-Req D1. Phase 1. PM P1. Status Backlog. Depends STORY-031, STORY-024.
+Req D1. Phase 1. PM P1. Status On review. Depends STORY-031, STORY-024.
 AC: Given a step with several actions, then all pieces move in parallel during the same 1.0 s (QA? new).
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+All actions of a step interpolate in parallel in `positionsAt` (unit test).
+
 ### STORY-033 Playback controls
-Req D2. Phase 1. PM P2. Status Backlog. Depends STORY-031.
+Req D2. Phase 1. PM P2. Status In progress (partial). Depends STORY-031.
 As a user I want to step forward and back and scrub. AC: Given playback, then previous, next, and a progress bar work; current step title and description are shown (docs/03 AC-S033-*).
 Design: DS 8.1.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+Previous, next, play or pause, scrub slider with time and `aria-valuetext`. Not yet: the current step title and description shown during playback.
 
 ### STORY-034 GIF feasibility spike
 Req D3, risk R1. Phase 1. PM P0. Status Ready. Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).

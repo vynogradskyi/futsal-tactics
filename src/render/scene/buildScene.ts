@@ -23,6 +23,8 @@ export interface SceneInput {
   readonly order?: readonly PieceId[];
   /** Piece identities (numbers); defaults to the standard set. */
   readonly pieces?: readonly PieceInfo[];
+  /** Text of the goalkeeper badge (a UI string, so the caller supplies it from the catalogue). */
+  readonly gkBadge: string;
 }
 
 const LINE_WIDTH = 2.5;
@@ -37,10 +39,9 @@ function mapPts(vp: Viewport, pts: readonly Point[]): number[] {
   return out;
 }
 
-/** Pure: no DOM, runs in Node and in a Worker. */
-export function buildScene(input: SceneInput): Scene {
-  const { viewport: vp } = input;
-  const theme = THEMES[input.theme];
+/** The static court layer. Depends only on viewport and theme, so painters can cache it while pieces move. */
+export function buildCourt(vp: Viewport, themeKey: ThemeKey): Item[] {
+  const theme = THEMES[themeKey];
   const court: Item[] = [];
   const shapes = courtShapes(vp.view);
 
@@ -57,7 +58,20 @@ export function buildScene(input: SceneInput): Scene {
   if (theme.keyline !== null) for (const s of lines) court.push(poly(s, { stroke: theme.keyline, width: KEYLINE_WIDTH }));
   for (const s of lines) court.push(poly(s, { stroke: theme.line, width: LINE_WIDTH }));
   for (const s of bySide('mark')) court.push(poly(s, { fill: theme.line }));
+  return court;
+}
 
+/** Pure: no DOM, runs in Node and in a Worker. */
+export function buildScene(input: SceneInput): Scene {
+  const { viewport: vp } = input;
+  const theme = THEMES[input.theme];
+  return { view: vp.view, width: vp.width, height: vp.height, background: theme.margin, court: buildCourt(vp, input.theme), pieces: buildPieces(input) };
+}
+
+/** The piece layer, back to front with the ball last. */
+export function buildPieces(input: SceneInput): PieceNode[] {
+  const { viewport: vp } = input;
+  const theme = THEMES[input.theme];
   const colors: PieceColors = {
     side1: input.side1Color ?? TOKENS.side1,
     side2: input.side2Color ?? TOKENS.side2,
@@ -71,7 +85,7 @@ export function buildScene(input: SceneInput): Scene {
 
   const shortSide = Math.min(vp.width, vp.height);
   const disc = pieceDiameter(shortSide);
-  const nodes: PieceNode[] = full.map((id) => {
+  return full.map((id) => {
     const info = infos.get(id) ?? pieceInfo(id);
     const pos = input.layout[id];
     const s = vp.toScreen(pos);
@@ -80,12 +94,10 @@ export function buildScene(input: SceneInput): Scene {
     const outer = info.gk ? GK_OUTER_RADIUS : OUTER_RADIUS;
     return {
       id, x: s.x, y: s.y, scale, selected,
-      hitRadius: Math.max(24, outer * scale + config.piece.hitPadding),
-      items: pieceItems(info, colors, selected),
+      hitRadius: Math.max(config.layout.minHitRadius, outer * scale + config.piece.hitPadding),
+      items: pieceItems(info, colors, selected, input.gkBadge),
     };
   });
-
-  return { view: vp.view, width: vp.width, height: vp.height, background: theme.margin, court, pieces: nodes };
 }
 
 /** Wood planks: 1 m wide bands along the long side, with staggered joints. Drawn through the viewport so rotation and stretch apply. */
@@ -96,7 +108,7 @@ function plankItems(vp: Viewport, shapes: readonly CourtShape[]): Item[] {
   const x0 = Math.min(...xs);
   const x1 = Math.max(...xs);
   const out: Item[] = [];
-  const band = 100;
+  const band = config.court.plankWidth;
   const rows = config.court.height / band;
   for (let r = 0; r < rows; r++) {
     const y0 = r * band;
@@ -104,8 +116,9 @@ function plankItems(vp: Viewport, shapes: readonly CourtShape[]): Item[] {
     const quad = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
     out.push({ t: 'poly', pts: mapPts(vp, quad), closed: true, fill: r % 2 === 0 ? TOKENS.plankA : TOKENS.plankB });
     out.push({ t: 'poly', pts: mapPts(vp, [{ x: x0, y: y0 }, { x: x1, y: y0 }]), closed: false, stroke: TOKENS.plankSeam, width: 0.5, opacity: 0.5 });
-    // Joints every 6 m, staggered by 2 m per row.
-    for (let x = 200 + (r % 3) * 200 - 600; x < x1; x += 600) {
+    // Joints every plankLength, staggered per row.
+    const len = config.court.plankLength;
+    for (let x = (r % 3) * config.court.plankStagger - len; x < x1; x += len) {
       if (x <= x0) continue;
       out.push({ t: 'poly', pts: mapPts(vp, [{ x, y: y0 }, { x, y: y1 }]), closed: false, stroke: TOKENS.plankSeam, width: 0.5, opacity: 0.35 });
     }

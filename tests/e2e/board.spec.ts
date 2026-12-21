@@ -23,7 +23,7 @@ test('AC-S002-1 a fresh board shows 11 pieces and a court with correct proportio
   await expect(page.getByRole('button', { name: 'Ball' })).toBeVisible();
   const box = await page.getByTestId('board').boundingBox();
   // Full court incl. 2 m margin all round is 44 x 24 m.
-  expect(box!.width / box!.height).toBeCloseTo(44 / 24, 1);
+  expect(Math.abs(box!.width / box!.height - 44 / 24)).toBeLessThan(0.02);
 });
 
 test('AC-S003-1 dragging a piece past the threshold moves it', async ({ page }) => {

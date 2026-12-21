@@ -18,15 +18,19 @@ export function SettingsPanel({ theme, onTheme, onClose }: Props) {
     return () => prev?.focus();
   }, []);
 
+  // Esc closes wherever focus is (clicking dialog text moves focus to the body).
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-      return;
-    }
     if (e.key === 'Tab') {
-      // Keep focus inside the dialog.
-      const f = Array.from(ref.current?.querySelectorAll<HTMLElement>('button, [tabindex="0"]') ?? []);
+      // Keep focus inside the dialog: only elements that are really in the tab order.
+      const f = Array.from(ref.current?.querySelectorAll<HTMLElement>('button, [tabindex]') ?? []).filter((n) => n.tabIndex >= 0);
       const first = f[0];
       const last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) {

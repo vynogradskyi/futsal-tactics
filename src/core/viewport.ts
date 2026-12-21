@@ -92,8 +92,3 @@ export function pieceDiameter(boardShortSide: number): number {
   const { minDiameter, maxDiameter, diameterRatio } = config.piece;
   return Math.min(maxDiameter, Math.max(minDiameter, diameterRatio * boardShortSide));
 }
-
-/** Round once, at commit of a move (docs/06 section 5). */
-export function commitPoint(p: { x: number; y: number }): Point {
-  return { x: Math.round(p.x), y: Math.round(p.y) };
-}

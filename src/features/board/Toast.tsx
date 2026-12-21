@@ -1,0 +1,36 @@
+import { useEffect } from 'react';
+import { t } from '@/i18n';
+import type { Notice } from '@/core/session';
+import { config } from '@/core/config';
+
+export function noticeText(n: Notice): string {
+  switch (n.kind) {
+    case 'needSteps': return t('notice.needSteps');
+    case 'moveTooShort': return t('notice.tooShort');
+    case 'nothingToUndo': return t('notice.nothingToUndo');
+    case 'storage': return t('notice.storage');
+    case 'refused':
+      switch (n.why) {
+        case 'stepCap': return t('notice.stepCap', { max: config.recording.maxSteps });
+        case 'actionCap': return t('notice.actionCap', { max: config.recording.maxActionsPerStep });
+        case 'mergeSharedPiece': return t('notice.mergeShared');
+        case 'noPrevious': return t('notice.noPrevious');
+        case 'badIndex': return t('notice.badIndex');
+        case 'noop': return t('notice.noop');
+      }
+  }
+}
+
+/** A polite live region; the message clears itself. */
+export function Toast({ notice, onDone }: { notice: Notice | null; onDone: () => void }) {
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(onDone, config.layout.toastMs);
+    return () => window.clearTimeout(id);
+  }, [notice, onDone]);
+  return (
+    <div className="toast-region" role="status" aria-live="polite">
+      {notice ? <div className="toast" data-testid="toast">{noticeText(notice)}</div> : null}
+    </div>
+  );
+}

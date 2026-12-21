@@ -20,7 +20,7 @@ export const GK_OUTER_RADIUS = 27.25;
  * Goalkeepers differ from field players by a side ring and a "GK" badge, not by
  * colour alone; Side 2 has a dashed inner ring so the sides differ in greyscale.
  */
-export function pieceItems(info: PieceInfo, colors: PieceColors, selected: boolean): Item[] {
+export function pieceItems(info: PieceInfo, colors: PieceColors, selected: boolean, gkBadge: string): Item[] {
   if (info.kind === 'ball') return ballItems(colors.ball);
 
   const sideHex = info.side === 1 ? colors.side1 : colors.side2;
@@ -50,7 +50,7 @@ export function pieceItems(info: PieceInfo, colors: PieceColors, selected: boole
   }
   if (info.gk) {
     items.push({ t: 'rect', x: 12, y: -30, w: 19, h: 12, fill: TOKENS.ringDark, stroke: '#FFFFFF', width: 1 });
-    items.push({ t: 'text', x: 21.5, y: -23.5, text: 'GK', size: 8, weight: 800, fill: '#FFFFFF' });
+    items.push({ t: 'text', x: 21.5, y: -23.5, text: gkBadge, size: 8, weight: 800, fill: '#FFFFFF' });
   }
   return items;
 }
