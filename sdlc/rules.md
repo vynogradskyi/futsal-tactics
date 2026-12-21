@@ -14,7 +14,7 @@ Tags used in `docs/06`: [OWNER] stated by the owner; [REC] developer recommendat
 - Owner decision 21.12.2026: remotes are HTTPS only (`https://github.com/<owner>/<repo>.git`); never convert a remote to SSH.
 - Owner decision 21.12.2026: GitHub operations only as `GH_TOKEN="$(gh auth token -u vynogradskyi)" gh ...`.
 - Owner decision 21.12.2026: deploy is manual (Firebase Hosting from the owner's machine, or devops on the owner's machine after approval). A push to `main` deploys nothing. Every write outside the repository (preview, live, domain, `.firebaserc`, any CI key) is approved separately by the owner.
-- Pending owner confirmation: the manual deploy deviates from the common rule in `.kit/rules/common.md` "push to main = production deploy". The owner asked for manual preview deploys and matched the `asia-todo` practice, but has not explicitly approved the deviation as a rule. Until he does, treat manual deploy as the working mode (it is also the PP-5 working assumption) and do not rely on this item as settled.
+- Manual deploy is an approved owner rule (2026-12-21): it deliberately deviates from `.kit/rules/common.md` "push to main = production deploy". PP-5 (deploy mode of the real app) is still open.
 - Owner decision 21.12.2026: the repository is PUBLIC. It was created on 21.12.2026 as `vynogradskyi/futsal-tactics` (under the `vynogradskyi` account); the initial commit and the push of everything were made on the owner's order. Nothing secret or private goes into Git (see "Data and privacy").
 - Owner decision 21.12.2026: the unconfigured kit workflow template (`.github/workflows/firebase-hosting.yml`) was removed on 21.12.2026 because it failed on every push.
 - Owner decision (date not recorded; `AGENTS.md`): the working language of conversation, commits, `kt/` files and all project documents is English. The interface is English first, then Russian and Ukrainian; all UI texts live in i18n keys, never as strings in code.
@@ -96,7 +96,7 @@ Where developer and architect disagreed, the developer's recommendation was take
 - [OWNER] Guest storage is a versioned `localStorage` snapshot behind a `BoardStore` port; IndexedDB only if the probe shows a need (developer over architect).
 - [OWNER] Scene tests: coarse structural assertions plus a few full snapshots; pixel goldens are a small second layer.
 - [OWNER] The UI talks to the backend only through ports (`TacticsRepo`, `AuthPort`, `TeamsApi`); the write path PP-3 stays open.
-- [REC] TypeScript strict, Preact + `@preact/signals`, Vite with a minimal hand-written config; plain CSS with tokens in `tokens.ts`; `buildScene()` plus an SVG painter and a Canvas2D painter; GIF in a module Worker with a main-thread sliced fallback; pure reducer plus append-only operation log; npm, Vitest + fast-check, Playwright, `intl-messageformat`; build target `es2020` and `safari15` (hypothesis, to be confirmed by the device probe).
+- [OWNER, 2026-12-21] React 18 (replacing the Preact recommendation); [REC] TypeScript strict, Vite with a minimal hand-written config; plain CSS with tokens in `tokens.ts`; `buildScene()` plus an SVG painter and a Canvas2D painter; GIF in a module Worker with a main-thread sliced fallback; pure reducer plus append-only operation log; npm, Vitest + fast-check, Playwright, `intl-messageformat`; build target `es2020` and `safari15` (hypothesis, to be confirmed by the device probe).
 - No analytics, no cookies, no third-party request on the guest board; the Firebase SDK is loaded only through dynamic `import()` and never for a guest.
 
 ## Open gates (not decided)
@@ -106,7 +106,7 @@ Do not treat these as approved or start work that depends on them.
 - PP-1: changes to the shared `platform` project (rules, API, Secret Manager). Blocks all backend work.
 - PP-3: write path (API-only is the recommendation of devops, developer and architect; awaiting the owner).
 - PP-4: which GitHub account owns the private `platform` repository and permission to clone and branch it. Note: the futsal repository itself now lives under `vynogradskyi`.
-- PP-5: deploy mode for the real app (manual is the working assumption; automatic on push to `main` is a separate owner decision because of cost). See also "Pending owner confirmation" above.
+- PP-5: deploy mode for the real app (manual is the working assumption; automatic on push to `main` is a separate owner decision because of cost).
 - PP-6: Telegram front end (login widget with deep-link fallback, deep-link only, or another method).
 - OQ-D3: check of live Firestore backups and point-in-time recovery for deleted inline data. Blocks STORY-082 and the phase 3 release.
 - OQ-9: legal check (EU users, minors) before photos ship; a release gate for phase 3.

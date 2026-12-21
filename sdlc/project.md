@@ -30,8 +30,8 @@ Legend (as in `docs/06`): **[OWNER]** stated by the owner; **[REC]** recommendat
 
 Source: `docs/06-stack-decision.md` (ADR-001, status ACCEPTED by the owner, with open items). Library versions are NOT named in the ADR; the first scaffold (STORY-094) records exact versions in the lockfile and here.
 
-- Language and UI: TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), Preact + `@preact/signals`, Vite with a hand-written minimal config. [REC]
-- Routing: tiny History-API router (`wouter` or `preact-iso`), chosen at scaffold time, added only when STORY-040 needs it. [REC]
+- Language and UI: TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), React 18, Vite with a hand-written minimal config. [REC]
+- Routing: tiny History-API router (`wouter`), chosen at scaffold time, added only when STORY-040 needs it. [REC]
 - Styling: plain CSS with CSS variables; design tokens live in TypeScript (`tokens.ts`), are injected as CSS variables and read by the Canvas painter, so DOM and GIF colours have one source. [REC]
 - Repository shape: ONE npm package, no workspaces; module boundaries enforced by ESLint `no-restricted-imports`. [OWNER] A `contract` package (zod schemas, JSON Schema, fixtures) is extracted only at schema freeze.
 - Renderer: `buildScene()` (pure, runs in Node and in a Worker) produces a display list in screen space; an SVG painter draws the interactive board, a Canvas2D painter draws thumbnails and GIF frames. GIF runs in a module Worker with `OffscreenCanvas` and `FontFace`, with a main-thread sliced fallback built in the same task; the SVG-to-`Image` path is emergency only. [REC]
@@ -42,7 +42,7 @@ Source: `docs/06-stack-decision.md` (ADR-001, status ACCEPTED by the owner, with
 - Offline after first load: YES, service worker (Workbox via `vite-plugin-pwa` or a minimal hand-written worker, decided in SP-7 / STORY-088). [OWNER]
 - Build target: `build.target: ['es2020', 'safari15']`, `worker.format: 'es'` (switch to `iife` if the probe shows module workers do not start). A safe floor until the iPad's real Safari is read from the device. [REC] [HYP]
 - i18n: `intl-messageformat` (ICU plurals), typed message keys, English in the main chunk, Russian and Ukrainian as lazy chunks later. [REC]
-- Test tools: Vitest (node environment) plus fast-check, `omggif` (dev) for GIF decoding, Preact testing-library (few component cases), Playwright (Chromium and WebKit) for e2e, a handful of pixel goldens on one pinned Linux Chromium. [REC] Scene tests are coarse structural assertions plus a few full snapshots. [OWNER]
+- Test tools: Vitest (node environment) plus fast-check, `omggif` (dev) for GIF decoding, React Testing Library (few component cases), Playwright (Chromium and WebKit) for e2e, a handful of pixel goldens on one pinned Linux Chromium. [REC] Scene tests are coarse structural assertions plus a few full snapshots. [OWNER]
 - Backend (phase 2 and 3, not built): the existing `vynogradskyi-platform` (Firestore, Cloud Run `platform-api`, Telegram login through server-side verification and a custom token with an opaque `u_` UID; no Storage service in the MVP, photos and stickers are small inline 128x128 images). The Firebase SDK is loaded only through dynamic `import()` behind ports (`TacticsRepo`, `AuthPort`, `TeamsApi`); the guest board never fetches that chunk. The write path (PP-3) stays OPEN, ports fit either answer. [OWNER] (open), [REC] (ports)
 - Quality fallbacks for GIF (smaller frame, fewer fps, lower step limit) reduce what the owner sees: NEVER built or enabled before the owner approves. [OWNER]
 - Layout decisions never use the user agent (iPadOS reports a Mac UA): use viewport width and `(hover: none)` / `(pointer: coarse)`.

@@ -7,10 +7,10 @@ Source: the read-only `Plan` agent acting as architect; condensed and saved by t
 | Concern | Recommendation | Why |
 |---|---|---|
 | Language | TypeScript strict, `noUncheckedIndexedAccess` | Domain model + backend contract need types |
-| UI | Preact + `@preact/signals` | JS budget 200 KB gzip; drag updates 11 SVG pieces at 60 fps without re-rendering the tree |
+| UI | React 18 | JS budget 200 KB gzip; owner decision 2026-12-21; a drag writes the dragged SVG piece through a ref, no tree re-render per pointer move |
 | Build | Vite, target `safari15` / `es2020` | Old iPad |
-| Routing | tiny History-API router (`wouter` / `preact-iso`): `/`, `/t/:team/:id`, `/join` (token in URL fragment), `/teams`, `/admin` | Firebase Hosting SPA rewrite |
-| State | Pure domain core (reducer + op log) in plain TS, thin signals wrapper; no Redux/Zustand | Core must run in Node (property tests) and in the GIF worker |
+| Routing | tiny History-API router (`wouter`): `/`, `/t/:team/:id`, `/join` (token in URL fragment), `/teams`, `/admin` | Firebase Hosting SPA rewrite |
+| State | Pure domain core (reducer + op log) in plain TS, thin store hook (`useSyncExternalStore`); no Redux/Zustand | Core must run in Node (property tests) and in the GIF worker |
 | Styling | Plain CSS / CSS Modules; design tokens in TS (`tokens.ts`) injected as CSS vars and read by the canvas painter | One source of truth for DOM and GIF colours |
 | SVG | Interactive board = inline SVG; a pure `buildScene()` emits a display list; two painters: SVG and Canvas2D (thumbnails, GIF) | Resolves DS 3.5 |
 | i18n | `intl-messageformat` (ICU plurals), typed keys; EN bundled, RU/UK lazy chunks, all precached | Slavic plurals; lint for missing keys + pseudo-locale (STORY-085) |

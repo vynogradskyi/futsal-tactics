@@ -19,7 +19,7 @@ Every task is run with `kt/<ID>.progress.md` (`kt/README.md`). "Continue" → `a
 - Solo project. There is no CI and no GitHub Actions workflow is started until 1 January 2027 (to confirm: the owner's decision is recorded in `sdlc/rules.md`; the same rule is used in `asia-todo`). Verification is local; the exact commands are not yet defined (`sdlc/project.md`, "Commands", is a placeholder until STORY-094), so do not invent them.
 - Git flow: work in a branch, rebase onto `main`, merge into `main` fast-forward only. No force-push, no `reset --hard`, no history rewriting without an explicit request.
 - Remotes are HTTPS only (`https://github.com/<owner>/<repo>.git`); never convert a remote to SSH.
-- Deploy is manual: `firebase deploy --only hosting` from the owner's machine (`docs/07-deploy-plan.md`; the deploy mode, PP-5, is still an open gate, so ask before deploying). A push to `main` must not be assumed to deploy anything; this overrides the "push to main = production deploy" line of `.kit/rules/common.md` for this project (to confirm with the owner and record in `sdlc/rules.md`).
+- Deploy is manual: `firebase deploy --only hosting` from the owner's machine (`docs/07-deploy-plan.md`; the deploy mode, PP-5, is still an open gate, so ask before deploying). A push to `main` must not be assumed to deploy anything; this overrides the "push to main = production deploy" line of `.kit/rules/common.md` for this project (approved by the owner on 2026-12-21; recorded in `sdlc/rules.md`).
 - GitHub — only `GH_TOKEN="$(gh auth token -u vynogradskyi)" gh …`.
 
 ## Language

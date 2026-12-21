@@ -573,7 +573,7 @@ The architect's file is a PROPOSAL, condensed, from memory on Safari and without
 
 | Topic | Architect | My view |
 |---|---|---|
-| Language, build, UI | TypeScript strict, Vite, Preact with signals, target Safari 15 | Adopted. Fits the 200 KB budget, and a pure core keeps the choice reversible (my STORY-094 default was open on the UI layer) |
+| Language, build, UI | TypeScript strict, Vite, React 18 (owner decision 2026-12-21, replacing the Preact recommendation), target Safari 15 | Adopted. Fits the 200 KB budget, and a pure core keeps the choice reversible (my STORY-094 default was open on the UI layer) |
 | Core and render purity | `core` and `render` import no DOM, Firebase or UI; lint-enforced | Adopted; same as QA's pure `renderFrame` request |
 | Coordinates | integer centimetres, canonical full-court frame | Adopted. Settles my open question 3. The prototype uses 10 cm floats, so a one-time x10 conversion and rounding at commit; docs/01 5.5, DS 3.2 and docs/04 7 must be corrected (PM, designer, devops) |
 | Steps derived from an operation log | store ops, fold to steps; undo = drop last op and re-fold; separate one-deep undo for board-level operations (preset, Reset, first entry) | Adopted. Matches my section 2.4 point on four undos; reload mid-recording becomes trivial |

@@ -25,7 +25,7 @@ A guest-first magnetic tactics board for futsal: drag 11 pieces, record steps, p
 
 | # | Topic | Decision | Source |
 |---|---|---|---|
-| 1 | Language, UI, build | TypeScript strict, Preact + `@preact/signals`, Vite | [REC] (architect and developer agree) |
+| 1 | Language, UI, build | TypeScript strict, React 18, Vite | [OWNER] 2026-12-21 (Preact was recommended; the owner chose React, as in asia-todo) |
 | 2 | Repository shape | ONE package, folders `src/core`, `src/render`, `src/gif`, `src/features`, `src/adapters`; module boundaries enforced by lint. No workspaces on day one | [OWNER] (developer over architect) |
 | 3 | Renderer | `buildScene()` -> display list -> SVG painter (interactive board) and Canvas2D painter (thumbnails, GIF); GIF runs in a module Worker with a main-thread sliced fallback | [REC] (outline approved) |
 | 4 | Coordinates | Integer centimetres in the canonical full-court frame (section 5) | [REC], reconciles DS and docs/04 |
@@ -42,9 +42,9 @@ A guest-first magnetic tactics board for futsal: drag 11 pieces, record steps, p
 ## 3. Stack
 
 - **TypeScript** with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`. The domain model and the future backend contract need types, and the same `core` code must run in Node (tests) and in a Worker.
-- **Preact + `@preact/signals`.** A drag moves one piece at 60 fps; signals update the one SVG attribute without re-rendering a tree. Fits the 200 KB budget. The domain core does not import Preact, so the UI library is replaceable.
+- **React 18.** Owner decision 2026-12-21: Preact was recommended, but no strong justification beat React (same as asia-todo, larger ecosystem, no compat layer). A drag moves one piece at 60 fps by writing the dragged SVG element's transform through a ref during the gesture and committing to the store on release, so the tree is not re-rendered per pointer move. The domain core does not import React, so the UI library stays replaceable.
 - **Vite** with a hand-written minimal config. Dev server for the LAN session on the iPad; production build for the later deploy.
-- **Routing:** a tiny History-API router (`wouter` or `preact-iso`), picked at scaffold time. Phase 1 has one route; do not add it before STORY-040 needs it.
+- **Routing:** a tiny History-API router (`wouter`), picked at scaffold time. Phase 1 has one route; do not add it before STORY-040 needs it.
 - **Styling:** plain CSS with CSS variables; design tokens live in TypeScript (`tokens.ts`) and are injected as CSS variables and read by the Canvas painter, so DOM and GIF colours have one source.
 - **Backend access (phase 2):** Firebase SDK only behind ports and only through dynamic `import()`. The guest board must not even fetch that chunk.
 - Library versions are pinned at scaffold time (current majors, exact versions in the lockfile). This ADR names none.
@@ -148,7 +148,7 @@ state + t|positions + view + theme + size + style
 | Unit + property | Vitest (node environment), fast-check | op sequences keep invariants, `undo(apply(op))` is identity, `fold(log)` = persisted state, playback matches fold at every boundary, coordinate round trips, ball-colour exhaustion |
 | Scene | Vitest | COARSE structural assertions: element counts, key coordinates, circle test on the stretched half court, constant stroke widths, bounds. A SMALL set of full snapshots for stable cases only. Not one snapshot per theme x view x state (they train people to approve diffs blindly) |
 | GIF | Vitest + `omggif` (dev dependency) | decode output in Node: frame count, delays, size, determinism |
-| Component | few Vitest + Preact testing-library cases | no pointer geometry in jsdom |
+| Component | few Vitest + React Testing Library cases | no pointer geometry in jsdom |
 | E2E | Playwright, Chromium + WebKit | journeys, guest zero-request test, offline. Real touch drags via CDP on Chromium only; WebKit touch in Playwright is tap-only, so WebKit drag tests use synthetic PointerEvents and are NOT equivalent to a finger (stated in the release checklist) |
 | Pixel goldens | Playwright screenshots, one pinned Linux Chromium | a handful only |
 | Real devices | manual, QA checklist, the probe | iPad, iPhone, later Telegram |
@@ -209,7 +209,7 @@ Costs and risks:
 
 ## 13. What STORY-094 will contain
 
-Scaffold (no features): one npm package, TypeScript strict, Vite with the target in section 10, Preact + signals "hello" screen; ESLint with the boundary rules from section 4; Vitest + fast-check wired with one real property test; `config` module with every limit and timing from the requirements; clock and ID ports; `viewport` module with round-trip tests; `buildScene` runnable in plain Node with one structural test; size-limit with the 200 KB budget; Playwright smoke (Chromium + WebKit) including the guest zero-request check; a "copy diagnostics" button stub; `.gitignore` for private data; lockfile; Node version pin in `engines` and `.nvmrc`; short README pointer to this ADR. The repository itself, hosting and deploy wait for gates PP-1 / PP-5 and the owner; STORY-094 itself is local.
+Scaffold (no features): one npm package, TypeScript strict, Vite with the target in section 10, React "hello" screen; ESLint with the boundary rules from section 4; Vitest + fast-check wired with one real property test; `config` module with every limit and timing from the requirements; clock and ID ports; `viewport` module with round-trip tests; `buildScene` runnable in plain Node with one structural test; size-limit with the 200 KB budget; Playwright smoke (Chromium + WebKit) including the guest zero-request check; a "copy diagnostics" button stub; `.gitignore` for private data; lockfile; Node version pin in `engines` and `.nvmrc`; short README pointer to this ADR. The repository itself, hosting and deploy wait for gates PP-1 / PP-5 and the owner; STORY-094 itself is local.
 
 Proposed "Commands" section for `sdlc/project.md` (script names are proposals; they become real when STORY-094 lands):
 
