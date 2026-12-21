@@ -1,0 +1,945 @@
+# Backlog: Futsal Tactics Board
+
+## Purpose
+
+Working backlog for the whole site: epics and stories, one story = one developer task. Requirements are NOT duplicated here: the source of truth is `docs/01-pm-requirements.md` (column "Req" gives its story IDs and sections; where this file and docs/01 disagree, docs/01 wins and this file is fixed). Design: `docs/02-design-draft.md` (DS) and `docs/design-prototype.html` (screen ids in brackets). Acceptance tests: QA's `AC-S<nnn>-n` in `docs/03-qa-review.md` section 5 (the old `AC-A3-1` style references are retired, C-31). Contradiction resolutions: docs/01 section 7a.
+
+Written 2026-12-21 on the owner's request (decision 16); aligned on decision 19 (all defaults approved, QA contradictions resolved) the same day. All stories are in status Backlog except the first slice (Ready). "Ready" is not a command to start work.
+
+Change log of this file:
+- 2026-12-21 first version (decision 16).
+- 2026-12-21 comment deletion rule (decision 17): STORY-061, STORY-065.
+- 2026-12-21 presets and iPad (decision 18): EPIC-015, EPIC-016, STORY-103 superseded.
+- 2026-12-21 devops points (decision 20, "approve all defaults"): opaque UID and no Telegram ID (STORY-123, new); former-member tactics may be deleted by a team admin (STORY-061, OQ-D4); Admin self-appointment rule (STORY-055, OQ-D5); D2 `invitation_required` and I12 wording (STORY-054, 056); QA handoff N35 to N47.
+- 2026-12-21 QA answers and cleanup (decision 21): Tier-1 devices iPhone 17 Pro and one 10.5-inch iPad (STORY-089, 087, 122); test bot approved; usability by the owner; photo consent record (STORY-071); Admin self-promotion (STORY-047, 055); no reporting feature (STORY-066); GIF over 60 s rule (STORY-035, 036); presets per court and side menu (STORY-109..112); N-07 loop (STORY-038); N-12 (STORY-081); BD-01..BD-21 applied (STORY-011, 022, 024, 036, 088, 092, 101, 109..111, 115..120, 122, 123).
+- 2026-12-21 alignment round (decision 19): presets phase 1 and Decided; OQ-P11 closed (six separate presets); C-01..C-32 applied (STORY-003, 008, 009, 010, 011, 029, 031, 035, 036, 047, 049, 050, 052, 054, 056, 057, 064, 065, 067, 068, 071, 073, 074, 099); STORY-099 moved to v1; old AC references replaced by AC-S<nnn>-*; dependency cycle STORY-047/049/050 removed.
+
+- 2026-12-21 sprint 0 start (decision 22, "approve all defaults, start sprint 0"): "first sprint" replaced by sprints 0 to 3 (developer plan, docs/05-dev-grooming.md section 8); new EPIC-017 with spikes SP-0..SP-8 (STORY-124..132); dependency fixes (GIF order 035, 037, 036; STORY-034 on renderer and `timeline()`; STORY-109 not on 027); STORY-094 Commands section and scaffold items; STORY-003 return-to-start and ball on top; STORY-088 service worker and supported browsers; STORY-035/034 bundled fonts and fallback rule; STORY-022/057/070/009/001/036 aligned; Definition of Ready and Done (proposal approved by default); PP-3 stays open.
+
+## How to read
+
+- IDs: `EPIC-NNN`, `STORY-NNN`, `BUG-NNN`; independent numbering, never reused. No bugs yet.
+- Status: Backlog, Ready, In progress, On review, Done (the full role list also has "Needs clarification" and "Postponed by owner"; none used yet).
+- Priority: the owner has not set priorities, so the official value is "Not defined". Column "PM" is my proposal only (P0 blocker for the product idea, P1 core, P2 important, P3 nice).
+- Phase (docs/01 6c): 1 board, recording, themes, GIF; 2 login, teams, roles, library, comments; 3 roster, squads, photos, stickers; v1 after launch; Later not planned.
+- AC style: Given/When/Then, short. "QA?" = the AC still has to be reviewed with `qa-tester`. `AC-S<nnn>-*` IDs refer to docs/03 section 5; QA aligns any `[pending C-..]` markers with docs/01 section 7a.
+- Device and language for every UI AC: phone 360x640 and desktop 1280x720, English; extra languages and devices only where stated.
+
+## Open gates (deliberately NOT decided by decisions 16 and 19; they block the stories named)
+
+| Gate | Meaning | Blocks |
+|---|---|---|
+| PP-1 | Platform decision pending owner (docs/01 10.5) | EPIC-005, 006, 007, 008, 009 server side; STORY-095..097 |
+| OQ-11 | Product name | repo name, domain, bot name: STORY-095, 097, 040 |
+| PP-4 | Which GitHub account owns the new repo | STORY-095 |
+| PP-5 | Deploy mode | STORY-097 |
+| PP-3 | Write path (client to Firestore vs through API). Still OPEN, awaiting the owner. Recommendation from devops, developer and architect proposal: API-only writes | STORY-090, 057, 064, 067 (design of data access) |
+| (decision) | Owner approves the delivery path to devices (STORY-132) and the GIF go/no-go and any quality-reducing GIF fallback (STORY-125, 035) | STORY-124, 126, 131, 088; STORY-035 fallbacks |
+| PP-6 | Telegram front end (browser login vs mini app) | STORY-040, 041 |
+| (information, not a decision) | Owner approves the final preset drawings (STORY-110) and names the two Tier-1 iPad models later (STORY-122) | STORY-110, STORY-122 |
+| PP-2 | Guest read path; formally open, not needed (no public viewing) | none |
+| OQ-D3 | Check live Firestore backups and point-in-time recovery | STORY-082, and so the phase 3 release |
+| OQ-9 | Legal check on minors' photos before phase 3 ships | STORY-083, release of EPIC-009 |
+
+Everything else in docs/01 section 10 is Decided = default (decisions 16 and 19), including presets (OQ-P1..P12), iPad (OQ-I1..I5) and comment deletion (OQ-R7b). Full court stays true to scale; spare-pieces tray is not built in MVP.
+
+## Overview and dependencies
+
+| Epic | Phase | PM | Depends on | Gate |
+|---|---|---|---|---|
+| EPIC-001 Board and pieces | 1 | P0 | STORY-094 | none |
+| EPIC-002 Settings and themes | 1 | P1 | EPIC-001 | none |
+| EPIC-003 Recording and steps | 1 | P0 | EPIC-001 | none |
+| EPIC-004 Playback and GIF | 1 | P0 | EPIC-003 | none (spike first) |
+| EPIC-005 Login and profile | 2 | P1 | EPIC-013 | PP-1, PP-6, OQ-11 |
+| EPIC-006 Teams and roles | 2 | P1 | EPIC-005 | PP-1, PP-3 |
+| EPIC-007 Tactic library | 2 | P1 | EPIC-006, 003 | PP-3 |
+| EPIC-008 Comments | 2 | P2 | EPIC-007 | none beyond PP-1 |
+| EPIC-009 Roster, squads, photos, stickers | 3 | P2 | EPIC-006, 007 | OQ-9, OQ-D3 |
+| EPIC-010 Privacy and data deletion | 2-3 | P1 | EPIC-006 | OQ-D3, OQ-9 |
+| EPIC-011 Quality (a11y, i18n, performance) | 1-2 | P1 | all UI | none |
+| EPIC-012 Platform, security, limits | 2 | P1 | PP-1 | PP-1, PP-3 |
+| EPIC-013 DevOps, CI, observability | 1-2 | P1 | none for local part | PP-4, PP-5, OQ-11 |
+| EPIC-014 Shell, states, later ideas | 1, Later | P2 | EPIC-001 | none |
+| EPIC-015 Preset positions | 1 | P1 | STORY-007, 008 | none (owner approves drawings) |
+| EPIC-016 iPad and tablet quality | 1-2 (Tier 1) | P1 | EPIC-001, 004 | none (models named later) |
+| EPIC-017 Sprint 0 and spikes (SP-0..SP-8) | 0-2 (some later) | P0 | none | owner approval of the delivery path (STORY-132); PP-6, PP-1, PP-3 for SP-4..SP-6 |
+
+## Sprints 0 to 3 (decision 22; thin vertical slice, no external gates)
+
+Source: the developer's plan, `docs/05-dev-grooming.md` section 8. Hours are rough and assume about 45 h per sprint with one developer; the developer's weekly capacity is NOT confirmed by the owner. "Ready" is not a command to start; the owner starts each sprint.
+
+Goal of sprints 0 to 3: a guest drags pieces on a true-to-scale full court, records steps, plays them and downloads a GIF, on the iPhone 17 Pro and the 10.5-inch iPad. Remote repository is not created (gated by PP-4, OQ-11).
+
+| Sprint | Content | About |
+|---|---|---|
+| 0 | Decisions (stack, renderer outline, integer-cm coordinates; developer defaults apply because no architect role exists); STORY-132 SP-8 delivery path to devices; STORY-124 SP-0 capability probe on both devices | 4 h plus decisions |
+| 1 | STORY-094 scaffold (split 094-A/B/C), STORY-001, STORY-002, STORY-126 SP-2 touch and Pencil drag page, STORY-125 SP-1 part A | 48 h |
+| 2 | STORY-003 (003-A/B), STORY-022 (022-A/B), STORY-125 SP-1 part B, GIF go/no-go decision (owner) | 50 h |
+| 3 | STORY-031 playback, STORY-035 (035-A/B), STORY-037 | 46 h |
+| 4 (start) | STORY-036 and STORY-035-C first; then presets (STORY-109..112), STORY-007/008/006, labels and GK toggle, iPad stories 115..118, 120, 122 | outline |
+
+STORY-034 (GIF feasibility) is carried by STORY-125 (SP-1) and stays as the record of the result. Splits are task-level only: 094-A/B/C, 003-A/B, 022-A/B, 035-A/B/C share their parent's ID plus a letter; no new story IDs. Order of the GIF stories: STORY-035 (generation), then STORY-037 (progress and cancel), then STORY-036 (button). Spike results are recorded in the spike story under "Result" with device, OS, browser version, date, numbers, and a one-line decision; the owner confirms go/no-go for SP-1.
+
+## Definition of Ready and Definition of Done (developer proposal, docs/05-dev-grooming.md section 6; approved by default, decision 22)
+
+Ready (a story may start only if all hold): (1) AC are Given/When/Then with concrete numbers from `config`, and `AC-S<nnn>-n` exist in docs/03; (2) size at most about 16 to 20 h, larger stories split first; (3) dependencies Done or a named stub; (4) affecting gates closed, or the story limited to the part not needing them; (5) DS section and prototype screen named, designer confirmed new visuals; (6) test layers and AC IDs per layer written; (7) devices to check by hand named (Tier-1 iPhone, Tier-1 iPad, Telegram in-app browser where relevant) and the delivery path to them exists (STORY-132); (8) fixtures synthetic, no private data; (9) UI strings in the catalogue, a11y notes in the story; (10) spike results the story depends on recorded; (11) open questions empty or deferred with an owner.
+
+Done: (1) implementation matches AC, each AC has an automated test carrying its AC ID, or a written reason it is manual; (2) type check, lint, unit tests and e2e smoke pass with the aggregate command in `sdlc/project.md` section "Commands"; (3) no console error, unhandled rejection or failed request in e2e; guest-board stories pass the zero-request guard (M4: same-origin static fetches only); (4) no hard-coded user-facing strings, limits count grapheme clusters, user text never reaches `innerHTML`; (5) accessibility: keyboard, visible focus, names on icon buttons, 44 px targets, reduced motion, axe smoke clean, contrast on existing themes; (6) iPad check for stories touching board, drag, dialogs, text input or export: manual pass on the Tier-1 iPad (portrait, landscape, Split View when layout changed) and on the iPhone 17 Pro, recorded with date, OS and Safari version; waiver only with reason and a follow-up task; (7) performance within budgets (initial JS 200 KB gzip, no long task over 100 ms from new code); (8) visual goldens changed only by a designer-approved change; (9) "Result of implementation and verification" filled in the story; `sdlc/project.md` updated if commands changed; history line (date, ID, up to 100 characters, no personal data) once `sdlc/history.md` exists; (10) no secrets or private data committed; no analytics or network call from the guest board; (11) one coherent commit per task, message `feat|fix|docs: ... (STORY-NNN)`, status On review and handed to QA; no push unless asked; (12) phase 2 and 3: Rules and API tests on the emulator including negative cases.
+
+Status words: this file uses Backlog, Ready, In progress, On review, Done; the developer's "Closed" equals Done.
+
+---
+
+# EPIC-001 Board and pieces (phase 1)
+
+Court, pieces, dragging, views. Req: A1-A19, docs/01 section 5.
+
+### STORY-001 Full court, true to scale
+Req A1. Phase 1. PM P0. Status Ready. Depends STORY-094. Sprint 1.
+As a guest I want to see a futsal court drawn to scale so that distances on the board mean something.
+AC:
+- Given any screen size, when the full court is shown, then it keeps the 2:1 proportions with correct markings and nothing is stretched (docs/03 AC-S001-*).
+- Given a window resize or rotation, then the court re-fits without clipping and pieces keep their relative positions.
+- Given the Wood theme (default), then it matches DS 2.6 and 3.1-3.5.
+- Given a portrait phone or iPad, then the Full court is rotated or fitted so that it uses the width without clipping (rotation rule written with the designer, DS 6.1); the stored coordinates do not change with rotation.
+Design: DS 3.1-3.5, 6.1; [s-board].
+
+### STORY-002 Eleven pieces, default layout, goalkeepers
+Req A2, B1. Phase 1. PM P0. Status Ready. Depends STORY-001.
+As a guest I want Side 1 and Side 2 (4 field players and a goalkeeper each) and a ball in sensible start positions.
+AC:
+- Given a fresh board, then 11 pieces appear: 2 x (4 field + 1 GK) and one ball, in default positions on the right halves (docs/03 AC-S002-*).
+- Goalkeepers are visibly different from field pieces without relying on colour alone (shape or mark; DS 4.2).
+- Side 1 and Side 2 naming is used everywhere in the UI, "Team" only for the user group.
+Design: DS 4.1-4.3; [s-board].
+
+### STORY-003 Drag with bounds and move threshold
+Req A3. Phase 1. PM P0. Status Ready. Depends STORY-002.
+As a guest I want to drag any piece with mouse or finger so that I can set up a situation.
+AC:
+- Given a piece, when I drag it, then it follows the pointer and stays inside the court incl. margin.
+- Two thresholds (docs/01 section 5 item 2): (a) pointer-start threshold 4 px mouse / 6 px touch: below it the gesture is a tap (selects, or edits a label); (b) move threshold, the larger of 12 px and 1.5% of the drawn court width: a drag past (a) but shorter than (b) is a cancelled move, the piece returns and no action is recorded.
+- Given a multi-touch or a scroll gesture outside the court, then the page is not blocked and no piece jumps.
+- Acceptance tests: docs/03 AC-S003-* (QA to update to the two thresholds).
+- Pieces never overlap-lock: two pieces can be dropped close together; the last dragged is on top, except the ball, which is always drawn above every piece (decision 22).
+- Given a drag that does not count as a move (past the pointer-start threshold but under the move threshold, or cancelled), then in every mode (idle, recording, any court) the piece returns to where it started and no action is recorded.
+- Cancel events: Esc, pointercancel, window blur, a second finger and device rotation each cancel the drag, and the piece returns to its start.
+- Positions are stored and compared as integer centimetres in the canonical frame (STORY-094); developer split 003-A (drag and bounds), 003-B (thresholds and cancel).
+Design: DS 6.2, 10.
+
+### STORY-004 Keyboard moves
+Req A4. Phase 1. PM P2. Status Backlog. Depends STORY-003.
+As a keyboard user I want to select a piece and move it with arrows.
+AC:
+- Given a focused piece, when I press an arrow, then it moves by 1.25% of drawn court width; with Shift 5%; presses on the same piece within 600 ms merge into one action (docs/03 AC-S004-*; designer aligns DS metre wording).
+- A visible focus ring is shown and the move is announced to screen readers.
+Design: DS 11.
+
+### STORY-005 Responsive and wide desktop board
+Req A5. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+As a desktop user I want the board to use the available width so that the court is large.
+AC:
+- Given desktop 1280x720, when the board is shown, then the court uses the full available width and the controls sit around it (not a narrow centred column); phone portrait uses full width (docs/03 AC-S005-*).
+- No horizontal page scroll on 360 px width.
+Design: DS 6.1, 6.3; [s-board].
+
+### STORY-006 Half court (goal at top, stretched)
+Req A6, decision 15. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+As a user I want a half-court view that fills the board width so that pieces are big enough to work with on a phone.
+AC:
+- Given I switch to Half, then one goal is at the top, the half court is stretched to the whole board width (aspect capped about 2.2:1), pieces stay round, and the view is marked "schematic, not to scale" (QA? new).
+- Given the Full view, then nothing is stretched (true to scale).
+- Switching is available on the board only and works on both phone and desktop.
+Design: DS 3.6; [s-board].
+
+### STORY-007 Per-view state and first entry into half
+Req A7. Phase 1. PM P1. Status Backlog. Depends STORY-006.
+As a user I want each view to remember its own piece positions so that switching does not destroy my setup.
+AC:
+- Given I moved pieces in Full, when I switch to Half and back, then Full positions are unchanged and Half has its own positions.
+- Given first entry into Half with pieces outside the half, then those pieces go to default slots and an Undo toast appears; Undo restores them.
+- Acceptance tests: docs/03 AC-S007-* (old exact-restore criteria are retired).
+Design: DS 3.6, 6.4.
+
+### STORY-008 Reset per view
+Req A8. Phase 1. PM P2. Status Backlog. Depends STORY-007.
+As a user I want to reset the current view to default positions.
+AC:
+- Given Reset with a confirmation, then only the current view returns to defaults; the other view is unchanged.
+- Given a recording is active or playback is running, then Reset is disabled with a tooltip (C-16).
+- Given a finished (stopped) recording with steps, then Reset asks for confirmation naming the step count and then discards the recording; an 8 s Undo snackbar follows.
+Design: DS 6.7.
+
+### STORY-009 Labels: numbers and names, label editing
+Req A9. Phase 1. PM P1. Status Backlog. Depends STORY-002.
+As a user I want shirt numbers (and optionally names) on pieces.
+AC:
+- Goalkeeper toggle (GK marking of a piece) lives in this story, in the same popover (developer question; PM proposal).
+- Free-text names are board-only (guest board and the live view); they are never written into a saved tactic (decision 22); in a team, names come live from the roster.
+- Given Settings "labels", then I can show numbers, names or none; changing it updates all pieces at once.
+- Given a piece tapped, then a popover lets me edit its number (a text field, up to 3 characters; digits are not enforced, C-21) and its short name (up to 12 chars); over-limit input is blocked with a message.
+- Labels stay legible on all three themes (contrast, DS 11).
+Design: DS 4.4, 6.6.
+
+### STORY-010 Ball always distinct
+Req B2. Phase 1. PM P1. Status Backlog. Depends STORY-002.
+As a user I want the ball never to be confused with a player.
+AC:
+- Ball colour is derived and read-only, not a free choice (C-19, OQ-R11), with a shape cue (outline or pattern).
+- Invariant: on every theme the effective ball colour is at least CIEDE2000 25 away from Side 1, Side 2 and both goalkeeper blues; default ball white where the designer's safe set allows (the old yellow-ball vs yellow-Side-2 conflict is closed).
+- Given a side colour change that would clash with the ball, then the ball colour updates automatically (or the side colour is refused if no safe ball colour exists) and a message says so.
+- Handoff: DS 2.5 (selectable ball colour, "Ball check" strip) is aligned to the derived rule by the designer.
+Design: DS 4.5.
+
+### STORY-011 Guest local persistence
+Req A10. Phase 1. PM P2. Status Backlog. Depends STORY-007.
+As a guest I want my board to survive a page reload.
+AC:
+- Given a reload, then positions, view, settings and unsaved recording return from local storage.
+- Given storage is blocked or full, then the app works and shows a short notice.
+- No backend request is sent for a guest (metric M4, stays strict: no analytics from the guest board).
+- Both views' positions and the unsaved recording survive reload; no toggle state persists except theme and piece style (BD-04, QA default).
+
+### STORY-012 Spare pieces tray (Later)
+Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
+Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if the owner returns to it.
+
+---
+
+# EPIC-002 Settings and themes (phase 1)
+
+### STORY-013 Settings menu shell
+Req B-settings, decision 12. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+As a user I want a gear button that opens one Settings menu so that all appearance options are in one place.
+AC:
+- Given board, playback or tactic detail, when I tap the gear, then Settings opens (phone: sheet, desktop: panel) and closes with Esc or outside tap.
+- It lists: side colours, GK colour, ball colour (read-only derived), labels, theme, piece style (Discs now; Photos and Stickers appear in phase 3 only if available).
+- Colour and theme controls are not elsewhere on the board.
+Design: DS 8.13; [settings panel].
+
+### STORY-014 Side and goalkeeper colours
+Req B1. Phase 1. PM P1. Status Backlog. Depends STORY-013.
+As a user I want to choose colours of Side 1, Side 2 and goalkeepers.
+AC:
+- Given a palette (not free colour wheel), when I pick a colour, then all pieces of that group change at once.
+- Both sides cannot get the same colour; refusal is explained.
+- While recording, colours are locked with a hint (STORY-021).
+Design: DS 2.5.
+
+### STORY-015 Theme: Wood
+Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-001.
+As a user I want the Wood theme (default) as in the owner's reference.
+AC: Given first visit, then Wood is shown; the court, lines, goals and pieces match DS 2.6 and the reference `docs/first-design-reference`; third-party branding is not reproduced.
+Design: DS 2.6.
+
+### STORY-016 Themes: White with lines and Blue
+Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-015.
+As a user I want White-with-lines (print-friendly) and Blue themes.
+AC: Given Settings, when I pick a theme, then court, lines and chrome change immediately, pieces stay distinguishable and meet contrast (DS 11) in all three themes (QA? contrast checks); reference for blue: `docs/reference-blue-board.png`.
+Design: DS 2.6.
+
+### STORY-017 Theme per viewer, persistence
+Req 6b. Phase 1. PM P1. Status Backlog. Depends STORY-016.
+As a viewer I want my theme to apply to everything I look at, including other people's tactics.
+AC:
+- Theme is saved on the device and is NOT stored in a tactic; the same tactic looks different for two viewers with different themes.
+- Playback and tactic detail use my theme; the gear is reachable there.
+- GIF uses the current theme of the viewer.
+
+### STORY-018 Theme and settings sync to profile (v1)
+Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
+As a logged-in user I want my settings on all my devices. AC: Given login on a second device, then theme and colours come from the profile; local change updates the profile.
+
+### STORY-019 Piece style: Discs
+Req J-style. Phase 1. PM P2. Status Backlog. Depends STORY-013.
+As a user I want round discs (default) as the piece style, with the setting ready for Photos and Stickers later.
+AC: Given the style control, then Discs is the only available option in phase 1 and the other two are absent, not disabled.
+
+### STORY-020 GIF theme choice (v1)
+Phase v1. PM P3. Status Backlog. Depends STORY-035.
+As a user I want to pick the theme for the GIF explicitly. AC: Given the GIF dialog, then I can choose a theme, defaulting to the current one.
+
+### STORY-021 Colour lock while recording
+Req B1. Phase 1. PM P2. Status Backlog. Depends STORY-014, STORY-022.
+As a user I want colours not to change in the middle of a recording.
+AC: Given recording has started, then colour controls are disabled with a hint; theme (viewer-only) stays changeable.
+
+---
+
+# EPIC-003 Recording and steps (phase 1)
+
+Model: docs/01 section 5.
+
+### STORY-022 Record steps (one drag = one step)
+Req C1, section 5. Phase 1. PM P0. Status Ready. Depends STORY-003. Sprint 2; splits 022-A (recording model), 022-B (UI and the pure `timeline()` function, which playback, GIF and the spike share).
+As a user I want to start recording and have every drag become a step.
+AC:
+- The recording model stores the initial layout plus actions per step in integer cm; keyframes are derived by `timeline()` (decision 22).
+- Given Record is pressed, when I drag a piece, then one step with one action is appended and the step counter grows (docs/03 AC-S022-*).
+- Given Stop, then recording ends and the steps are kept for playback.
+- Given a gesture below the pointer-start threshold (4 px mouse, 6 px touch / pen), then it is a tap and no step is created; between that and the move threshold the piece returns with a hint and no action; at or above the move threshold (larger of 12 px and 1.5% of drawn court width) one action is recorded (BD-01, BD-03).
+- Given Stop with zero steps, then the message "Make at least one move" appears and recording continues.
+- Presets are allowed only before the first step exists (STORY-111); the 100-step cap and warning at 80 are in STORY-029.
+Design: DS 7.1-7.3; [s-board].
+
+### STORY-023 Step list
+Req C2. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+As a user I want to see the list of steps and jump to one.
+AC: Given steps exist, then a list (phone: strip under the court, desktop: side panel) shows step number, title and number of actions; tapping selects it and the board shows the state after that step (docs/03 AC-S023-*).
+Design: DS 7.3.
+
+### STORY-024 "Add to current step" toggle
+Req C3, decision 12. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+As a user I want several pieces to move at the same time in one step.
+AC:
+- Given the toggle is off (default), then each drag makes a new step.
+- Given it is on, then drags go into the current step, one action per piece; a second drag of the same piece replaces its action; max 11 actions.
+- Given a drag in add mode that ends within the move threshold of the piece's start of the step (net zero), then that action is removed; if the step becomes empty the step is removed (BD-02).
+- Given Stop, then the toggle returns to off.
+Design: DS 7.3.2.
+
+### STORY-025 Merge with previous
+Req C3. Phase 1. PM P1. Status Backlog. Depends STORY-024.
+As a user I want to merge a step into the previous one.
+AC: Given two adjacent steps with different pieces, when I merge, then they become one; the previous step's title and description win; if the same piece is in both, merge is refused with a message; works on unsaved recording and review only (QA? new).
+
+### STORY-026 Split step
+Req C3. Phase 1. PM P2. Status Backlog. Depends STORY-025.
+As a user I want to split a multi-action step into one step per action.
+AC: Given a step with N actions, then Split creates N steps in the original order of actions; title stays on the first (QA?).
+
+### STORY-027 Undo
+Req C4. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+As a user I want to undo the last operation, including merge and split.
+AC: Given any recording operation, when I press Undo, then it is reversed (operation-based; no Redo; reverses merge and split with no time limit inside the recording, C-14); disabled when nothing to undo (docs/03 AC-S027-*).
+
+### STORY-028 Step title and description
+Req C5-feedback. Phase 1. PM P1. Status Backlog. Depends STORY-023.
+As a coach I want a title (up to 80 chars) and a description (up to 500) per step.
+AC: Given a step, then I can edit both; a counter shows the remaining characters; over-limit input is blocked; the description is shown on playback but is not printed in the GIF caption (QA? caption strip rewrite).
+Design: DS 7.3.
+
+### STORY-029 Recording limits
+Req C-caps. Phase 1. PM P1. Status Backlog. Depends STORY-022.
+AC (C-17; limits table docs/01 OQ-12):
+- Given 80 steps, then a warning appears.
+- Given 100 steps, when a drag would create a new step, then it is refused: the piece returns to where it started and a message appears (board always equals the recorded state). Drags may still be added to the current step in add mode; merging frees room.
+- Max 11 actions in one step; limits are the same for guest and logged in.
+
+### STORY-030 Leaving with unsaved recording
+Req C6. Phase 1. PM P2. Status Backlog. Depends STORY-022.
+As a user I want a warning before I lose a recording.
+AC: Given unsaved steps, when I reload, close or start a new recording, then I am warned; guest recording survives reload by STORY-011.
+
+---
+
+# EPIC-004 Playback and GIF (phase 1)
+
+### STORY-031 Playback
+Req D1. Phase 1. PM P0. Status Ready. Depends STORY-022.
+As a user I want to play my recording so that I can see the sequence.
+AC:
+- Given steps, when I press Play, then pieces follow ONE `timeline()` (C-26): 0.5 s hold at the very start, then for each step a 1.0 s move plus a 0.5 s hold; playback loops (docs/03 AC-S031-*).
+- Pause, stop, and restart work; the ball and pieces end in the recorded final positions.
+Design: DS 8.1.
+
+### STORY-032 Simultaneous actions in playback
+Req D1. Phase 1. PM P1. Status Backlog. Depends STORY-031, STORY-024.
+AC: Given a step with several actions, then all pieces move in parallel during the same 1.0 s (QA? new).
+
+### STORY-033 Playback controls
+Req D2. Phase 1. PM P2. Status Backlog. Depends STORY-031.
+As a user I want to step forward and back and scrub. AC: Given playback, then previous, next, and a progress bar work; current step title and description are shown (docs/03 AC-S033-*).
+Design: DS 8.1.
+
+### STORY-034 GIF feasibility spike
+Req D3, risk R1. Phase 1. PM P0. Status Ready. Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).
+As the team we want to prove that a GIF of 30 steps is made on a mid-range phone within limits.
+AC:
+- Fonts: the GIF caption uses bundled Latin and Cyrillic fonts (subset, about 60 KB at most); determinism is asserted only for bundled glyphs; other scripts fall back to the system font and are not asserted.
+- Quality-reducing fallbacks (480 px width, 8 fps, lower step cap) are NOT built or turned on without the owner's approval; the spike only reports numbers and a recommendation.
+- Given a 30-step recording, then a GIF is produced on a device in a Web Worker in at most 20 s and at most 3 MB (hard cap 8 MB); result is written down (device, browser, time, size) and a go or no-go is recommended.
+- Rendering uses the same pure renderer as the board (fixed 640x320 court area).
+
+### STORY-035 GIF generation
+Req D3. Phase 1. PM P0. Status Backlog. Depends STORY-034 (STORY-125 result), STORY-031. Order: 035, then 037, then 036. Splits 035-A (frame render), 035-B (Worker and encoder), 035-C (limits and message).
+As a user I want a GIF of my recording.
+AC (C-18, C-25, C-26):
+- Given steps, then a GIF is made in a Web Worker; ONE frame for Full and Half: court area 2:1 (640x320) plus a caption strip below it with the step title and a small credit line; the half court shows the half where Side 1 attacks; the UI stays responsive.
+- The credit text is a config constant until the product name exists (OQ-11); tests assert that the strip and line are present, not their wording.
+- The frame delays follow the same `timeline()` as playback (0.5 s start hold, 1.0 s move plus 0.5 s hold per step, loops forever); the description is not printed.
+- GIF longer than 60 s (N-11, BD-08, decision 21): total duration = 0.5 s + 1.5 s x steps; allowed up to 39 steps (59.0 s); from 40 steps (60.5 s) the creator sees a WARNING and the Download GIF button is DISABLED with the reason; playback, saving and sharing still work; nothing is truncated or sped up. Message proposal: "This recording lasts {total} s. A GIF can be at most 60 s (about 39 steps). Merge or delete steps to download it." Acceptance: 39 steps enable the button; 40 steps disable it and show the real total; merging back to 39 re-enables it.
+- Fonts and fallbacks as in STORY-034: bundled Latin and Cyrillic fonts, determinism asserted for bundled glyphs only; reducing quality (480 px, 8 fps, lower step cap) needs the owner's approval first.
+- Conflict to settle by the owner if SP-1 shows it: 39 steps may exceed the 8 MB hard cap; which of the two wins is the owner's choice (developer note on AC-S035-11).
+- Acceptance tests: docs/03 AC-S035-*.
+Design: DS 9.3.
+
+### STORY-036 Download GIF button
+Req feedback 5. Phase 1. PM P0. Status Backlog. Depends STORY-035, STORY-037 (order 035, 037, 036; decision 22).
+As a user I want a clearly visible "Download GIF" button.
+Share option (developer question 7; PM proposal, approved by default): on devices where the browser supports file sharing (`canShare`), the dialog also offers "Share / Save to Photos"; where it does not, only the download is shown.
+AC: Given a recording, then the button is visible on the board and playback (not hidden in a menu), disabled with a visible reason when there are no steps or when the recording is longer than 60 s (STORY-035; BD-06); works for a guest without login; file name is generic, no personal data. The downloaded GIF has the caption strip with the step title and the credit line (STORY-035, C-25); the credit text is a config constant until OQ-11 is decided.
+Design: DS 8.1, 9.3; [GIF modal].
+
+### STORY-037 GIF progress, cancel, limits
+Req D3. Phase 1. PM P1. Status Backlog. Depends STORY-035 (before STORY-036).
+AC: Given GIF creation, then a progress dialog "Creating GIF" shows percentage and Cancel; at over 8 MB the user gets a message and a suggestion to shorten; failure leaves the app intact.
+Design: [GIF modal].
+
+### STORY-038 Playback speed and loop on/off control (v1)
+Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless looping of playback and GIF is MVP (STORY-031, 035); this story is only the user-visible control. AC: Given playback and the GIF dialog, then speed 0.5x-2x and a loop on/off (and loop count) can be set; defaults stay as in MVP.
+
+---
+
+# EPIC-005 Login and profile (phase 2)
+
+### STORY-040 Telegram login
+Req E1. Phase 2. PM P1. Status Backlog. Depends STORY-094, PP-1, PP-6.
+As a user I want to log in with Telegram so that I can belong to a team.
+AC:
+- Given the Login button, then Telegram login completes and the server verifies the signature before issuing a session (docs/03 AC-S040-*).
+- A wrong or expired signature is rejected with a clear message.
+- No password is ever asked.
+Design: DS 8.6; [s-login]. Gate: PP-1, PP-6, OQ-11 (bot name).
+
+### STORY-041 Login does not lose the board
+Req E2. Phase 2. PM P1. Status Backlog. Depends STORY-040, STORY-011.
+AC: Given a login started from the board (e.g. on Save), then after login the same board, recording and view return (docs/03 AC-S041-*).
+Design: DS 8.8.
+
+### STORY-042 Session and logout
+Req E3. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+AC: Given logout, then the session ends on the device and personal data cached locally is cleared; guest board stays (docs/03 AC-S042-*).
+
+### STORY-043 Profile
+Req E4. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+As a user I want to see and edit my display name and language and delete my account.
+AC: Given the profile, then name (from Telegram, editable), language, my teams and roles are shown; account deletion removes personal data immediately (see STORY-080) (docs/03 AC-S043-*).
+Design: DS 8.7; [s-profile].
+
+---
+
+# EPIC-006 Teams and roles (phase 2)
+
+Roles: docs/01 6a and section 10.1c. Admin sees team names and member lists only.
+
+### STORY-045 First Admin (development step)
+Req I13. Phase 2. PM P1. Status Backlog. Depends STORY-040.
+AC: Given a documented hand-run step, then one account becomes Admin without any UI; to be revisited before production (owner note).
+
+### STORY-046 Admin: create and rename team
+Req I1. Phase 2. PM P1. Status Backlog. Depends STORY-045.
+AC: Given the Admin screen, then the Admin creates a team with a unique name (3-40 chars) and renames it; non-Admins get no access and the screen is not offered (QA?).
+Design: DS 8.14; [s-admin].
+
+### STORY-047 Appoint and remove team admin
+Req I12. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-049, STORY-050.
+AC (C-07):
+- Given a team, then the Admin creates a single-use, 7-day, revocable team-admin invitation link (same mechanism as STORY-049, role team admin), because the Admin does not know people's Telegram IDs.
+- Given a team with members, then the Admin can also promote an existing member to team admin through a separate PROMOTE call (N-08: accepting a link as an existing member is a no-op and never promotes); several team admins are allowed.
+- Given an Admin who is also a Player of the team, then he MAY promote himself (decision 21); the promotion is audited (who, team, when), visible to the team's team admins.
+- Removing or demoting the last team admin is refused (STORY-056).
+
+### STORY-048 Delete team (hard)
+Req I3. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-080.
+AC: Given delete, then the Admin must type the team name; deletion is irreversible and removes tactics, comments, invitations and (phase 3) roster, photos and stickers immediately.
+Design: [delete team modal].
+
+### STORY-049 Invitation links
+Req I3, I4. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-040.
+As a team admin I want to invite a player by a link.
+AC (C-07, C-08):
+- Given create invitation, then a single-use link valid 7 days appears; the team admin sees pending invitations and can revoke one; no reusable link, no pre-adding by name or username.
+- Given a used, expired (including exactly at the expiry instant), revoked, malformed, unknown or deleted-team link, then ONE neutral "not available" page with the same response is shown; no team name, no hint which case it was.
+Design: DS 8.10, 8.11.
+
+### STORY-050 Join via invitation
+Req I5. Phase 2. PM P1. Status Backlog. Depends STORY-049, STORY-040.
+AC: Given an open link, when the user logs in, then the account (if new, created only now, C-09) and the membership are created in one step and they join the team as Player; if already a member, a notice is shown; above the cap of 5 teams, joining is refused with a message.
+Design: DS 8.10.
+
+### STORY-051 Team screen and member list
+Req I6. Phase 2. PM P2. Status Backlog. Depends STORY-050.
+AC: Given a member, then they see team name and members; team admins also see invitations and actions; the Admin sees names and member lists only. No Telegram ID, username or numeric ID is shown to anyone (STORY-123).
+Design: DS 8.11; [s-teams].
+
+### STORY-052 Leave team and remove player
+Req I7. Phase 2. PM P2. Status Backlog. Depends STORY-050, STORY-080.
+AC (C-28): Given leave or remove, then membership access ends within 5 s including open listeners; disabling an account takes effect within 30 s (API cache); personal data per STORY-080/081; the last team admin cannot leave without a successor. Devops aligns docs/04 to the two numbers.
+
+### STORY-053 Team switcher
+Req I8. Phase 2. PM P1. Status Backlog. Depends STORY-050.
+AC: Given several teams (cap 5), then a switcher in the shell selects the active team; the choice persists; the library shows only that team.
+Design: DS 8.9.
+
+### STORY-054 No-team state
+Req I9, D2. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+AC (C-09, Decided):
+- Given a verified Telegram user with no account and no valid invitation, when they try to log in, then the server refuses with `invitation_required` (HTTP 403), no account, index entry or profile is created (devops N38), and the refusal screen shows the friendly message "ask a team admin for an invitation"; the guest board stays usable. Same response time as for other failures within tolerance (no account probing).
+- Given a former member (left or removed, still has an access record), then the no-team state applies (it exists only for them): the board works as for a guest, the same message is shown, saving to a team is unavailable.
+Design: DS 8.12.
+
+### STORY-055 Admin sees no team content (blindness)
+Req I14. Phase 2. PM P0. Status Backlog. Depends STORY-090.
+AC:
+- Given an Admin without membership, then any attempt to read tactics, drafts, comments, roster, photos or counts is denied by the rules and the UI shows a "no access" modal; covered by isolation tests (STORY-090).
+- Admin self-appointment (Decided = default, decision 20, OQ-D5): given a team-admin invitation, then its creator cannot accept it (the server refuses `usedBy` = creator). Given an Admin who is appointed team admin through ANOTHER person's link, or who is a Player of the team and promotes HIMSELF (decision 21), then he reads that team's tactics by design as a team admin: Admin blindness can be bypassed on purpose. The promotion is audited (who, team, when; visible to the team's team admins), the member list shows him, and the privacy notice (STORY-079) and the roles table state it.
+Design: [no access for Admin modal].
+
+### STORY-056 Last team admin guard
+Req I2. Phase 2. PM P2. Status Backlog. Depends STORY-047.
+AC (C-27): Given one team admin, then demoting, removing or leaving is refused with an explanation for everyone, including the Admin (an Admin who wants an empty team deletes it, STORY-048); two simultaneous removals of two team admins leave at least one.
+
+---
+
+# EPIC-007 Tactic library (phase 2)
+
+### STORY-057 Save dialog: draft or shared
+Req F1. Phase 2. PM P1. Status Backlog. Depends STORY-053, STORY-030, PP-3.
+As a player I want to save a recording as a draft (only me) or share it with my team.
+AC:
+- Given Save, then a dialog takes name (up to 60 chars, required), team, and visibility Draft (default) or Shared with team (docs/03 AC-S057-*).
+- A saved tactic stores side colours, court type, the INITIAL layout (integer cm), the actions per step, titles and descriptions; keyframes and `from` positions are derived, not stored (decision 22; docs/01 5.1). Pieces store shirt number plus roster or sticker ids only, no free-text names; unlinked pieces show their number. It never stores theme or piece style (C-29).
+- A draft is invisible to everyone but the author, including team admins and Admin.
+Design: DS 8.2; [s-save].
+
+### STORY-058 My tactics
+Req F2. Phase 2. PM P1. Status Backlog. Depends STORY-057.
+AC: Given My tactics, then my drafts and shared tactics are listed newest first with a thumbnail rendered by the shared renderer; empty state has a hint (docs/03 AC-S058-*).
+Design: DS 8.3; [s-mine].
+
+### STORY-059 Team tactics list
+Req F3. Phase 2. PM P1. Status Backlog. Depends STORY-057.
+AC: Given the active team, then all tactics shared with it are listed with author; drafts of others never appear (docs/03 AC-S059-*).
+Design: DS 8.4.
+
+### STORY-060 Tactic detail
+Req F4. Phase 2. PM P1. Status Backlog. Depends STORY-059, STORY-031.
+AC: Given a tactic, then it opens with playback, step list, Download GIF, theme per viewer, and comments (STORY-064); a viewer without access sees "not found" only.
+Design: DS 8.5; [s-detail].
+
+### STORY-061 Edit, rename, change visibility, delete
+Req F5. Phase 2. PM P2. Status Backlog. Depends STORY-058.
+AC: Given my tactic, then I can rename, switch Draft/Shared, edit title/description of steps, delete with confirmation; only the author can rename or delete a tactic of an ACTIVE member: a team admin has NO right over active members' tactics (decision 17). Exception (Decided = default, decision 20, OQ-D4): a team admin MAY delete (not edit) a tactic authored by a FORMER member, which carries the label "Former member"; the Admin never. Acceptance: team admin deletes a former member's tactic: allowed; an active member's tactic: refused by the rules; docs/03 AC-S061-4 and devops N8/N44 follow this (QA to align). Merge/split of saved tactics is v1 (STORY-104).
+
+### STORY-062 Search and tags (v1)
+Req G. Phase v1. PM P3. Status Backlog. Depends STORY-059.
+AC: Given tags and a search field, then the team list filters by name and tag; results never include drafts of others.
+Design: DS 8.4.
+
+### STORY-063 Open tactic as a copy (v1)
+Req F6. Phase v1. PM P3. Status Backlog. Depends STORY-060.
+AC: Given a tactic detail, then "Edit a copy" opens the board with its steps as a new unsaved recording.
+
+---
+
+# EPIC-008 Comments (phase 2, minimal)
+
+### STORY-064 Comment on a tactic
+Req F3. Phase 2. PM P2. Status Backlog. Depends STORY-060.
+As a team member I want to comment on the whole tactic.
+AC: Given a shared tactic, then members add a plain-text comment (up to 500 chars) shown with author and time, oldest first; no comments on drafts; no per-step comments (docs/03 AC-S064-*).
+Design: DS 8.5.
+
+### STORY-065 Delete comments
+Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status Backlog. Depends STORY-064.
+Decided (decisions 17 and 19, docs/01 OQ-R7 and OQ-R7b): the comment's author deletes his own comment; a team admin deletes any comment in his team; nobody else. The tactic's author gets no extra right (QA's C-10 suggestion of adding the tactic author is NOT adopted). Platform Admin never sees comments.
+AC:
+- Given my own comment, when I delete it, then it disappears for everyone in the team.
+- Given I am a team admin, when I open any comment in my team, then Delete is offered and works; on a tactic of another team the comment is not reachable at all.
+- Given I am a player who is neither the comment's author nor a team admin (including the tactic's author), then no Delete is offered and a direct request is refused by the rules.
+- Given the platform Admin without membership, then comments are not readable or deletable (STORY-055).
+- Deleting a comment never changes or deletes the tactic. Acceptance tests: docs/03 AC-S065-* (QA to align with the decision).
+
+### STORY-066 Comment moderation and edit (v1)
+Phase v1. PM P3. Status Backlog. Depends STORY-064. AC: edit own comment with an "edited" mark; Admin tools stay without access to content. There is NO reporting feature (decision 21): moderation is deletion by the team admin only (STORY-065).
+
+---
+
+# EPIC-009 Roster, squads, photos, stickers (phase 3)
+
+Req J1-J12, docs/01 6c. Release gates: OQ-9, OQ-D3.
+
+### STORY-067 Roster
+Req J1. Phase 3. PM P2. Status Backlog. Depends STORY-051.
+As a team admin I want a roster of players (no account needed).
+AC (C-21, C-22): Given the roster, then I add, edit and remove a player (name up to 40 chars, shirt number up to 3 characters as text, field or GK); up to 30 roster players per team; players see the roster read-only; Admin sees nothing.
+Design: DS 8.16; [s-roster, add/edit player modal].
+
+### STORY-068 Squads
+Req J2. Phase 3. PM P2. Status Backlog. Depends STORY-067.
+AC (C-22, C-23): Given a squad, then it is exactly 4 field players (GK is chosen separately); name up to 40 chars; up to 12 squads per team; create, edit, delete; a player can be in many squads.
+Design: [create/edit squad modal].
+
+### STORY-069 Apply squad to board
+Req J3. Phase 3. PM P2. Status Backlog. Depends STORY-068, STORY-009.
+AC: Given "Place squad" and a side, then names and numbers are assigned to that side's pieces, positions are kept; undoable (QA?).
+Design: [place squad modal].
+
+### STORY-070 Tactics keep roster reference as number only
+Req J4. Phase 3. PM P2. Status Backlog. Depends STORY-069, STORY-057.
+AC (C-04, Decided): Given a saved tactic, then each picture or roster piece stores the roster reference and the shirt number only: no name, no image bytes, no data URL in the tactic document (marker scan, docs/03 AC-S070-1). Name and photo are read live from the roster; after a player is deleted the tactic shows the number only, so immediate deletion leaves no residue in tactics. Overrides DS 4.7/O43 and docs/04 7a.1/7a.4 (designer and devops align).
+
+### STORY-071 Photo upload and crop
+Req J5, J6. Phase 3. PM P2. Status Backlog. Depends STORY-067. Gates OQ-9, OQ-D3.
+As a team admin I want to add a player's photo.
+AC:
+- Given a photo, then it is cropped on the device to 128x128 WebP and metadata is stripped; input over 10 MB or about 24 MP is refused before processing (C-01: PM numbers stand; designer aligns the DS 96 px JPEG / 8 MB pipeline; devops confirms 7a.3).
+- Where the browser cannot encode WebP (older Safari on the older Tier-1 iPad), the output is JPEG at 128x128 with the same limits; the rules accept both (N-14).
+- Only team admins can upload; the upload dialog has the consent checkbox with the notice text from docs/01 6c (see STORY-079). Consent record (decision 21, minimal): team admin UID, timestamp, roster entry id, consent text version; stored with the photo and deleted with it; the Admin cannot read it. The same checkbox flow applies to sticker uploads (STORY-074).
+Design: DS 4.7, 8.16.
+
+### STORY-072 Piece style: Photos
+Req J6. Phase 3. PM P2. Status Backlog. Depends STORY-071, STORY-019.
+AC: Given style Photos, then pieces with a photo show it inside a round frame in the side colour; pieces without photo fall back to discs; the ball stays distinct (STORY-010).
+
+### STORY-073 Built-in stickers
+Req J8. Phase 3. PM P3. Status Backlog. Depends STORY-019.
+AC: Given style Stickers, then the basic head icons listed in one catalogue manifest (about 12, the designer fixes the number, C-03; tests read the manifest) are available for non-roster use (e.g. opponents); none ball-like.
+
+### STORY-074 Uploaded stickers
+Req J9. Phase 3. PM P3. Status Backlog. Depends STORY-073, STORY-071.
+AC (C-02): Team admins upload up to 20 stickers per team, output 128x128 WebP (not 30, not 256 px); name up to 30 chars; others can use them; removal is immediate.
+
+### STORY-075 GIF with or without photos
+Req J7. Phase 3. PM P3. Status Backlog. Depends STORY-072, STORY-035.
+AC: Given the GIF dialog with Photos style, then a choice "with / without photos" appears, default without; with uses images loaded without cross-origin tainting (docs/04 7a.6).
+
+### STORY-076 Link roster player to account (optional)
+Req J10a. Phase 3. PM P3. Status Backlog. Depends STORY-067, STORY-051. AC: team admin links a roster entry to a member; unlink possible; effect on deletion per STORY-080.
+
+### STORY-077 Players' own photos or Telegram picture (Later)
+Req J10b. Phase Later. PM P3. Status Backlog. AC not written.
+
+### STORY-078 Lineups and substitutions (Later)
+Req J11. Phase Later. PM P3. Status Backlog. AC not written.
+
+---
+
+# EPIC-010 Privacy and data deletion
+
+### STORY-079 Privacy notice and consent text
+Req 6c, OQ-9. Phase 2-3. PM P1. Status Backlog. Depends STORY-051.
+AC: Given first login, then a short privacy notice is shown and accepted; it states that no Telegram ID is shown to anyone (STORY-123) and that a platform Admin appointed team admin through someone else's link reads that team's tactics (STORY-055); the team admin photo-consent statement uses the proposed wording of docs/01 6c; EN first, RU/UK later (QA?). Legal wording needs owner review.
+
+### STORY-080 Immediate deletion of personal data
+Req J12. Phase 2-3. PM P1. Status Backlog. Depends STORY-052.
+AC:
+- Given a player leaves, is removed from a team, or the team is deleted, then their roster entry, photo, and personal data are hard-deleted at once with no soft delete; for players without an account the team admin triggers it.
+- Deletion is verified by test against the data store; backups caveat see STORY-082.
+
+### STORY-081 Content of a leaving player (OQ-D1)
+Req OQ-D1. Phase 2. PM P2. Status Backlog. Depends STORY-080.
+AC: Given a player leaves, then shared tactics and comments stay anonymised ("Former member"); the leaving player may choose to delete them instead; a team admin may delete a former member's tactics (OQ-D4, STORY-061), never an active member's. N-12 (Decided = default): a former member who rejoins by a new invitation does not get the old tactics back; they stay "Former member", not re-linked, and stay deletable by the team admin.
+
+### STORY-082 Check live backups and PITR
+Req OQ-D3. Phase 2-3. PM P1. Status Backlog. Gate OQ-D3.
+AC: Given the live project, then devops reports whether Firestore backups or point-in-time recovery exist and their retention; owner decides if it is acceptable against "immediate deletion". Release of EPIC-009 is blocked until done.
+
+### STORY-083 Legal check before phase 3
+Req OQ-9. Phase 3. PM P1. Status Backlog. Gate OQ-9.
+AC: Given the draft notice wording, then the owner records that a legal check was done (or accepts the risk) before photos of players are enabled in production.
+
+---
+
+# EPIC-011 Quality: accessibility, i18n, performance
+
+### STORY-084 Accessibility baseline
+Req 11. Phase 1-2. PM P1. Status Backlog.
+AC: Given the main screens, then keyboard focus order, visible focus, labels for icon buttons, colour contrast and "not by colour alone" hold (DS 11); target size at least 44 px on touch (DS 10); QA? checklist.
+
+### STORY-085 i18n framework with English
+Phase 1. PM P1. Status Backlog. Depends STORY-094.
+AC: Given any UI text, then it comes from a message catalogue (no hard-coded strings); English is complete; layout survives 40% longer text.
+
+### STORY-086 Russian and Ukrainian
+Phase 2. PM P2. Status Backlog. Depends STORY-085.
+AC: Given language setting (profile or browser), then RU and UK are complete, with plural forms; all screens checked on phone and desktop.
+
+### STORY-087 Performance targets (M1, M2)
+Phase 1. PM P1. Status Backlog.
+AC: Given the Tier-1 iPhone 17 Pro and the Android reference mid-range phone (still to be named, QA O-1) the board is drag-ready in at most 2.5 s (p75) and desktop 1.5 s; GIF per STORY-034.
+
+### STORY-088 Offline after first load (M4)
+Phase 1. PM P2. Status Backlog. Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
+AC (decision 22: offline after first load is MVP, with a service worker):
+- Given the app was loaded once, then it opens offline and the guest board, recording, playback and GIF work with the network blocked (fonts and worker bundled, BD-19).
+- After the first load no request goes to a third-party origin; same-origin static fetches (service worker, `version.json`, bundled assets) are allowed.
+- Supported browsers are named in the acceptance: Safari on iOS and iPadOS including both Tier-1 devices, and desktop Chrome, Edge, Firefox; the Telegram in-app browsers only if SP-7 proves it. Unsupported browsers still work online.
+- Update strategy (new version offered, no loss of an unsaved recording) comes from SP-7.
+
+### STORY-089 Browser and device matrix
+Phase 1-2. PM P2. Status Backlog.
+AC: Given the matrix in `sdlc/project.md`, then a manual pass on each Tier 1 browser, the Telegram in-app browsers and the Tier-1 devices (iPhone 17 Pro and the 10.5-inch iPad, STORY-122; QA first verifies Safari capabilities on the iPad: WebP encode, pointer events, Web Worker) has no blocker; results recorded with QA.
+
+---
+
+# EPIC-012 Platform, security, limits (phase 2)
+
+### STORY-090 Data isolation tests
+Req R7. Phase 2. PM P0. Status Backlog. Depends PP-1, PP-3.
+AC: Given an automated suite, then it proves: other teams, guests and the Admin cannot read team tactics, drafts, comments, roster, photos or counts; players cannot write outside their team; drafts invisible to team admins.
+
+### STORY-091 Quotas
+Req OQ-12. Phase 2. PM P2. Status Backlog.
+AC: Given limits for tactics per user, comments per tactic, roster size, stickers (20/team), teams per user (5), then exceeding each gives a clear message and no data change; numbers confirmed with devops.
+
+### STORY-092 Rate limits and abuse
+Phase 2. PM P2. Status Backlog.
+AC: Given repeated login, invitation or comment requests over a threshold, then the server answers with a rate-limit message. Numbers (BD-20, QA proposal, Decided = default): comments 5 per minute and 30 per hour per user; devops sets the login and invitation limits and states them in docs/04.
+
+### STORY-093 Input validation and sanitising
+Phase 2. PM P1. Status Backlog.
+AC: Given any text or image from a user, then server rules enforce length and type; text is shown as plain text (no markup execution); images only as small WebP of expected size.
+
+---
+
+# EPIC-013 DevOps, CI, observability
+
+### STORY-094 Local project scaffold
+Phase 1. PM P0. Status Ready.
+As a developer I want a local web project skeleton with build, lint, test and a pure renderer module so that work can begin.
+AC (decision 22; developer split 094-A/B/C, about 12 h):
+- Given a clean checkout, then install, build, lint, unit tests, e2e tests and one aggregate `test` command run; a placeholder page loads; no remote repository, secrets or deploy yet (gated by PP-4, OQ-11).
+- The section "Commands" is added to `sdlc/project.md` with install, build, lint, unit test, e2e test and the aggregate command.
+- A config module holds all numbers (thresholds, caps, durations, limits); the clock and id generation are injectable; an i18n stub (string catalogue, English) exists and no user-facing string is hard-coded.
+- A Playwright zero-request guard fails any guest-board test that makes a request other than same-origin static fetches (M4); a test-hook policy (what test-only hooks may exist and how they are excluded from production) is written in the project profile.
+- Coordinates are integer centimetres in the canonical full-court frame (x 0..4000, y 0..2000); the stack and renderer outline are the developer defaults from sprint 0 (no architect role).
+
+### STORY-095 Create the remote repository
+Phase 1. PM P1. Status Backlog. Gates PP-4, OQ-11.
+AC: Given the account and name decisions, then an HTTPS-remote repo exists with branch protection and the local project is pushed; no credentials in the repo.
+
+### STORY-096 CI
+Phase 1. PM P1. Status Backlog. Depends STORY-095.
+AC: Given a pull request, then CI runs build, lint, tests and blocks merge on failure.
+
+### STORY-097 Deploy (staging and production)
+Phase 1-2. PM P1. Status Backlog. Gates PP-5, OQ-11, PP-1.
+AC: Given a merge to main, then the site is published to staging; production by manual approval; Telegram staging bot separated from production (devops to confirm in docs/04).
+
+### STORY-098 Error monitoring (v1)
+Phase v1. PM P3. Status Backlog.
+AC: Given an unhandled error, then it is reported without personal data and visible to devops.
+
+### STORY-099 Analytics events
+Phase v1. PM P3. Status Backlog.
+MOVED TO v1 (C-05, C-06, decision 19): analytics are not in MVP. The guest zero-backend-requests metric (M4) stays strict.
+AC: Given events for recording, GIF download and login after the user is logged in, then they are counted first-party, cookieless and without personal data, with a consent statement; the guest board sends no events, ever.
+
+### STORY-100 Backup and restore procedure
+Phase 2. PM P2. Status Backlog. Depends STORY-082.
+AC: Given the findings of STORY-082, then a documented, tested restore procedure exists and states how deleted data stays deleted.
+
+---
+
+# EPIC-014 Shell, states, later ideas
+
+### STORY-101 Application shell and navigation
+Req section 5 DS. Phase 1-2. PM P1. Status Backlog. Depends STORY-001.
+AC: Given phone and desktop, then the shell holds Board, My tactics, Team, Profile and the gear as in DS 5; for guests the items needing login (My tactics, Team) are HIDDEN and only a Login button is shown (BD-21).
+Design: DS 5.
+
+### STORY-102 Empty, loading, error and offline states
+Phase 1-2. PM P2. Status Backlog.
+AC: Given each list or screen, then loading, empty, error and offline states exist with text and a next action (DS 9).
+Design: DS 9.
+
+### STORY-103 Preset formations (superseded)
+Superseded by EPIC-015 (decision 18, 2026-12-21): presets are now planned, see STORY-109..114. ID kept, not reused.
+
+### STORY-104 Merge and split on saved tactics (v1)
+Req B5, B9. Phase v1. PM P3. Status Backlog. Depends STORY-061, STORY-025. AC: Given a saved tactic of mine, then merge and split work as in recording and are saved.
+
+### STORY-105 Full undo and redo (v1)
+Phase v1. PM P3. Status Backlog. Depends STORY-027. AC: Redo and history across board edits.
+
+### STORY-106 Flip sides (v1)
+Phase v1. PM P3. Status Backlog. AC: swap Side 1 and Side 2 colours and positions mirrored in one action.
+
+### STORY-107 Public link to a tactic (Later)
+Req F7. Phase Later. PM P3. Status Backlog. AC not written; against current decision (no public viewing); needs owner.
+
+### STORY-108 Notifications (Later)
+Req I11. Phase Later. PM P3. Status Backlog. AC not written.
+
+---
+
+# EPIC-015 Preset positions (phase 1; decisions 18 and 19)
+
+Req A8 (rewritten), A20, docs/01 section 10.1h. The set of six presets is Decided by the owner and all behaviour is Decided = default (decision 19, OQ-P1..P12). Presets are not Reset: Reset = default formation.
+
+### STORY-109 Preset picker and apply
+Req A8, OQ-P1..P5. Phase 1. PM P1. Status Backlog. Depends STORY-007, STORY-008 (no longer STORY-027; decision 22).
+As a user I want to choose a ready starting layout in one tap so that I do not place 11 pieces by hand.
+AC:
+- Given the board (phone and desktop, EN), when I open the preset picker, then it lists Corner, Out, Start attack, Start defence, Attack 5 with GK, Defence against 5.
+- Given I tap a preset, then both sides and the ball move to its layout on the court the preset belongs to; if that is the other court and I am idle, the court switches and that court's layout is set (Undo goes back to the previous court and layout); the other court's positions are untouched.
+- Each card shows a "Half court" or "Full court" pill; while recording, presets for the other court are shown but disabled ("Stop recording to use").
+- The Positions menu is a SIDE menu (decision 21; designer places it), not a top menu.
+- Given I applied a preset, then a toast "Preset applied. Undo" appears and Undo restores the previous positions; no confirmation dialog.
+- Given I press Reset after a preset, then the default formation returns (not the preset).
+- Acceptance tests: docs/03 AC-S109-*, AC-S111-*.
+Design: DS 8.17 (Positions); drawings approved by the owner; [s-board].
+
+### STORY-110 Six preset layouts
+Req A8, OQ-P2, P11. Phase 1. PM P1. Status Backlog. Depends STORY-109. The owner approves the final drawings (no open question).
+As the owner I want the six layouts to look like real futsal situations.
+AC:
+- Given drawings by the designer with normalised coordinates for 5+5 pieces and the ball, approved by the owner, then the layouts are stored as data (not code) and each exists on exactly one court (N-10, confirmed with DS 8.17): HALF = Corner, Out, Attack 5 with GK; FULL = Start attack, Start defence, Defence against 5. The owner approved the drawings (decision 21).
+- Given Attack 5 with GK, then the goalkeeper piece stands in an attacker slot and keeps its GK badge.
+- Given each layout, then all pieces are inside the court bounds and every pairwise centre distance is at least one piece diameter, at 360 px and 1280 px widths (BD-10).
+- "Attack 5 with GK" and "Defence against 5" are TWO separate presets; no swap toggle (decision 19). Meanings of all six: docs/01 OQ-P11.
+
+### STORY-111 Presets: recording, identity, squads
+Req A8, OQ-P6, P7. Phase 1. PM P1. Status Backlog. Depends STORY-109, STORY-022.
+AC:
+- Given recording is off, or on with no step yet, when I apply a preset, then it applies and (if recording) becomes the starting positions of the recording (first frame = layout at the first drag); no step is created; the Undo toast works until the first step exists (BD-09).
+- Given at least one step exists, then the Positions button is disabled with the title "Presets can only be used before the first step"; undoing the first step re-enables it.
+- Given pieces with labels, numbers or an applied squad (phase 3), then after a preset every piece keeps its label, number, name and GK badge; only positions change.
+- Acceptance tests: docs/03 AC-S111-*.
+
+### STORY-112 Mirror for Corner and Out
+Req A8, OQ-P8. Phase 1. PM P2. Status Backlog. Depends STORY-110.
+AC: Given Corner or Out (both on the Half court only, N-10), then a Left/Right option switches the mirrored version (canonical y mirrored); Side 1 attacks the top goal; the choice is kept for the session. The other presets have no option.
+
+### STORY-113 Custom team presets (v1)
+Req A20, OQ-P10. Phase v1. PM P3. Status Backlog. Depends STORY-109, STORY-051.
+AC: Given a team admin, when I choose "Save current layout as preset" with a name up to 30 chars, then positions of the current view are stored for the team (cap 20); all members see it in the picker; names, photos and other personal data are not stored; deleting the team deletes its presets.
+
+### STORY-114 Preset names as tag suggestions (v1)
+Req OQ-P9. Phase v1. PM P3. Status Backlog. Depends STORY-062, STORY-109.
+AC: Given I started a recording from a preset, then the Save dialog suggests the matching tag (corner, out, attack, defence); a saved tactic does not store the preset itself.
+
+---
+
+# EPIC-016 iPad and tablet quality (Tier 1; decision 18)
+
+Req H7, H8, OQ-I1..I5. The owner requires good quality on iPad. These are non-functional stories: they apply to the screens built in the other epics and are checked on a recent and an older iPad (Safari), portrait and landscape.
+
+### STORY-115 iPad layout, rotation, Split View
+Req H7, OQ-I4. Phase 1. PM P1. Status Backlog. Depends STORY-005, STORY-101.
+AC:
+- Given an iPad in portrait and landscape, then the board, step list, settings and My tactics use the extra space (BD-11: the court is at least 90% of the container width at 768 and 1024 px; breakpoints from the designer's tokens); rotating keeps the court, positions, recording and open dialogs.
+- Given Split View or Slide Over down to 320 px width, then nothing is clipped and no horizontal scroll appears.
+Design: designer deliverable (iPad layouts), docs/01 section 12.
+
+### STORY-116 Touch and Apple Pencil dragging
+Req H7, OQ-I2. Phase 1. PM P1. Status Backlog. Depends STORY-003.
+AC:
+- Given finger or Pencil, then dragging works through the same pointer input, with the same two thresholds (pointer start 6 px for touch and pen, BD-13; move threshold larger of 12 px and 1.5% of drawn court width); no pressure, tilt or hover feature is required.
+- Given a drag on the court, then the page does not scroll, rubber-band or zoom (pinch or double-tap) and edge gestures do not cancel it; outside the court normal scroll works.
+- Given a finger drag, then the piece is not hidden under the finger (lift offset decision OQ-14 applied to touch, not to Pencil).
+- Drop precision (BD-12): within 1 px of the pointer position plus the fixed lift offset for touch; within 1 px of the pointer for Pencil; checked on the Tier-1 iPad.
+
+### STORY-117 Touch targets, no hover, safe areas
+Req H7. Phase 1. PM P1. Status Backlog. Depends STORY-101, STORY-013.
+AC:
+- Given any control on iPad, then its touch target is at least 44 px and nothing is reachable by hover only (tooltips have a touch alternative, DS 10).
+- Given safe-area insets (rounded corners, home indicator), then no control is covered or clipped in portrait and landscape.
+
+### STORY-118 Keyboard when editing labels and descriptions
+Req H7. Phase 1-2. PM P2. Status Backlog. Depends STORY-009, STORY-028.
+AC: Given the on-screen keyboard opens for a label, step title or description, then the field stays visible and not covered, the court remains usable, and with a hardware keyboard Enter confirms and Esc cancels; closing the keyboard restores the layout without a jump.
+
+### STORY-119 GIF on iPad Safari
+Req H7. Phase 1. PM P0. Status Backlog. Depends STORY-035, STORY-036.
+AC: Given 30 steps on the Tier-1 iPad (10.5-inch, older), then 10 consecutive exports complete without a reload and within the STORY-034 time (BD-14), and the file can be saved (Files or Photos) from the Download GIF button; failure shows a clear message. The spike (STORY-034) must also be run on an iPad, not only on a phone.
+
+### STORY-120 Safari storage limits and clearing
+Req H8, OQ-I5. Phase 1. PM P2. Status Backlog. Depends STORY-011.
+AC: Given the storage quota or browser cleanup is hit, then the app works, shows once that unsaved work may be cleared, and loses nothing logged-in. Pass = the warning appears once under an injected quota-exceeded error and the app keeps working (BD-15); QA records the real Safari limits on the Tier-1 iPad as a note.
+
+### STORY-121 Add to Home Screen (v1)
+Req H8, OQ-I3. Phase v1. PM P3. Status Backlog. Depends STORY-088.
+AC: Given a minimal web-app manifest and icon, then "Add to Home Screen" opens the board full-screen with the correct name and icon; no extra offline promise beyond STORY-088. Owner decides if needed (OQ-I3).
+
+### STORY-122 iPad Tier-1 test pass
+Req H7. Phase 1-2. PM P1. Status Backlog. Depends STORY-115..119. Devices decided (decision 21): ONE iPad, 10.5-inch (iPad Pro 10.5 / Air 3 class, older) and ONE phone, iPhone 17 Pro (BD-16 resolved). Entry check: QA verifies the iPad's Safari capabilities first (WebP encode, pointer events, Web Worker, memory); the JPEG fallback stays.
+AC: Given the Tier-1 iPad (Safari) and the iPhone 17 Pro, then QA runs the board, recording, playback, settings, GIF and (from phase 2) login, save and My tactics in portrait, landscape and Split View; no blocker remains; results recorded. Added to the device matrix in `sdlc/project.md` as Tier 1.
+
+---
+
+# EPIC-012 additions: identity privacy (decision 20)
+
+### STORY-123 Opaque UID and no Telegram ID exposure
+Req I15, OQ-D6. Phase 2. PM P0. Status Backlog. Depends STORY-040, STORY-090. Gates PP-1, PP-3 (platform work).
+As a user I want nobody to see my Telegram ID, so that being in a team does not expose my account.
+AC (NFR; devops N43, N15):
+- Given a new user, then the account UID has the format u_ plus 20 random characters with nothing of the Telegram ID encoded in it (BD-17; checked in docs/03 AC-ID-1); the Telegram ID is kept only in a server-only index.
+- Given any document or API answer readable by a member, a team admin or the platform Admin (members, tactics, comments, roster, invitations, error answers), then an ID-leak scan finds no Telegram ID, username, numeric ID or tg-style UID.
+- Given the Admin console or the member list, then only display name, picture and role are shown.
+- Given the privacy notice (STORY-079), then it says that no Telegram ID is shown to anyone.
+Design: no extra UI; designer must not add an ID field to any list.
+
+---
+
+# EPIC-017 Sprint 0 and spikes (decision 22)
+
+Time-boxed investigations; a spike produces a recorded result, not production code. Result is written in the story under "Result" (device, OS, browser version, date, numbers, one-line decision). Spike IDs from the developer plan: SP-0 to SP-8. Status Ready only where no gate blocks; "Ready" is not a command to start.
+
+### STORY-124 SP-0 Capability probe page
+Phase 1. PM P0 (PM proposal). Status Ready. Sprint 0, about 4 h. Depends STORY-132.
+As the team we want to know what the two Tier-1 devices support before choosing techniques.
+AC (docs/03 AC-CAP-1):
+- Given a static probe page opened on the iPhone 17 Pro and the 10.5-inch iPad (Safari), then it reports Pointer Events, Web Worker, OffscreenCanvas, `createImageBitmap`, `toBlob` as WebP, FontFace inside a Worker, `canShare` with files, `visualViewport`, `localStorage` quota, Service Worker support, and the iPadOS and Safari versions.
+- The result table is saved in this story; QA runs it. Features that are missing become a named fallback or a change request to the owner.
+- SP-3 (WebP encode probe and image limits) is part of this page: result stated for 128x128 WebP and the JPEG fallback.
+
+### STORY-125 SP-1 GIF feasibility (carries STORY-034)
+Phase 1. PM P0. Status Ready. Sprints 1 and 2 (part A about 8 h, part B about 12 h; 3 days in total). Depends STORY-001, STORY-002, `timeline()`.
+AC: Given fixtures B1..B4 and a 39-step recording, when variants V-A..V-E are tried in a Worker on both Tier-1 devices, then each variant reports time, size, memory and UI responsiveness; the result is one of go, conditional go, no-go. Targets: at most 20 s and 3 MB for B1, hard cap 8 MB. Fallbacks that reduce quality (480 px, 8 fps, lower step cap) are only listed with numbers; none is adopted without the owner's approval. The owner decides at the end of sprint 2.
+
+### STORY-126 SP-2 Touch and Pencil drag on the iPad
+Phase 1. PM P1 (PM proposal). Status Ready. Sprint 1, about 6 h. Depends STORY-132.
+AC: Given a minimal page with a draggable piece on the Tier-1 iPad, then finger and Apple Pencil drags work without page scroll, zoom or text selection; the behaviour for a second finger, rotation and Split View is noted. The result sets the rules used in STORY-003 and STORY-116.
+
+### STORY-127 SP-3 WebP encode and image limits
+Inside STORY-124 (same page). Recorded there; this ID is kept for traceability only.
+
+### STORY-128 SP-4 Telegram widget in the in-app browser
+Phase 2. PM P2. Status Backlog. Gates PP-6, PP-1; needs the test bot (approved) and HTTPS.
+AC: Given the test bot, then the login widget is tried in the Telegram in-app browsers (Android, iOS) and in Safari; result decides STORY-040/041 approach.
+
+### STORY-129 SP-5 Firestore inline image size and Rules limits
+Phase 3. PM P2. Status Backlog. Gates PP-1, PP-3.
+AC: Given 128x128 WebP and JPEG data URLs, then document size, Rules size checks and read cost are measured on the emulator and the limits of docs/01 (photos, stickers, squads) are confirmed or a change is proposed.
+
+### STORY-130 SP-6 Custom-token session on emulators
+Phase 2. PM P2. Status Backlog. Gates PP-1, PP-3.
+AC: Given the emulators, then a custom-token sign-in, session expiry and revocation (5 s and 30 s numbers of C-28) are demonstrated; the opaque UID format (STORY-123) is used.
+
+### STORY-131 SP-7 Offline shell and update strategy
+Phase 1. PM P2. Status Backlog. Depends STORY-124, STORY-132 (HTTPS needed).
+AC: Given the built scaffold served over HTTPS, then the service worker caches the shell, the app opens offline on both Tier-1 devices, a new version is detected through `version.json` (same-origin fetch) and offered without losing an unsaved recording; supported browsers are listed for STORY-088.
+
+### STORY-132 SP-8 Delivery path to devices
+Phase 1. PM P0 (PM proposal). Status Needs clarification: the owner must approve a path. Sprint 0.
+As the owner (the only coach and tester) I want to open the work-in-progress app on my iPhone and iPad so that I can check it.
+AC:
+- Given the options (a) LAN HTTP, (b) a locally trusted certificate, (c) a temporary tunnel, (d) a Hosting preview channel, then the developer recommends one with its limits (Service Worker and some APIs need HTTPS) and the owner approves it.
+- Given the approved path, then the iPhone and the iPad open the current build, and QA can repeat it; no secrets or private data are exposed; no deploy to production.
+- Open question for the owner: which path is acceptable, and may a temporary tunnel be used (it makes the build reachable from outside while it runs)?
+
+---
+
+# Notes for QA and designer
+
+- QA has written `AC-S<nnn>-n` for every story (docs/03 section 5). QA must now align them with decision 19 (docs/01 section 7a): `[pending C-..]` markers resolved as listed there; C-10 follows the owner (author plus team admin, not tactic author); STORY-003 two thresholds; presets, iPad and the new limits table.
+- Designer must align (decision 19, docs/01 section 7a): C-01 photo 128x128 WebP / 10 MB; C-02, C-23 stickers 20 and squads 12; C-04 tactics keep reference plus number only (no image copies); C-07 invitations single-use 7 days, no username or reusable link; C-08 one neutral "not available" page; C-10 comment deletion = author plus team admin; C-11..C-15 merge, split, undo and add-to-step rules of docs/01 (no Shift-on-drop); C-18 half-court GIF and thumbnail frame 2:1 (not 1.7:1); C-19 derived ball colour; C-25, C-26 GIF caption strip, credit line, hold model; C-30 DS 3.6 arithmetic; keyboard steps 1.25% and 5%; full court true to scale (DS O47 closed); no tray (DS 3.7).
+- QA handoff (decision 20): add devops' tests N35 to N47 to the mapping (docs/03 6.3): N35 single-use race, N36 expiry boundary and revoke race, N37 neutral page equality, N38 login without invitation = `invitation_required`, no account, N39 invitation creation rights, N40 cap of 5 teams, N41 comment delete matrix, N42 tactic scan (reference plus number only), N43 ID-leak scan (STORY-123), N44 former member, N45 last team admin refused for everyone, N46 guests make zero requests and no analytics, N47 presets and GIF client-side. Plus the opaque-UID note for QN5, former-member tactic deletion (STORY-061) and Admin self-appointment (STORY-055).
+- Devops must align (docs/04): C-02 stickers 20 at 128 px; C-04 no name snapshot; C-07 single-use 7-day invitations, team-admin invitation link; C-09 uniform 403, no Auth user for strangers; C-10 comment deletion; C-23 squads 12; C-27 last team admin refused for everyone; C-28 5 s and 30 s revocation numbers.
+- Designer must deliver (decision 18): preset picker, six preset drawings (owner approves), mirror, disabled and toast states; iPad layouts (portrait, landscape, Split View/Slide Over to 320 px), safe areas, touch alternatives to hover, on-screen keyboard behaviour, iPad GIF feedback.
+- QA must add: Tier-1 iPad row (recent and older iPad, Safari), ACs for presets (current view only, Undo, Reset, recording rule, identity kept), Pencil and finger drag, no scroll/zoom while dragging, Safari storage, iPad GIF.
+- Handoffs (decision 21): designer: Positions menu as a SIDE menu (DS 8.17), per-court preset pills, GIF over 60 s warning and disabled button, former-member delete control (N-13), no username in lists (N-15), no selectable ball (N-09); devops: N-05 align docs/04 (former-member delete exception, 13.4 items decided), separate bot per environment, JPEG accepted next to WebP, consent record stored with the photo, promotion audit entry; QA: verify Safari capabilities on the 10.5-inch iPad first, owner-as-coach usability session, GIF 39/40-step boundary, N-12 and Admin self-promotion criteria.
+- Handoffs (decision 22): designer and devops align docs/02 and docs/04 with integer-cm coordinates, no keyframes and no name snapshot in saved tactics, the side Positions menu, the service worker; QA runs STORY-124 (AC-CAP-1) and the owner-as-coach session; STORY-088 acceptance names supported browsers.
+- Open for the owner: only the gates in the table at the top (PP-1, OQ-11, PP-4, PP-5, PP-3, PP-6, OQ-D3, OQ-9), plus information: the Android reference phone.
+
+# Templates
+
+## Story template
+ID, title, Req, phase, priority (official and PM proposal), status, depends; "As a / I want / so that"; AC in Given/When/Then with screen, device and language; design reference (DS section and prototype screen); gates.
+
+## Bug template
+ID `BUG-NNN`; title; where seen (environment, device, language, access mode); steps; actual; expected; user message vs reproduced vs hypothesis kept apart; severity; link to story; no private data, only a path to local material.

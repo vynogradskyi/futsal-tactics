@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Futsal device probe (SP-0 / AC-CAP-1)</title>
+<style>
+  body { font: 16px/1.4 -apple-system, system-ui, sans-serif; margin: 0; padding: 8px 12px; background: #f4f4f2; color: #111; }
+  h1 { font-size: 18px; margin: 4px 0; }
+  h2 { font-size: 15px; margin: 14px 0 4px; }
+  p, li { font-size: 14px; margin: 4px 0; }
+  button, select { font-size: 16px; min-height: 44px; padding: 4px 10px; margin: 3px 3px 3px 0; touch-action: manipulation; }
+  textarea { width: 100%; box-sizing: border-box; height: 360px; font: 12px/1.3 ui-monospace, Menlo, monospace; }
+  #court { display: block; width: 100%; max-width: 900px; background: #0d2a16; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #court circle { cursor: grab; }
+  #log { font: 11px/1.3 ui-monospace, Menlo, monospace; background: #fff; border: 1px solid #ccc; padding: 4px; height: 150px; overflow: hidden; white-space: pre; margin: 4px 0; }
+  #thumbs img { max-width: 100%; border: 1px solid #999; display: block; margin: 4px 0; }
+  label { font-size: 14px; margin-right: 12px; }
+</style>
+</head>
+<body>
+<h1>Futsal device probe (SP-0 / AC-CAP-1, SP-2, SP-3, GIF timing)</h1>
+<p>Static page, no network, no dependencies. Open it on the iPad and on the iPhone in Safari, wait a few seconds, press the buttons you need, do the touch test, then press <b>Copy report</b> and paste the text to the developer. Add the exact iPad model and iPadOS version from Settings > General > About (the page cannot read them reliably).</p>
+
+<p>
+  <button id="copy">Copy report</button>
+  <button id="again">Re-run automatic checks</button>
+  <span id="status"></span>
+</p>
+
+<h2>1. Heavier checks (press one at a time)</h2>
+<p>
+  <button id="btnStorage">Storage: persist(), localStorage and IndexedDB quota (up to 10 MB / 32 MB, cleaned up)</button>
+  <button id="btnMem">Canvas memory probe (up to 4096x4096, then 8 x 2048x2048; a tab reload here is itself a result)</button>
+</p>
+<p>
+  GIF timing benchmark, frames: <select id="gifN"><option>30</option><option selected>60</option><option>120</option></select>
+  <button id="btnGifMain">Run on main thread</button>
+  <button id="btnGifWorker">Run in Worker (OffscreenCanvas)</button>
+</p>
+<p>
+  <button id="btnDl">Download test GIF (a[download])</button>
+  <button id="btnShare">Share test GIF (Web Share, files)</button>
+</p>
+<p>
+  Worker suspension test: <button id="btnTickStart">1. Start worker ticker</button>
+  switch to another app or tab for 20 s, come back, then
+  <button id="btnTickRead">2. Read ticker</button>
+</p>
+<div id="thumbs"></div>
+
+<h2>2. Touch drag test (SP-2)</h2>
+<p>Drag pieces with a finger, then with the Apple Pencil, then with a mouse if available. Try: two fingers at once, a drag that ends near the screen edge, a long hold, rotating the device, Split View. Watch for page scroll, zoom, rubber band, callout or magnifier.</p>
+<p>
+  <label><input type="checkbox" id="centerOn"> centre piece on pointer (no grab offset)</label>
+  <label><input type="checkbox" id="loadAll"> animate all 11 pieces (load test)</label>
+  <b id="fps">-</b>
+</p>
+<svg id="court" viewBox="0 0 440 240" aria-label="touch drag test court"></svg>
+<div id="log"></div>
+
+<h2>3. Report</h2>
+<textarea id="report" spellcheck="false"></textarea>
+
+<script src="probe.js"></script>
+</body>
+</html>

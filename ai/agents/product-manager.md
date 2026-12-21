@@ -1,0 +1,1 @@
+../../.kit/ai/agents/product-manager.md
