@@ -364,6 +364,7 @@ AC: Given any recording operation, when I press Undo, then it is reversed (opera
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Operation-based undo, no redo, reverses merge and split, disabled when nothing to undo, works in review (AC-S027-5). Text edits are off the undo stack (ADR; AC-S027-1 wording change pending with QA). Property test: undo k times equals the state after operation n-k (200 runs). Tests: `recording.test.ts`, e2e AC-S027-2.
+- E2E flake `AC-S027-2` (WebKit, failed once): the test measured the piece in pixels right after Record, while the step panel appearing re-lays the board out a moment later, so "before" and "after Undo" were taken on boards of different size. Fixed in the test: positions are compared as a fraction of the drawn board, read together with the board box in one synchronous call (`boardFraction`), after waiting for the step panel; the shared `settled` helper now waits for the piece box to be identical over three animation frames instead of sleeping. 60 repeats green on Chromium and WebKit; the old failure did not reproduce locally, so the cause is by analysis, not by observation.
 
 ### STORY-028 Step title and description
 Req C5-feedback. Phase 1. PM P1. Status On review. Depends STORY-023.
@@ -869,7 +870,7 @@ Req I11. Phase Later. PM P3. Status Backlog. AC not written.
 Req A8 (rewritten), A20, docs/01 section 10.1h. The set of six presets is Decided by the owner and all behaviour is Decided = default (decision 19, OQ-P1..P12). Presets are not Reset: Reset = default formation.
 
 ### STORY-109 Preset picker and apply
-Req A8, OQ-P1..P5. Phase 1. PM P1. Status Backlog. Depends STORY-007, STORY-008 (no longer STORY-027; decision 22).
+Req A8, OQ-P1..P5. Phase 1. PM P1. Status On review. Depends STORY-007, STORY-008 (no longer STORY-027; decision 22).
 As a user I want to choose a ready starting layout in one tap so that I do not place 11 pieces by hand.
 AC:
 - Given the board (phone and desktop, EN), when I open the preset picker, then it lists Corner, Out, Start attack, Start defence, Attack 5 with GK, Defence against 5.
@@ -881,8 +882,15 @@ AC:
 - Acceptance tests: docs/03 AC-S109-*, AC-S111-*.
 Design: DS 8.17 (Positions); drawings approved by the owner; [s-board].
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Positions menu: `src/features/presets/PositionsPanel.tsx` (cards with a thumbnail drawn by the board's own court and piece renderer in the viewer's theme, name, one line, "Half court" / "Full court" pill; the whole card is one 44 px button with name, court and idea as its accessible name). From 1024 px it is a persistent 300 px LEFT rail (open by default from 1280 px, collapsed at 1024 to 1279 px; the Positions button toggles it with `aria-expanded`, a Collapse button in the head returns focus to the Positions button). Below 1024 px it is a modal dialog: left drawer (360 px or 62% of the width) with a scrim, or a bottom sheet on a phone in portrait; focus goes to Close, Tab is trapped, Esc and the scrim close it, focus returns to the Positions button, and applying a preset closes it. The board is `inert` behind the dialog. The step panel stays on the right; the court refits through the existing `useElementSize`.
+- Apply is the reducer intent `applyPreset` (`src/core/session.ts`): one operation, no confirmation, no step, no action. Outside a recording a preset of the other court switches the court and sets that court's layout; the other court's layout object is untouched (a half court never opened stays "not yet opened" after Undo). The snackbar "Preset applied. Undo" (`PresetSnackbar`, 8 s, `config.presets.undoMs`) restores the whole previous board in one `undoPreset`; any other change to the session drops the offer.
+- Recording: while recording, other-court cards are shown with aria-disabled and "Stop recording to use" (a tap shows the same words as a toast). Start of recording collapses the rail and leaving the recording restores the earlier state; review and playback hide it (AC-S109-8).
+- Tests: `tests/unit/presetSession.test.ts` (reducer), `tests/e2e/presets.spec.ts` (Chromium and WebKit): rail at 1280 and 1100 px, iPad portrait drawer (focus, Esc, Tab trap, scrim), phone portrait bottom sheet with 44 px targets, phone landscape drawer, apply and Undo, court switch and Undo, reload persistence, keyboard, recording interplay. `npm run check` and `npm run test:e2e` green.
+- Not done: AC-S109-5 (Reset after a preset): Reset does not exist yet (STORY-008), and there is no court switch control yet (STORY-006), so today a preset is the only way to change the court; the 260 ms glide of the pieces (they jump) and the three-column grid on a tablet in portrait (two columns everywhere). Emulation only: the manual iPad (portrait, landscape, Split View) and iPhone 17 Pro pass is the owner's, not done.
+
 ### STORY-110 Six preset layouts
-Req A8, OQ-P2, P11. Phase 1. PM P1. Status Backlog. Depends STORY-109. The owner approves the final drawings (no open question).
+Req A8, OQ-P2, P11. Phase 1. PM P1. Status On review. Depends STORY-109. The owner approves the final drawings (no open question).
 As the owner I want the six layouts to look like real futsal situations.
 AC:
 - Given drawings by the designer with normalised coordinates for 5+5 pieces and the ball, approved by the owner, then the layouts are stored as data (not code) and each exists on exactly one court (N-10, confirmed with DS 8.17): HALF = Corner, Out, Attack 5 with GK; FULL = Start attack, Start defence, Defence against 5. The owner approved the drawings (decision 21).
@@ -890,17 +898,33 @@ AC:
 - Given each layout, then all pieces are inside the court bounds and every pairwise centre distance is at least one piece diameter, at 360 px and 1280 px widths (BD-10).
 - "Attack 5 with GK" and "Defence against 5" are TWO separate presets; no swap toggle (decision 19). Meanings of all six: docs/01 OQ-P11.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `src/core/presets.ts`: six presets as pure data, integer cm in the canonical full-court frame (the DS 8.17 table multiplied by 10), each with its court (Half: Corner, Out, Attack 5 with GK; Full: Start attack, Start defence, Defence against 5). "Attack 5 with GK" and "Defence against 5" are two presets, no swap. The GK of Side 1 stands in an attacker slot in Attack 5 and keeps its badge (identity is not touched).
+- BD-10 made measurable and tested in `tests/unit/presets.test.ts`: all pieces inside the court bounds (mirrored too); no two players closer than one piece diameter on a 344 x 480 and a 960 x 560 board area (the 360 px phone and the 1280 px desktop), computed through the real viewport and `pieceDiameter`; the ball centre lies outside every disc.
+- Three positions were nudged by at most 0.2 m to satisfy that rule (Corner taker 3910,110 to 3890,130 and ball 3970,30 to 3980,20; Out taker y -90 to -110). The owner approved the drawings, so these nudges need his look (listed in `sdlc/rules.md`). Golden frames per theme are not built (no visual golden infrastructure yet); the data tests cover the measurable part.
+
 ### STORY-111 Presets: recording, identity, squads
-Req A8, OQ-P6, P7. Phase 1. PM P1. Status Backlog. Depends STORY-109, STORY-022.
+Req A8, OQ-P6, P7. Phase 1. PM P1. Status On review. Depends STORY-109, STORY-022.
 AC:
 - Given recording is off, or on with no step yet, when I apply a preset, then it applies and (if recording) becomes the starting positions of the recording (first frame = layout at the first drag); no step is created; the Undo toast works until the first step exists (BD-09).
 - Given at least one step exists, then the Positions button is disabled with the title "Presets can only be used before the first step"; undoing the first step re-enables it.
 - Given pieces with labels, numbers or an applied squad (phase 3), then after a preset every piece keeps its label, number, name and GK badge; only positions change.
 - Acceptance tests: docs/03 AC-S111-*.
 
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- Reducer rules in `src/core/session.ts` (`presetBlock`, `presetsLocked`): outside a recording and in a recording with zero steps a preset applies; with zero steps it becomes the recording's initial layout (`newRecording`), so frame 0 of playback and of the GIF equals the preset, and no step or action is created. Leftover net-zero operations are dropped with it. The Undo offer works until the first step exists (any move drops it).
+- With a step, in review and in playback applying is refused (state unchanged) and the notice says "Presets can only be used before the first step"; the open rail shows the line "Presets are only available before the first step" and all cards are aria-disabled; the Positions button is aria-disabled with that title and a tap shows the toast. Undoing the first step re-enables everything.
+- Identity: presets change positions only; piece ids, numbers, GK badge and colours are not in the state a preset touches (tested). The squad part (phase 3) does not exist yet.
+- Tests: `tests/unit/presetSession.test.ts` (AC-S111-1..6 at reducer level) and the recording test in `tests/e2e/presets.spec.ts`, including playback frame 0. Note: the story text says the button is "disabled"; it is aria-disabled so that keyboard and touch users can still reach it and hear the reason.
+
 ### STORY-112 Mirror for Corner and Out
-Req A8, OQ-P8. Phase 1. PM P2. Status Backlog. Depends STORY-110.
+Req A8, OQ-P8. Phase 1. PM P2. Status On review. Depends STORY-110.
 AC: Given Corner or Out (both on the Half court only, N-10), then a Left/Right option switches the mirrored version (canonical y mirrored); Side 1 attacks the top goal; the choice is kept for the session. The other presets have no option.
+
+Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
+- `mirrorLayout` (`src/core/presets.ts`): canonical y becomes 2000 - y, x unchanged, applied only to Corner and Out. Property-style unit tests: an involution, stays inside the Half bounds (they are symmetric about y = 1000), other presets have no option. Reducer: `applyPreset` takes the flag and Undo returns the previous positions exactly.
+- UI: a Left/Right radio group at the top of the menu (arrow keys move and select, roving tab index); the thumbnails of Corner and Out update at once. The choice lives in the page session only (a reload resets it to Left), as the story says. Left is the layout as drawn in the DS (canonical y small on the screen's left).
+- Implemented together with the picker (same component); tests in `tests/e2e/presets.spec.ts`.
 
 ### STORY-113 Custom team presets (v1)
 Req A20, OQ-P10. Phase v1. PM P3. Status Backlog. Depends STORY-109, STORY-051.

@@ -131,6 +131,16 @@ Made by the developer role while the owner was away; the owner's blanket approva
 - Phone layout of the step panel is a plain panel under the board, not the DS 7.2 bottom sheet. PM-confirmed for phase 1; the bottom sheet is STORY-133 (see below).
 - Net zero in add mode: the UI snaps a drop within the move threshold of the step-start position to that position, so the reducer compares exact integers.
 - Wood plank texture is drawn as bands and joints through the same viewport transform (no raster pattern), so it follows rotation and stretch.
+- Positions menu (STORY-109..112), all "to confirm":
+  - Reset (STORY-008) and the court switch (STORY-006/007) are not built yet, so AC-S109-5 (Reset after a preset) is untested and a preset is today the only way to change court; presets are therefore correct on their own court and switch it.
+  - Preset drawings: the DS 8.17 table multiplied by 10, except three nudges of at most 0.2 m so the ball is not under the taker's disc at 360 px (Corner taker 3910,110 to 3890,130, Corner ball 3970,30 to 3980,20, Out taker y -90 to -110). The owner approved the drawings, so he should look at these three.
+  - The measurable spacing rule (BD-10): players at least one piece diameter apart and the ball centre outside every disc, tested on a 344 x 480 and a 960 x 560 board area; the ball may touch its taker.
+  - DS piece numbers 2 to 5 map to piece ids `-1` to `-4` of each side (the goalkeeper is `-gk`, number 1).
+  - The Undo offer after a preset is a snapshot of the whole previous board (and recording); any other change to the session drops it; visible text "Preset applied." with a button "Undo" (accessible name "Undo preset"). The DS text "Corner placed. Undo" is not used because docs/03 AC-S109-4 says "Preset applied. Undo".
+  - The Positions button is aria-disabled (focusable, title and toast give the reason) rather than `disabled`, when a step exists, in review and in playback. The open rail stays operable to collapse it.
+  - Applying a preset in a recording with zero steps replaces the recording's initial layout and drops leftover net-zero operations.
+  - Not built yet: the 260 ms glide of the pieces (they jump), three columns on a tablet in portrait (two everywhere); the drawer is used for 600 to 1023 px and for a phone in landscape, the bottom sheet only for width up to 599 px in portrait.
+  - From 1024 px the workspace is a row (rail, board, step panel) even on a tall window.
 
 ## PM-confirmed review of the assumed list (21.12.2026)
 

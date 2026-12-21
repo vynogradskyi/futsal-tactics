@@ -4,6 +4,10 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 
 | Date | Task | What was done |
 |---|---|---|
+| 21.12.2026 | STORY-109, 112 | Positions menu: left rail, drawer and sheet, apply with Undo snackbar, Left/Right mirror |
+| 21.12.2026 | STORY-111 | Presets only before the first step, first frame of a recording, identity kept |
+| 21.12.2026 | STORY-110 | Six preset layouts as pure data (integer cm), bounds and spacing tests |
+| 21.12.2026 | STORY-027 | Fixed WebKit flake in AC-S027-2: board fractions instead of pixels, frame-based settle |
 | 21.12.2026 | STORY-027, 034 | Review 2 leftovers: linear log replay, GIF worker startup timeout, coarse announcements, config constants |
 | 21.12.2026 | STORY-088 | Offline after first load: generated service worker, version.json, update bar (desktop emulation) |
 | 21.12.2026 | STORY-034..037 | GIF: LZW, delta encoder, Canvas painter, Worker, dialog, 60 s guard (desktop numbers, on review) |
