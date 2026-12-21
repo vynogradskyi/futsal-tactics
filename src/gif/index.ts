@@ -1,4 +1,5 @@
 import { config } from '@/core/config';
+import { loadGifFonts } from './fonts';
 import { frameHeight, type GifJob } from './frame';
 import { GifCancelled, GifTooBig, renderGif } from './pipeline';
 import type { WorkerOut } from './worker';
@@ -45,6 +46,7 @@ export function exportGif(job: GifJob, onProgress: (done: number, total: number)
     canvas.height = frameHeight();
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('no 2d context');
+    await loadGifFonts(document);
     const bytes = await renderGif(job, { ctx }, {
       onProgress,
       cancelled: () => cancelled,

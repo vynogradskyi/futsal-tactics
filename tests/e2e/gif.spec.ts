@@ -122,3 +122,28 @@ test('AC-S034 desktop reference run: 30 steps stay within the 20 s, 3 MB budgets
   expect(size).toBeLessThan(8 * 1024 * 1024);
   expect(seconds).toBeLessThan(20);
 });
+
+test('AC-S035-12 the caption uses the bundled font: same-origin woff2 files, precached, Cyrillic and Latin both draw', async ({ page }, info) => {
+  const fontRequests: string[] = [];
+  page.on('request', (r) => { if (r.url().endsWith('.woff2')) fontRequests.push(r.url()); });
+  await page.getByTestId('record').click();
+  await dragBy(page, 's1-1', 90, 30);
+  await page.getByTestId('step-list').getByRole('button').nth(1).click();
+  await page.getByTestId('step-title').fill('Тактика ґєї Wing');
+  await page.getByTestId('stop').click();
+  await page.getByTestId('gif-button').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 60_000 })]);
+  const path = info.outputPath('cyrillic.gif');
+  await download.saveAs(path);
+  const rd = new GifReader(await readFile(path));
+  const canvas = new Uint8Array(640 * 378 * 4);
+  rd.decodeAndBlitFrameRGBA(rd.numFrames() - 1, canvas);
+  let dark = 0;
+  for (let y = 325; y < 350; y++) for (let x = 0; x < 300; x++) if (canvas[(y * 640 + x) * 4]! < 100) dark++;
+  expect(dark).toBeGreaterThan(150);
+  const origin = new URL(page.url()).origin;
+  expect(fontRequests.length).toBeGreaterThanOrEqual(2); // Latin and Cyrillic faces
+  for (const u of fontRequests) expect(new URL(u).origin).toBe(origin); // no third party (the guard checks it too)
+  const sw = await (await page.request.get('/sw.js')).text();
+  expect(sw.match(/\.woff2/g)?.length).toBe(2); // both are in the service worker precache, so captions work offline
+});

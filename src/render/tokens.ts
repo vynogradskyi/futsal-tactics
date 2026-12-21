@@ -67,3 +67,7 @@ export function themeCssVars(theme: BoardTheme): Record<string, string> {
 
 /** Font stack for piece numbers and captions. A bundled face replaces it once fonts are added (STORY-035, determinism). */
 export const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+/** GIF captions: the bundled Inter (src/gif/fonts.ts) first, the system stack when it could not be loaded. */
+export const GIF_FONT_FAMILY = 'Inter GIF';
+export const GIF_FONT_STACK = `"${GIF_FONT_FAMILY}", ${FONT_STACK}`;

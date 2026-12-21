@@ -6,7 +6,7 @@ import type { LabelMode, Layout, PieceInfo, ThemeKey, ViewKind } from '@/core/ty
 import { createViewport } from '@/core/viewport';
 import { paintScene, type Ctx2D } from '@/render/canvas/paintScene';
 import { buildScene } from '@/render/scene/buildScene';
-import { FONT_STACK, THEMES, TOKENS } from '@/render/tokens';
+import { GIF_FONT_STACK, THEMES, TOKENS } from '@/render/tokens';
 
 /** Everything a GIF frame depends on. Plain data: it crosses into the Worker by structured clone. */
 export interface GifJob {
@@ -63,11 +63,11 @@ export function renderFrame(ctx: Ctx2D, job: GifJob, t: number): void {
   ctx.textAlign = 'left';
   const caption = captionFor(job.steps, t);
   if (caption !== '') {
-    ctx.font = `700 ${captionFontPx}px ${FONT_STACK}`;
+    ctx.font = `700 ${captionFontPx}px ${GIF_FONT_STACK}`;
     ctx.fillStyle = TOKENS.ink;
     ctx.fillText(fit(ctx, caption, width - captionPad * 2), captionPad, courtHeight + config.gif.captionBaseline);
   }
-  ctx.font = `500 ${creditFontPx}px ${FONT_STACK}`;
+  ctx.font = `500 ${creditFontPx}px ${GIF_FONT_STACK}`;
   ctx.fillStyle = TOKENS.inkMuted;
   ctx.textAlign = 'right';
   ctx.fillText(config.gif.credit, width - captionPad, courtHeight + captionHeight - config.gif.creditBottomOffset);

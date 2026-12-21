@@ -168,6 +168,8 @@ export const config = {
     captionBaseline: 22,
     creditBottomOffset: 12,
     captionRuleHeight: 2,
+    /** Bundled caption font (STORY-035): give up and use the system stack if it is not loaded within this time, ms. */
+    fontLoadMs: 3000,
     /** The Worker must say `ready` within this time, else the export falls back to the main thread. */
     workerStartupMs: 4000,
     /** Screen readers hear the export progress only at these steps (percent), the visible bar updates every frame. */
