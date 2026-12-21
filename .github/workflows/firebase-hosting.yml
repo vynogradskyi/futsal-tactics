@@ -1,9 +1,9 @@
 # Шаблон: тесты → сборка → Firebase Hosting (live). Заменить <PROJECT>, <project-id>, команды тестов и сборки.
 name: Deploy to Firebase Hosting
 
+# Manual only (owner decision: no CI on push/PR, no GitHub Actions runs before 2027-01-01).
+# Still a kit template: not configured for this project; do not start it until STORY-094 and devops adapt it.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
