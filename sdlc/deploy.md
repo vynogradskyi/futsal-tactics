@@ -138,6 +138,14 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301, no analytics strings, smoke, preset and possession specs against the live domain: 38 passed (temporary config, deleted).
 - Rollback: console Hosting, Release history, previous release (version `0a7bf1958435`), Rollback; or check out `df2cee0`, build, deploy.
 
+## Release 2026-12-22 (sixth): main with phase 2 code behind the build flag, flag OFF
+
+- Commit 9a6a72a. Deployed by hand on the owner's explicit request, Hosting only, no cost; no Firestore rules, indexes, functions, Auth or DNS touched. Build: plain `npm run build` with `VITE_PHASE2` unset in the shell and absent from `.env` (default `off`), then `node tools/build-public.mjs`. `version.json` changed from `f2dad89985a9` to `ad1f4fa4f984` and matches the local build.
+- Bundle check: `tests/unit/offBuild.test.ts` passed (4 tests); the built `public/` (index, `sw.js`, assets) has zero hits for firebase, firestore, telegram, phase2, session/fake storage keys, googleapis and identitytoolkit; the only network call is the same-origin `fetch` in the service worker and the update check.
+- Local check: `firebase serve --only hosting` on loopback 4311 with a temporary untracked Playwright config (deleted); smoke, offline, GIF, preset, possession, QA and persistence specs in Chromium and WebKit: 149 passed, 1 skipped (heap test, Chromium only); guest zero-request guard and no console or CSP errors passed.
+- Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers, `/nope` 404, `http://` 301, no analytics or Firebase strings, smoke, possession and preset specs against the live domain: 38 passed (temporary config, deleted).
+- Rollback: console Hosting, Release history, previous release (version `f2dad89985a9`), Rollback; or check out `8887229`, build with the flag unset, deploy.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
