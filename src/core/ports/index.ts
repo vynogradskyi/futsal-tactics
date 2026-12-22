@@ -8,6 +8,17 @@ export interface IdGenerator {
   next(): string;
 }
 
+/** Randomness port: the only source of random bytes for tokens and opaque ids (docs/04 6.6). Real code uses the platform CSPRNG; tests inject a seeded one. */
+export interface Rand {
+  /** `n` random bytes. */
+  bytes(n: number): Uint8Array;
+}
+
+/** Hash port: SHA-256 as lowercase hex (invitation tokens are stored as their hash only). */
+export interface Hasher {
+  sha256Hex(text: string): Promise<string>;
+}
+
 export const fixedClock = (t = 0): Clock & { set(v: number): void } => {
   let v = t;
   return { now: () => v, set: (n) => void (v = n) };
