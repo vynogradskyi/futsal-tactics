@@ -41,7 +41,7 @@ test('AC-S041-1d an invitation link: the token leaves the address bar, a strange
   await page.getByTestId('join-accept').click();
   await expect(page).toHaveURL(/\/teams\/[\w-]+$/);
   await expect(page.getByTestId('team-page')).toContainText('Synthetic Falcons');
-  await expect(page.getByTestId('team-page')).toContainText('Your role: Player');
+  await expect(page.getByTestId('team-page')).toContainText('You: Player');
 
   await page.getByTestId('back-to-board').click();
   expect(await page.evaluate(() => localStorage.getItem('futsal.board'))).toBe(stored);
