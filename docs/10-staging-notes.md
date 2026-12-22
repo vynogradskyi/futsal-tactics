@@ -1,8 +1,8 @@
-# Staging notes (phase 3)
+# Staging notes (phase 3): first deploy in the platform project
 
-Status: 22.12.2026. Author: devops. Nothing in this document has been executed except the read-only checks in section 1. No project, API, secret, IAM binding or deployment was created.
+Status: 22.12.2026, revised after the owner's decision: **no separate staging project; the first deploy and tests happen in the existing platform project**. Author: devops. Nothing in this document has been executed except read-only checks (section 1 and 2). No API, secret, IAM binding, service or deployment was created.
 Sources: `docs/04-platform-integration.md` (sections 5.3, 7a.5, 13), `docs/07-deploy-plan.md`, `docs/08-platform-port-plan.md`, `.kit/rules/platform.md`.
-Placeholders: `$PLATFORM_PROJECT_ID` (the shared platform project from docs/04), `$STAGING_PROJECT_ID` (a new staging project, name chosen by the owner), `$STAGING_DOMAIN` (the staging site address), `$BILLING_ACCOUNT_ID`.
+Placeholders: `$PLATFORM_PROJECT_ID` (the shared platform project from docs/04), `$STAGING_DOMAIN` (the `web.app` address of the futsal Hosting site), `$FUTSAL_SA` (the new futsal API service account).
 
 Owner decisions of 22.12.2026 ("approve all defaults") that this document relies on: PP-1 (shared platform changes, staging first), PP-3 (API-only writes), PP-4 (private `platform` repo under the `vynogradskyi` account), PP-6 (Telegram pop-up widget), OQ-D3 (run the read-only check).
 
@@ -44,98 +44,118 @@ OQ-D3 can be closed by the owner after reading the wording in item 3.
 
 - Firebase / GCP projects visible to the owner account: the shared platform project, three other tool projects (two Spark Hosting projects for other tools, one more), the futsal Hosting project (Spark; billing is **not** linked, confirmed), and one unrelated default project ("My First Project", not to be used).
 - The platform project has billing enabled (Blaze); the owner has one open billing account.
-- There is **no staging project** for the platform or for futsal. Nothing to reuse.
+- There is **no staging project**, and the owner decided not to create one.
+- Platform project today: one Cloud Run service `platform-api` (`europe-west1`, max 1 instance) running as its own dedicated service account `platform-api@...` (plus the default compute and Firebase Admin accounts). **Secret Manager API is not enabled** in the platform project (the read-only list failed with API-not-enabled), so enabling it is a new billed service and an owner step.
+- Past practice in `platform` (its `docs/deploy.md`): API releases use `gcloud run deploy ... --source api`, the earlier release already used `--no-traffic --tag <name>` followed by promotion, and `platform-api` already holds `roles/iam.serviceAccountTokenCreator` on itself.
 - The futsal Hosting project must stay on Spark (docs/04, `.kit/rules/platform.md`), so it cannot host Cloud Run or Secret Manager.
 
-## 3. Staging options
+## 3. Chosen approach: first deploy in the platform project, isolated by construction
 
-### Option A: a separate new GCP/Firebase project (recommended)
+Owner decision 22.12.2026: no second project. The earlier option of a separate staging project is dropped (it would have been the cleanest isolation; the owner accepted the trade-off, see section 8). The isolation is therefore built from the mitigations below. Each is a condition for the first deploy, not a suggestion.
 
-A new project `$STAGING_PROJECT_ID` linked to the owner's existing billing account (Blaze), containing its own Firestore (`europe-west1`), Firebase Auth, Secret Manager, a Cloud Run service `platform-api` and (optional) its own Hosting site for the futsal UI. The platform code (Rules, indexes, API) is deployed there first with an explicit `--project $STAGING_PROJECT_ID`; production is not touched.
+### 3.1 A separate Cloud Run service for futsal, tested through a no-traffic tag
 
-Pros: nothing goes to production first (the owner's rule); real data isolation (staging data is disposable, the project can be wiped or deleted whole); a separate Auth user pool, so test Telegram accounts never appear in the family directory; its own test-bot token, its own Authorized domains and CORS, so N49 (bot cross-rejection) is testable for real; the IAM change for custom-token signing (`serviceAccountTokenCreator`) and Secret Manager are proven on staging before production; a mistake in Rules cannot expose family data.
-Cons: a new billed project (small, see section 4); one more place to keep in sync; a deploy-script parameter for the project id.
+- Create a **new Cloud Run service `futsal-api`** (name indicative) instead of a new revision of `platform-api`. Reason: the existing service, its revisions, its environment variables, flags, CORS list and service account stay byte-for-byte untouched, and a futsal mistake cannot break the family tools or roll their traffic. This is what the platform allows: the platform has a single service today, nothing forbids a second one in the same region, and the code of the futsal routes is merged into the platform `api/` source (docs/08 section 2), so the same source is deployed twice with different environment (`platform-api` keeps the futsal flag off, `futsal-api` serves only `/v1/futsal/*` and `/health`). If the developer's port keeps futsal routes inside `platform-api`, fall back to a tagged revision: `gcloud run deploy platform-api ... --no-traffic --tag futsal-test` (the platform's own earlier releases used `--no-traffic --tag`), keeping every existing variable and the service account. The separate service is preferred and the decision between the two is confirmed with the developer before step 7.1.
+- First deploy of `futsal-api` with `--no-traffic` is not possible for a brand-new service, so deploy it with the futsal flag **off**, `--min-instances=0`, `--max-instances=1`, no public CORS origins except the test origin, and test through its tag URL (`--tag futsal-test`); production users do not know the address and the UI is not switched to it.
+- The production futsal UI (the guest board) keeps `VITE_PHASE2=off`; the test build points at the tag URL only from a local or preview origin.
 
-### Option B: an isolated namespace in the production project (tagged no-traffic Cloud Run revision, flag on, separate test team in the production database)
+### 3.2 Everything futsal lives under `apps/futsal`; existing apps are not changed
 
-This is docs/04 5.3 option (b). Not recommended and not acceptable under "nothing to production first":
+- Data: only `apps/futsal/**` (teams, members, tactics, comments, `telegramIndex`) plus the new `access/u_*` documents with `apps.futsal` for the test accounts. No new top-level collections.
+- Rules: `firestore.rules` is one file for the whole project, and a deploy replaces all of it, so **the existing-app rules are protected by a diff-check**: take the live ruleset before (export it with the Firebase CLI or console and keep it in the release note), apply only the added `apps/futsal` block, and confirm that `git diff` of the platform rules shows additions inside that path only (no changed line for `familyTree`, `todo`, `access`). Same for indexes (`firestore.indexes.json`: additions only) and Storage rules (no change).
+- Tests: run the **whole** platform emulator suite (Rules, API, existing apps) before and after the change on the same base; the number of existing tests and their results must be identical before and after, plus the new futsal tests. A single changed result for an existing app stops the release.
+- Negative tests already planned (docs/04 5.2): a futsal custom token cannot touch `familyTree`/`todo` paths or API; a Google or password account cannot touch futsal.
+- IAM scope limit to know and accept: Admin SDK access ignores Rules. The `futsal-api` service account needs a Firestore role (for example `roles/datastore.user`), which is project-wide and cannot be limited to a path without an IAM condition. Protection is code and tests (the API only ever builds `apps/futsal` paths, and a test scans for any other path), and keeping family routes out of the futsal service entirely.
 
-- Test data lives in the production Firestore, next to family data, and is covered by the production backup and PITR (section 1), so "wipe" never really removes it for 56 days.
-- It needs the Secret Manager and IAM changes in production before they have been proven anywhere.
-- The Rules for `apps/futsal/` are shared; a rules mistake is live immediately for every tool.
-- The custom-token provider and Authorized domains are enabled on the production Auth, mixing test accounts into the production user pool.
-- The only advantage is zero extra project cost, which is smaller than the risk.
+### 3.3 Synthetic data, one named test team, a separate test bot
 
-### Recommendation
+- Only synthetic data. One clearly named test team (name starts with `TEST-` and says "delete me"); four throwaway Telegram accounts (Admin, Team admin, two Players); no real people, no real photos.
+- First tests use a **separate TEST bot** (own name, own token) with BotFather `/setdomain` set to the futsal Hosting `web.app` address (`$STAGING_DOMAIN`; no DNS, HTTPS at once). Switching to the real bot, with its own token and the final domain, happens only after the tests pass and the owner approves; the production API must not accept the test bot's payloads and the reverse (test N49).
+- Test accounts appear in the shared Firebase Auth user list (opaque `u_` UIDs, provider `custom`). They are removed with the cleanup in section 7 step 9.
+- **Deleting test data does not purge it at once**: deleted documents remain recoverable from point-in-time recovery for up to **7 days** and, if a weekly backup happens in between, from backups for up to **56 days** (section 1). Another reason to use synthetic data only.
 
-Option A. Emulators remain the place for all automated tests (no cloud credentials); the staging project is for the real Telegram smoke, the IAM and Secret Manager proof, the full first-deploy rehearsal and the owner's own acceptance. Production comes only after the staging checklist in section 7 passes and the owner approves (PP-5 deploy mode is still its own gate).
+### 3.4 Secrets and IAM: one secret per bot, one service account
 
-## 4. Cost table
+- Enable Secret Manager in the platform project (**Costs**, owner step, new billed service, expected cents).
+- One secret per bot: `futsal-bot-token-test` and later `futsal-bot-token-prod` (names indicative). Tokens are entered from standard input only; never in Git, Markdown, chat, shell history or logs.
+- A new service account `$FUTSAL_SA` (for example `futsal-api@...`) runs `futsal-api` only. `roles/secretmanager.secretAccessor` is granted **on each futsal secret only, to `$FUTSAL_SA` only** (never project-wide, never to `platform-api@...` or the default compute account). `roles/iam.serviceAccountTokenCreator` (for `createCustomToken` via `signBlob`) is granted **on `$FUTSAL_SA` itself only**. No service account key is created or downloaded.
+- `platform-api@...` gets nothing new. Check at the end: `gcloud projects get-iam-policy` and per-secret policies are listed in the release note, and the IAM diff is the two bindings above plus the Firestore role.
 
-All amounts are qualitative or order-of-magnitude estimates; current prices were **not** checked and Blaze has no hard cap. Staging traffic is a handful of test accounts, so everything is expected to sit inside the monthly free quotas, but confirm in the pricing pages before enabling.
+### 3.5 Rollback plan
 
-| Item | "Costs"? | Expected for staging | Notes |
+| What | How | Note |
+|---|---|---|
+| Cloud Run `futsal-api` | send traffic back to the previous revision (`gcloud run services update-traffic futsal-api --to-revisions <prev>=100`), set the flag `FUTSAL_API_ENABLED=false`, or delete the service (nothing else depends on it) | `platform-api` is never changed, so its rollback is not needed |
+| Rules and indexes | redeploy the previous release's ruleset from the saved export (before-state recorded in 3.2); additive indexes may stay | rules are one file: restore the whole previous file |
+| Secret | disable the secret version (`gcloud secrets versions disable`) and revoke the test bot token in BotFather (`/revoke`) | the real bot is untouched until the switch |
+| IAM | remove the bindings listed in 3.4 | |
+| Data | delete the `TEST-` team through the API and delete test `apps/futsal` documents and test `access/u_*` documents and the test Auth users (owner session) | still in PITR/backups for up to 7/56 days; restoring a backup over the live database is forbidden without owner approval, it would also bring back deleted data |
+| Cost | budget alert on the platform billing account (an alert, not a cap); `futsal-api` min instances 0, max 1 | alert amount chosen by the owner |
+
+## 4. Cost table (what still applies)
+
+Amounts are qualitative; prices were not checked, Blaze has no hard cap. Billing already exists (the platform project is on Blaze), so no billing link, no new project and no new bank account step.
+
+| Item | "Costs"? | Expected | Notes |
 |---|---|---|---|
-| Billing link on the new project (Blaze) | Costs | no fixed fee | required for Cloud Run, Secret Manager, Cloud Build, Artifact Registry. Set a budget alert (for example a low monthly amount) as a notification, not a cap |
-| Cloud Run `platform-api` (min instances 0) | Costs | free tier covers a few test requests | keep `--min-instances=0`, `--max-instances` low (for example 2); cold start is fine for staging |
-| Cloud Build and Artifact Registry (source deploy) | Costs | free build minutes; image storage a few hundred MB | delete old images after the smoke; storage beyond the free amount is cents per GB-month |
-| Secret Manager | Costs | one secret, one active version, a few accesses: inside the free tier or a few cents | a new billed service; staging proves it before production |
-| Firestore (`europe-west1`) | Costs | inside the free quota (new database in a new project has its own free tier) | PITR and backup schedule are optional on staging; leave them **off** to avoid storage charges |
-| Firebase Authentication (custom tokens) | usually free | free for the number of test users | custom-token sign-in does not need Identity Platform upgrade; do not enable it (that would be a cost and a change) |
-| Hosting (optional staging site) | none on Spark; Blaze project Hosting has free quota | free | alternatively test the UI from the local dev server against the staging API, no Hosting needed |
-| Egress, logging | Costs | negligible | Cloud Logging free quota is enough |
+| Secret Manager (new service in the platform project) | Costs | one or two secrets, few accesses: free tier or cents | needs enabling; the only newly billed service |
+| New Cloud Run service `futsal-api` | Costs | free quota covers test traffic | min instances 0, max 1; later production traffic is the real cost driver, not tests |
+| Cloud Build and Artifact Registry (source deploys) | Costs | free build minutes; image storage hundreds of MB | clean up old images; adds to the platform's existing image storage |
+| Firestore reads, writes, storage in the shared database | Costs | inside the free quota today, tests add little | shared with family tools: the free tier is shared, not extra |
+| PITR and backups storage | Costs | grows with the data, cents | already on; test data stays in them for 7/56 days |
+| Firebase Auth custom tokens | usually free | free | do not enable the Identity Platform upgrade |
+| Budget alert on the platform billing account | none | free | alert only |
 
-Rough total: **zero to a few cents per month** for a short-lived staging; the owner should still see the first month's invoice. If the owner wants a hard stop, delete the project after the smoke (30-day recovery window) and recreate it for the next release.
+Rough total: cents per month during tests. The owner should read the first invoice after the first deploy.
 
-## 5. Telegram bot staging approach
+## 5. Telegram bot approach
 
-- A **separate test bot** created in BotFather for staging (own name and username, for example "Futsal Tactics Staging" and a username ending in `bot`, chosen by the owner). Its token is never reused for production (test N49: a payload signed by the staging bot must be rejected by the production verifier and the reverse).
-- **One domain per bot** (BotFather `/setdomain`). The Login Widget requires an HTTPS domain; `localhost` does not work. Use the staging site address `$STAGING_DOMAIN`: either the `web.app` address of the staging Hosting site (no DNS work, HTTPS at once) or a staging subdomain under the owner's domain (DNS record and certificate wait, up to 24 h). The `web.app` address is recommended: no DNS, no certificate wait.
-- Production bot and its `/setdomain` (the final production domain) are a later step and a different bot.
-- The bot token lives only in **Secret Manager** of `$STAGING_PROJECT_ID` (secret name indicative: `futsal-bot-token-staging`), mounted into the staging Cloud Run revision with `--set-secrets`. It is never pasted into Git, Markdown, chat, an env file, shell history or logs. Enter it by reading from standard input (`gcloud secrets create ... --data-file=-` and paste, or a no-echo prompt); do not put it on a command line.
-- Four throwaway Telegram accounts (Admin, Team admin, two Players; QA OQ-13), never real people. Their Telegram IDs and tokens are not written in the repository; the opaque `u_` ids are recorded only in a local, Git-excluded note.
-- The pop-up widget (PP-6) must be checked in a real Telegram webview on a phone as well as in a desktop browser; the deep-link flow is the fallback (docs/04 5.2).
-- Staging origins are in the staging API CORS list only; the production API must not list the staging origin, and the staging UI must not point at the production API (N49).
+- Phase T (first tests): a separate test bot, its token in Secret Manager `futsal-bot-token-test`, `/setdomain` = `$STAGING_DOMAIN` (the futsal Hosting `web.app` host). One domain per bot; `localhost` does not work with the widget.
+- Phase P (after the tests and the owner's approval): the real bot, a new secret `futsal-bot-token-prod`, `/setdomain` = the final production domain (live and HTTPS first). The switch is a new revision with the other secret mounted, nothing else.
+- The pop-up widget (PP-6) is checked in a real Telegram webview on a phone and in a desktop browser; the deep-link flow is the fallback (docs/04 5.2). The test bot must be revoked or deleted after phase P.
 
 ## 6. Owner manual checklist (in order)
 
-The agent does not do these steps; each needs the owner. Steps marked "Costs" change billing.
+Steps that cost money or change shared production are marked.
 
-1. **Confirm the plan**: Option A, project name and id. Suggested id style matches other tools (for example `<name>-staging`); the id is global and permanent, choose carefully. Decide the monthly budget alert amount.
-2. **gcloud and firebase login** on the owner machine (interactive, browser): `gcloud auth login`, `gcloud auth application-default login` only if needed by local tools, `firebase login`. The agent uses the existing session and does not log in for the owner. Check with `gcloud auth list` and `firebase projects:list`.
-3. **Create the project** (Console or CLI): `gcloud projects create $STAGING_PROJECT_ID --name="<display name>"`, then add Firebase to it (Console, "Add Firebase", do not enable Google Analytics).
-4. **Link billing (Costs)**: `gcloud billing projects link $STAGING_PROJECT_ID --billing-account=$BILLING_ACCOUNT_ID` (list accounts with `gcloud billing accounts list`). Then create a budget alert in Billing > Budgets and alerts.
-5. **Enable APIs (Costs)**: `gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com iamcredentials.googleapis.com --project $STAGING_PROJECT_ID`. The list is indicative; the developer's `platform` port will confirm the exact set.
-6. **Firestore**: create the `(default)` database in `europe-west1`, Native mode, **production-mode** security rules (deny all until our Rules are deployed). Leave PITR and backup schedules off on staging.
-7. **Authentication**: initialise Firebase Authentication in the console (no sign-in provider is needed for custom tokens); do not enable Identity Platform upgrade. Add `$STAGING_DOMAIN` to Authorized domains if the widget flow needs it.
-8. **BotFather** (in Telegram, the owner's own account): `/newbot`, give the staging name and a username ending in `bot`; copy the token (it is shown once; you can regenerate it with `/revoke`). Then `/setdomain`, choose the bot, enter `$STAGING_DOMAIN` (the host name only, https is implied). The token must not leave the owner's clipboard except into step 9.
-9. **Store the token in Secret Manager (Costs)**: `gcloud secrets create futsal-bot-token-staging --replication-policy=automatic --project $STAGING_PROJECT_ID`, then add the version from standard input (`gcloud secrets versions add futsal-bot-token-staging --data-file=- --project $STAGING_PROJECT_ID`, paste, Ctrl-D). Do not use `echo` with the token and do not use `--data-file=<path>` to a file in the repository.
-10. **IAM, minimal (owner approval, docs/04 5.2)**: the Cloud Run service account of `platform-api` in staging gets `roles/secretmanager.secretAccessor` on that one secret only, and `roles/iam.serviceAccountTokenCreator` on itself (needed by `createCustomToken` through `signBlob`). No service account key is created or downloaded.
-11. **Staging Hosting site** (optional, free): create a Hosting site in the staging project or test the UI locally against the staging API URL. Record the `web.app` address as `$STAGING_DOMAIN` and repeat BotFather `/setdomain` if it changed.
-12. **Add the first Admin**: after the first deploy (section 7), the owner adds himself as the first futsal Admin with the owner-only CLI command of the `platform` repo (bootstrap, docs/04 6.x; the developer's port provides it): it creates `apps/futsal/telegramIndex/<id>` and `access/u_<id>` with `apps: { futsal: 'editor' }` for the owner's own throwaway Telegram account (not his main account's real id in any repository file). Run it with the owner session and `--project $STAGING_PROJECT_ID` explicitly; the command must refuse to run without an explicit project id.
-13. **Confirm each later step** (flag on, production) separately; PP-5 (deploy mode) and OQ-9 stay open gates.
+1. **Read and accept** section 8 (risks) and the rollback table. Choose the budget alert amount.
+2. **Login**: `gcloud auth login` and `firebase login` on the owner machine (already active in the current session; check with `gcloud auth list` and `firebase projects:list`). The agent never logs in for the owner.
+3. **Budget alert** on the platform billing account (Console, Billing, Budgets and alerts). Free, notification only.
+4. **BotFather** (Telegram, the owner's account): `/newbot` for the TEST bot (name and username ending in `bot`); copy the token (shown once; `/revoke` regenerates it). Then `/setdomain`, choose the test bot, enter the futsal Hosting `web.app` host (`$STAGING_DOMAIN`).
+5. **Enable Secret Manager** (Costs; shared production project): `gcloud services enable secretmanager.googleapis.com --project <platform project>`. The developer confirms any other API the futsal service needs (Cloud Run, Cloud Build, Artifact Registry are already used by `platform-api`).
+6. **Create the secret** (Costs): `gcloud secrets create futsal-bot-token-test --replication-policy=automatic`, then `gcloud secrets versions add futsal-bot-token-test --data-file=-` and paste the token, Ctrl-D. Never `echo` the token, never a file in the repository.
+7. **Create the service account** `$FUTSAL_SA` (shared production IAM): `gcloud iam service-accounts create futsal-api`.
+8. **IAM bindings** (shared production IAM, owner approval): `secretAccessor` on that one secret for `$FUTSAL_SA`; `serviceAccountTokenCreator` on `$FUTSAL_SA` for itself; a Firestore role for `$FUTSAL_SA` as agreed with the developer (scope caveat in 3.2). No keys.
+9. **Authorized domains**: add `$STAGING_DOMAIN` to the Firebase Auth Authorized domains of the platform project if the widget flow requires it (shared Auth settings; a later removal is in the rollback).
+10. **Approve the Rules and API deploy** (section 7) after the diff-check and the whole-suite result are reported to you.
+11. **Add yourself as the first Admin** with the owner-only bootstrap command of the `platform` repo (from the developer's port), using a throwaway Telegram account, with the explicit platform project id; it creates `apps/futsal/telegramIndex/<id>` and `access/u_<id>` with `apps: { futsal: 'editor' }`. No real Telegram ID in any repository file.
+12. **Run the tests** with the four throwaway accounts; then approve or reject the switch to the real bot (new secret `futsal-bot-token-prod`, `/setdomain` of the final domain, new revision).
+13. **Clean up**: remove the test team, test documents, test Auth users, revoke the test bot, disable the test secret.
 
-Estimated owner time: about 30 to 45 minutes for steps 1 to 11 (no DNS waiting if the `web.app` address is used).
+Estimated owner time: 30 to 45 minutes for steps 1 to 9; no new project and no billing link.
 
-## 7. First-deploy order on staging
+## 7. First-deploy order (platform project)
 
-Rules and API are released from the `platform` repository (never from the tool repository), always with an explicit `--project $STAGING_PROJECT_ID` and the flag off at first. The order mirrors docs/07 (release order) and docs/08 section 9.
+Rules and API come from the `platform` repository, always with an explicit `--project vynogradskyi-platform` equivalent (the platform project id) and the futsal flag off first.
 
-1. Local: emulator suites in both repositories are green (`demo-platform`, `demo-futsal`); no cloud credentials involved.
-2. Project ready: owner checklist steps 1 to 10 done; `gcloud config` points at no project by default for deploy commands (always pass `--project`).
-3. Firestore Rules and indexes for `apps/futsal/` (additive; with `firebase deploy --only firestore:rules,firestore:indexes --project $STAGING_PROJECT_ID`). Export the current ruleset first (nothing to back up on a new staging; on production this step requires a ruleset backup).
-4. `platform-api` revision with `FUTSAL_API_ENABLED=false`, the staging secret mounted, `--min-instances=0`, CORS = the staging origin only. Check `/health`.
-5. Bootstrap the first Admin (checklist step 12).
-6. Futsal UI built with `VITE_PHASE2=real` against the staging API and staging Firebase config, served from the local dev server or the staging Hosting site (never the production Hosting site `futsal-tactics-*`).
-7. Flag on (`FUTSAL_API_ENABLED=true`), new revision.
-8. Smoke with the four throwaway accounts in a real Telegram webview and a desktop browser: login, create team, invitation, join, save tactic, comment, remove member (revocation within 5 s), hard team delete, Admin blindness. Run N49 (cross-bot rejection) against a production-configured verifier locally, not against production.
-9. Record results (code, emulators, staging separately), then clean up: delete test data or the whole project, delete old images in Artifact Registry, keep the secret only if the project stays.
-10. Only after owner approval of the result: repeat for production in the order of docs/07 (Rules with backup, API revision with the flag off, site, flag on) with the production bot and its own `/setdomain`.
+1. Local: both repositories' emulator suites green (`demo-platform`, `demo-futsal`), and the whole platform suite green before the change (baseline saved).
+2. Diff-check: live Rules and indexes exported; the planned change is additions inside `apps/futsal` only.
+3. Owner steps 4 to 9 of section 6 done.
+4. Deploy additive Firestore Rules and indexes (`firebase deploy --only firestore:rules,firestore:indexes` with the explicit project). Re-run the whole platform suite and the production negative checks (existing apps unchanged).
+5. Deploy `futsal-api` with `--no-traffic`-style isolation (new service flag off, or a tagged revision as in 3.1), `$FUTSAL_SA`, the test secret mounted, CORS = the test origin only. Check `/health` on the tag URL; check that `platform-api` revision, variables and traffic are unchanged (`gcloud run services describe platform-api` before and after).
+6. Bootstrap the first Admin (owner step 11).
+7. Test UI build (`VITE_PHASE2=real`) pointed at the tag URL from a local or preview origin; the production futsal Hosting site stays `off`.
+8. Flag on for the futsal service only; smoke with the four throwaway accounts in a real Telegram webview and a desktop browser: login, team, invitation, join, save tactic, comment, remove member (5 s), hard team delete, Admin blindness; N49 locally against a production-configured verifier.
+9. Record results (code, emulators, production-project tests separately) in `sdlc/deploy.md` and `sdlc/history.md`; clean up (rollback table, Data row).
+10. Only after owner approval: the switch to the real bot and the public UI (PP-5 gate).
 
-Rollback on staging: redeploy the previous Cloud Run revision (or set the flag off), restore the previous Rules ruleset; staging data is disposable, so the simplest rollback is wiping the database or deleting the project.
+## 8. Risks accepted by the owner (decision 22.12.2026: no separate staging project)
 
-## 8. Blockers and open points
+- Shared production is touched: one Firestore, one Auth user pool, one IAM policy, one `firestore.rules` file that every family tool depends on. A mistake in a Rules deploy can break all tools at once. Mitigation: additive change, before/after diff, full test suite, saved previous ruleset, prompt rollback.
+- Test data and test Telegram accounts live in the production database and Auth pool, and remain in PITR (7 days) and weekly backups (56 days) after deletion.
+- The `futsal-api` service account has a project-wide Firestore role; Rules do not constrain Admin SDK access. Mitigated by code and tests only.
+- Secret Manager becomes a newly enabled billed service in production; Cloud Run, Artifact Registry and Firestore usage are added to the shared bill (no hard cap on Blaze; budget alert only).
+- Authorized domain list and Auth settings are shared and changed for the test origin.
+- Not mitigated by this plan: no isolated place to rehearse the IAM and Secret Manager steps first, so the first time they run is on production. The owner accepts this and the order in section 7 is followed strictly.
 
-- Owner manual steps 1 to 11 (project, billing link, APIs, BotFather, secret) are the only blockers for the real-Telegram staging; nothing can be created by the agent.
-- The developer's port in `platform-release` must supply the owner-only bootstrap command and the list of required APIs (section 6, steps 5 and 12), and the explicit-project guard.
-- Still open and unchanged: PP-5 (deploy mode), OQ-9 (legal check, photos), the product name (OQ-11), the wording of the retention sentence (section 1, item 3).
+Still open and unchanged: PP-5 (deploy mode), OQ-9 (legal check, photos), OQ-11 (product name), the retention wording of section 1 item 3, and the developer's confirmation of the separate service versus tagged revision (3.1), the owner-only bootstrap command and the exact API list.
