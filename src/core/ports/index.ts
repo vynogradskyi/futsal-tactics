@@ -37,3 +37,5 @@ export type * from './teams';
 export type * from './tactics';
 export type * from './comments';
 export { ok, err } from './result';
+export type * from './dev';
+export type * from './services';

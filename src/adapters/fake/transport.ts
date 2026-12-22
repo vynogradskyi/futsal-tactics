@@ -1,0 +1,95 @@
+import type { ApiErrorCode, ApiError, OnData, OnError, Result, Unsubscribe } from '@/core/ports';
+import { BASE } from './backend';
+import type { FakeBackend } from './backend';
+
+const ORIGIN = 'http://fake.invalid';
+const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked'];
+
+export interface Call {
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  readonly path: string;
+  readonly body?: unknown;
+  /** GET parameters; undefined values are left out. */
+  readonly query?: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * The fake transport: builds a real `Request`, hands it to the real router and turns the `Response` into a `Result`. It knows no
+ * rights; the handlers decide. A transport failure (a 503, a body that is not JSON) is reported as `invalid`: the closed error set of
+ * the ports has no "unavailable" code and the UI shows one generic "could not do that" message for it.
+ */
+export class FakeTransport {
+  constructor(
+    private readonly backend: FakeBackend,
+    private readonly token: () => string | null,
+  ) {}
+
+  async call<T>(c: Call): Promise<Result<T>> {
+    const q = Object.entries(c.query ?? {}).filter((e): e is [string, string] => e[1] !== undefined);
+    const url = `${ORIGIN}${BASE}${c.path}${q.length > 0 ? `?${new URLSearchParams(q).toString()}` : ''}`;
+    const headers: Record<string, string> = {};
+    const token = this.token();
+    if (token) headers['authorization'] = `Bearer ${token}`;
+    if (c.body !== undefined) headers['content-type'] = 'application/json';
+    try {
+      const res = await this.backend.fetch(new Request(url, { method: c.method, headers, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) }));
+      const json = (await res.json()) as unknown;
+      if (res.ok) return { ok: true, value: json as T };
+      const code = (json as { code?: unknown } | null)?.code;
+      return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : 'invalid' } };
+    } catch {
+      return { ok: false, error: { code: 'invalid' } };
+    }
+  }
+}
+
+/**
+ * A live read, like a Firestore `onSnapshot`: calls back with the current value, then again after every write anywhere in the
+ * fake world whenever the answer changed. The answer is whatever the real read handler returns for THIS person, so it is filtered
+ * exactly like the rules would filter it (member, team admin, Admin blindness, drafts). An error ends the subscription, like a
+ * Firestore listener that lost permission; `not_found` is reported as `forbidden` because rules cannot tell "no such thing" from
+ * "not yours" (docs/08 12a). Removing a member therefore errors his listeners within one tick.
+ */
+export function watchRead<T>(backend: FakeBackend, read: () => Promise<Result<T>>, onData: OnData<T>, onError: OnError): Unsubscribe {
+  let active = true;
+  let running = false;
+  let again = false;
+  let last: string | null = null;
+  let off: () => void = () => undefined;
+  const stop = (): void => {
+    active = false;
+    off();
+  };
+  const tick = async (): Promise<void> => {
+    if (!active) return;
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    try {
+      const r = await read();
+      if (!active) return;
+      if (r.ok) {
+        const j = JSON.stringify(r.value);
+        if (j !== last) {
+          last = j;
+          onData(r.value);
+        }
+      } else {
+        stop();
+        const error: ApiError = r.error.code === 'not_found' ? { code: 'forbidden' } : r.error;
+        onError(error);
+      }
+    } finally {
+      running = false;
+      if (again && active) {
+        again = false;
+        void tick();
+      }
+    }
+  };
+  off = backend.subscribe(() => void tick());
+  void tick();
+  return stop;
+}

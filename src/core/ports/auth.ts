@@ -1,6 +1,11 @@
 import type { Result, Unsubscribe } from './result';
 import type { Profile, TeamId, UserId } from './types';
 
+export interface ProfilePatch {
+  readonly displayName?: string;
+  readonly language?: NonNullable<Profile['language']>;
+}
+
 /** What the client knows about the signed-in person. `isAdmin` is the platform Admin level only. */
 export interface Session {
   readonly uid: UserId;
@@ -21,6 +26,8 @@ export interface AuthPort {
   watchSession(onSession: (session: Session | null) => void): Unsubscribe;
   signInWithTelegram(payload: TelegramLoginPayload): Promise<Result<Session>>;
   signOut(): Promise<Result<void>>;
+  /** Own display name (1 to 30 characters) and language; the session is announced again with the new profile. */
+  updateProfile(patch: ProfilePatch): Promise<Result<Profile>>;
   /** Neutral check shown before login: the team name for a valid invitation, one refusal for every other case. */
   peekInvitation(token: string): Promise<Result<{ readonly teamName: string }>>;
   /** Accepts an invitation as the signed-in user. */

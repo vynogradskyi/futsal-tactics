@@ -86,6 +86,19 @@ export class MemoryStore implements Store {
   private docs: Docs = new Map();
   private tail: Promise<unknown> = Promise.resolve();
 
+  /** The whole content as plain JSON (fake mode keeps it in sessionStorage so a reload keeps the fake world). */
+  snapshot(): Promise<Record<string, DocData>> {
+    return this.locked(() => Object.fromEntries([...this.docs].map(([k, v]) => [k, structuredClone(v)])));
+  }
+  /** Replaces the content with a snapshot. Every document is checked like a normal write. */
+  restore(snapshot: Readonly<Record<string, DocData>>): Promise<void> {
+    return this.locked(() => {
+      const next: Docs = new Map();
+      for (const [path, data] of Object.entries(snapshot)) next.set(docPath(path), checkedDoc(data));
+      this.docs = next;
+    });
+  }
+
   private locked<T>(fn: () => Promise<T> | T): Promise<T> {
     const run = this.tail.then(fn, fn);
     this.tail = run.catch(() => undefined);
