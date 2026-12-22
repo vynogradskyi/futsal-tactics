@@ -87,3 +87,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 fix: adapter review fixes: metadata snapshots, hidden-tab polling, initializeAuth, redirect strip (STORY-040)
 2026-12-22 fix: phase 2 QA defects D1-D8 and design review findings (STORY-046..064)
 2026-12-22 release: main (phase 2 code, flag OFF) live, version ad1f4fa4f984, Hosting only
+2026-12-22 feat: platform port (branch feat/futsal-app), ACL at account creation, go-live runbook (STORY-097)

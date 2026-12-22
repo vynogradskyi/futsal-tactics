@@ -1,4 +1,4 @@
-# Platform port plan (phase 2 staging)
+# Platform port plan (phase 2 staging; phase 3 port: section 18)
 
 Status: first version, 22.12.2026 (slice 1 of phase 2). Sections marked TODO(slice N) are filled by later slices.
 Sources: `docs/04-platform-integration.md` (the platform assessment and the open gates), `docs/01-pm-requirements.md`, `kt/phase-2.progress.md` (local, architecture decisions; summarised in `sdlc/rules.md`, "Phase 2 architecture").
@@ -30,6 +30,8 @@ Hard limits of this staging work: no change in the platform repository, no Cloud
 The client side stays in this repository: `src/adapters/{fake,firebase}`, `src/phase2/`, the UI.
 
 ## 3. What needs an owner gate
+
+> UPDATE 22.12.2026: the owner approved PP-1, PP-3 (API-only writes), PP-4 (`vynogradskyi`), PP-6 (pop-up widget, redirect only with `state`); OQ-D3 is with devops; PP-5, OQ-9 and OQ-11 stay open (`sdlc/rules.md`, "Owner decisions, 22.12.2026"). The table below is the text as it stood when written; the port itself is section 18.
 
 Restated from docs/04 section 13.1. None of these is approved; nothing in this staging area decides them.
 
@@ -409,3 +411,69 @@ If the owner chooses direct client writes for tactics and comments: in `client.t
 ### 17.12 Not built, open
 
 Offline behaviour of the real listeners (the SDK memory cache is used; cache-only snapshots are hidden, so an offline reload shows loading states, not stale lists); persistence of lists across reloads; a session-expiry banner (needs PP-1 token behaviour); the idempotency key for Save; CORS and index behaviour are unverified without a staging placement.
+
+## 18. The port into the platform repository (phase 3, 22.12.2026)
+
+Status: code and emulator tests done on a feature branch; **nothing is merged, deployed or switched on**. Sources: owner decisions of 22.12.2026 (PP-1 on a staging project first, PP-3 API-only writes, PP-4 account `vynogradskyi`, PP-6 pop-up widget), `docs/04` sections 5 to 6, `docs/09-go-live-runbook.md` (the ordered manual and devops steps).
+
+### 18.1 Branches and commits
+
+| Repository | Branch | Base | Notes |
+|---|---|---|---|
+| `vynogradskyi/platform` (private, HTTPS remote) | `feat/futsal-app` | `origin/codex/platform-foundation` (the platform's default branch) `9e6328b` | five feature commits plus the review-fix commit; docs in `docs/futsal.md`. The platform's `main` equivalent is never pushed to |
+| this repository | `feat/phase-3-platform-port` | `main` | gate records and phase renaming, backend changes for the port, `tools/port-to-platform.mjs`, docs 08 and 09 |
+
+### 18.2 What went where
+
+`tools/port-to-platform.mjs --out <platform checkout>` copies files and rewrites imports to the platform's NodeNext form (`./x.js`); `--check` shows drift. Destinations (platform repository):
+
+| From here | To there |
+|---|---|
+| `backend/src/**` (handlers, `Store`, `MemoryStore`, `FirestoreStore`, `http.ts`, `telegram.ts`, limiter, sanitiser) | `api/src/futsal/**` |
+| `src/contract/{schemas,routes,fixtures}.ts` | `api/src/futsal/contract/` |
+| `src/core/ports/**`, `src/core/config.ts`, `src/core/teams/{roles,permissions,guards,quotas,invitations,ids,validate,sanitize,preview,config}.ts` | `api/src/futsal/core/` (a generated `teams/index.ts` exports only the server-side parts) |
+| `backend/firestore.rules` | the block `>>> futsal ... <<< futsal` of the platform `firestore.rules`, every function name prefixed `futsal` (no collision with the todo functions `memberPath` and the like) |
+| `docs/contract/contract.json` | `docs/futsal-contract.json` |
+| tests: store and API suites, unit, rules (`tests/backend`, `tests/support`, `tests/rules`, `tests/unit/teams`, `tests/unit/sanitize.test.ts`) | `api/tests/futsal/**` (logic and suites) and `tests/futsal/rules/**` (Rules tests); `*.emu.test.ts` becomes `*.emulator.test.ts` (the platform's naming), `demo-futsal` becomes `demo-platform`, the rules file is the platform's whole `firestore.rules` |
+| `backend/src/store/emulator.ts`, `telegramSign.ts`, `fakeTokens.ts` | `api/tests/futsal/support/` (test support never ships in `src`) |
+
+Hand-written only in the platform: `api/src/futsal/platform/{routes,config,runtime}.ts` (Hono glue, environment, Node clock, random source, hash and the custom-token minter), the wiring in `api/src/app.ts` and `server.ts`, `scripts/futsal-admin*.ts`, the policy change in `api/src/shared/policy.ts`, `storage.rules` schema list, the CI steps, `docs/futsal.md`, and their tests (`api/tests/futsal/platform/*`, `tests/futsal-admin*.ts`, `tests/futsal/rules/crossapp.emulator.test.ts`).
+
+### 18.3 Port deltas (what is different from the phase 2 staging code)
+
+1. **ACL record written with the account.** docs/08 12a said the platform writes `access/{uid}`; now `findOrCreateUser` writes `access/{uid}` = `{enabled: true, globalRole: 'user', email: '', apps: {futsal: 'viewer'}}` in the SAME transaction that creates the account, and login refuses a missing, disabled or futsal-less record (`forbidden`). Reason: a platform separate from the app would leave a window with an account that cannot pass the Rules gate. The Admin is `apps.futsal == 'editor'` plus `users/{uid}.isAdmin`, both set only by `futsal:admin grant`.
+2. **First Admin is four documents, not two** (docs/04 6.6 said `telegramIndex` and `access`): the handlers also need `profiles/{uid}` and `users/{uid}`; without them a login would create a second account. New owner command `npm run futsal:admin -- grant|demote|disable|enable` (dry run by default, `--apply`, always `--allow-project` for a cloud project, last-Admin protection, no ids in the output). Extra over the plan: `disable`/`enable` (the N11 kill switch) and `demote`.
+3. **`FirestoreStore` takes a `Firestore` instance** (the platform's), and creates no app and reads no credentials. The demo-project and loopback guard moved to `EmulatorStore` (tests only).
+4. **Policy.** `futsal` is a third `APP_IDS` entry with provider `custom`; `identityAllowed('futsal')` needs the claim, the `u_` uid and no e-mail; `roleFor(.., 'futsal')` never honours `globalRole: 'admin'` (N4). `knownApp()` in the Rules deliberately still lists only `familyTree` and `todo`, so the generic envelope path and the admin shortcut never apply to futsal. `validAccess` (Firestore) and the schema list (Storage) accept `apps.futsal`.
+5. **HTTP layer.** New prefix `/v1/futsal` with its own flag (`FUTSAL_API_ENABLED`, off), bot token from `FUTSAL_BOT_TOKEN` (Secret Manager), exact https origins from `FUTSAL_ORIGINS`, CORS (GET, POST, PATCH, DELETE; Authorization, Content-Type), 405 guard exemption, a per-IP limit of 300 a minute in front of the per-route limits of the logic, a 256 KiB body limit. The Telegram bot token and the synthetic test token are refused by the config check. **A failing ACL read or token check is 503, never 403**: the client treats `forbidden` on the session read as signed out.
+6. **No composite index.** The only query with a `where` plus an `orderBy` (the audit list) is now sorted in memory; the tactic list and the quota counts use two equality queries (shared, own) instead of reading the whole collection. `firestore.indexes.json` is unchanged. The emulator does not enforce indexes: staging must confirm it (section 17.3).
+7. **`previewOf`** moved to `src/core/teams/preview.ts` (the server needs it without the client mapping code).
+8. **Custom-token claims.** `createCustomToken(uid, {futsal: true})` only. Verified on the Auth emulator: the ID token carries `firebase.sign_in_provider == 'custom'`, `futsal == true`, the opaque uid and no e-mail.
+9. **CI.** The platform runs its checks on every push (`.github/workflows/checks.yml`); three emulator steps were added. This repository still has no workflow (owner rule until 1 January 2027); the push of the platform feature branch starts the platform's own checks run (a few minutes of the platform repository's Actions quota).
+
+### 18.4 Test results (22.12.2026, local, emulators on `demo-platform`, synthetic data)
+
+| Suite | Where | Result |
+|---|---|---|
+| `npm run check` (typecheck, lint, 770 unit tests, three builds, size) | this repository | pass; `size-limit` 92.2 KB guest, 65.3 KB phase 2 chunks |
+| `npm run test:emu` (Rules, store, API over Firestore, client adapters against the real Rules) | this repository | pass, 146 tests |
+| `npm run test:e2e:p2` (Chromium and WebKit, fake backend) | this repository | pass, 214 tests |
+| `npm run check` (platform typecheck + 337 unit tests) | platform | pass |
+| `npm run api:test` (API unit 851 tests + Firestore emulator) | platform | pass |
+| `npm run test:rules` (existing family tree, todo, Storage) | platform | pass, 110 tests: no regression |
+| `npm run test:futsal` (store and API suites over Firestore: 104; Rules: isolation matrix, negative tests, live revocation, cross-app: 38) | platform | pass |
+| `npm run test:futsal-auth` (real Admin SDK: Telegram payload to custom token to Auth emulator to ID token to the API; password and claim-less tokens refused) | platform | pass |
+| `npm run test:futsal-admin` (the owner command, 8 tests) | platform | pass |
+
+Not exercised by any test: a real Telegram login (widget, bot, `/setdomain`), a real Firebase project (Rules billing, indexes, IAM `signBlob`, Secret Manager), Cloud Run, CORS from a real browser, the production Firestore service's behaviour of open listeners. Those are the staging checks of `docs/09`.
+
+### 18.5 Risks and open points
+
+- **Scale limits** (reviewer findings, accepted for staging, documented in the platform `docs/futsal.md`): the quota counts lock a range inside the save transaction; invitations and audit records are not pruned and several paths read them all; a big team delete walks the subcollections document by document. Fix before many large teams: counters on the team document, pruning, `BulkWriter`.
+- **Replay of a login payload** inside its 5 minutes (no one-time record); only the pop-up widget is allowed (PP-6); the redirect mode needs the `state` parameter first (17.6, option b) and is not built.
+- **Strict Telegram field list**: a field Telegram adds later would make logins fail with `invalid` until `telegram.ts` is relaxed.
+- **Client address and proxy hops**: `TRUSTED_PROXY_HOPS` is shared with the other APIs; verify it for the real path in staging (rate limits are per user and per client address).
+- **Idempotency key** (17.9 item 10) is still the owner's decision before PRODUCTION; staging may run without it.
+- **Open listeners** (12a, 17.4) behave as measured on the emulator; staging must confirm them on the real service.
+- **Admin consistency**: `access.apps.futsal` and `users.isAdmin` must agree; only the command changes them.
+- **Costs** (each needs the owner's go; none is switched on): a Blaze staging project, Secret Manager, IAM `serviceAccountTokenCreator` on the API's service account, Cloud Run requests, Firestore reads (the Rules gate reads up to four documents per client read), optional backups or PITR (OQ-D3).
