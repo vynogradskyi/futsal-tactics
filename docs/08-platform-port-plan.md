@@ -40,8 +40,8 @@ Restated from docs/04 section 13.1. None of these is approved; nothing in this s
 | **PP-4** which GitHub account owns the private `platform` repo | any branch or PR in `platform` |
 | **PP-5** deploy mode (manual is the working assumption) | any workflow; hosting deploys of a phase 2 build |
 | **PP-6** Telegram front end (browser login widget or mini app) | the real login UI; the widget code stays behind `VITE_TELEGRAM_REAL=1` and is off |
-| **OQ-D3** backup and point-in-time-recovery check of live Firestore | the retention wording and the phase 3 release (photos); not phase 2 staging |
-| OQ-9 legal check on photographing minors | phase 3 photos (not touched here) |
+| **OQ-D3** backup and point-in-time-recovery check of live Firestore | the retention wording and the phase 4 release (photos); not phase 2 staging |
+| OQ-9 legal check on photographing minors | phase 4 photos (not touched here) |
 
 ## 4. Emulator procedure (verified 22.12.2026, macOS, Apple Silicon)
 
@@ -138,7 +138,7 @@ All items open; each is the owner's decision, not the developer's.
 5. All tests green: `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2`, `npm run test:emu`, with the negative tests of docs/04 6.7 (N1 to N16, N41, N42, N44) among them.
 6. The first Admin is bootstrapped by the owner by hand (docs/04 6.6); no file in this repository creates an Admin.
 7. CSP and the SPA fallback of `firebase.json` are reviewed with devops. The live `firebase.json` is NOT changed by this staging work; the exact change for a real deploy (section 13.5) is: a rewrite of the account paths to `/index.html`, `connect-src` for the API origin and the Firebase endpoints, and, only if PP-6 picks the widget, `script-src`/`frame-src` for Telegram.
-8. OQ-D3 answered before any photo ships (phase 3); OQ-9 answered before the photos release.
+8. OQ-D3 answered before any photo ships (phase 4); OQ-9 answered before the photos release.
 9. Rollback is written down: hosting rollback does not undo rules, indexes or API (sdlc/project.md "Release").
 10. Deploy mode PP-5 decided; the deploy itself is a separate "go" in the chat.
 

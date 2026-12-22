@@ -21,25 +21,27 @@ Change log of this file:
 - IDs: `EPIC-NNN`, `STORY-NNN`, `BUG-NNN`; independent numbering, never reused. No bugs yet.
 - Status: Backlog, Ready, In progress, On review, Done (the full role list also has "Needs clarification" and "Postponed by owner"; none used yet).
 - Priority: the owner has not set priorities, so the official value is "Not defined". Column "PM" is my proposal only (P0 blocker for the product idea, P1 core, P2 important, P3 nice).
-- Phase (docs/01 6c): 1 board, recording, themes, GIF; 2 login, teams, roles, library, comments; 3 roster, squads, photos, stickers; v1 after launch; Later not planned.
+- Phase (docs/01 6c): 1 board, recording, themes, GIF; 2 login, teams, roles, library, comments (built locally against the fake backend and the emulator); 3 platform port, staging and go-live of login and teams; 4 roster, squads, photos, stickers (renumbered 22.12.2026: this was phase 3); v1 after launch; Later not planned.
 - AC style: Given/When/Then, short. "QA?" = the AC still has to be reviewed with `qa-tester`. `AC-S<nnn>-*` IDs refer to docs/03 section 5; QA aligns any `[pending C-..]` markers with docs/01 section 7a.
 - Device and language for every UI AC: phone 360x640 and desktop 1280x720, English; extra languages and devices only where stated.
 
-## Open gates (deliberately NOT decided by decisions 16 and 19; they block the stories named)
+## Open gates (table updated 22.12.2026 after the owner's "approve all defaults" confirming the sessions of 21.12.2026; closed gates stay listed with their date)
 
-| Gate | Meaning | Blocks |
-|---|---|---|
-| PP-1 | Platform decision pending owner (docs/01 10.5) | EPIC-005, 006, 007, 008, 009 server side; STORY-095..097 |
-| OQ-11 | Product name | repo name, domain, bot name: STORY-095, 097, 040 |
-| PP-4 | Which GitHub account owns the new repo | STORY-095 |
-| PP-5 | Deploy mode | STORY-097 |
-| PP-3 | Write path (client to Firestore vs through API). Still OPEN, awaiting the owner. Recommendation from devops, developer and architect proposal: API-only writes | STORY-090, 057, 064, 067 (design of data access) |
-| (decision) | Owner approves the delivery path to devices (STORY-132) and the GIF go/no-go and any quality-reducing GIF fallback (STORY-125, 035) | STORY-124, 126, 131, 088; STORY-035 fallbacks |
-| PP-6 | Telegram front end (browser login vs mini app) | STORY-040, 041 |
-| (information, not a decision) | Owner approves the final preset drawings (STORY-110) and names the two Tier-1 iPad models later (STORY-122) | STORY-110, STORY-122 |
-| PP-2 | Guest read path; formally open, not needed (no public viewing) | none |
-| OQ-D3 | Check live Firestore backups and point-in-time recovery | STORY-082, and so the phase 3 release |
-| OQ-9 | Legal check on minors' photos before phase 3 ships | STORY-083, release of EPIC-009 |
+| Gate | Meaning | Status | Blocks / unblocks |
+|---|---|---|---|
+| PP-1 | Changes to the shared platform repo (rules, API, Secret Manager) | CLOSED, approved 22.12.2026, on a STAGING project first; nothing to the production platform without a separate owner go | Unblocks the phase 3 port into the platform repo and staging work (EPIC-005, 006, 007, 008, 012 server side; STORY-095..097 as far as PP-4 and PP-5 allow). Production changes still need a separate go |
+| PP-3 | Write path | CLOSED, approved 22.12.2026: API-only writes (clients read through Firestore Rules, every write goes through `platform-api`) | Unblocks STORY-090, 057, 064, 067 (design of data access); the PP-3-alt clauses in the Rules stay a commented block |
+| PP-4 | GitHub account that owns the private `platform` repo | CLOSED, approved 22.12.2026: `vynogradskyi` | Unblocks branching and PRs in `platform` (phase 3), STORY-095 |
+| PP-6 | Telegram front end | CLOSED, approved 22.12.2026: Telegram pop-up (callback) widget; redirect mode only with a `state` parameter (option b of docs/08 17.6) | Unblocks the real widget on staging (STORY-040, 041); the real bot still needs OQ-11 |
+| OQ-D3 | Check live Firestore backups and point-in-time recovery | PENDING DEVOPS RESULT: the owner asked devops to run the check (22.12.2026) | STORY-082, and so the phase 4 release (photos) |
+| PP-5 | Deploy mode | OPEN | STORY-097; the real deploy of the app |
+| OQ-9 | Legal check on minors' photos before phase 4 ships | OPEN | STORY-083, release of EPIC-009 (phase 4) |
+| OQ-11 | Product name | OPEN | Blocks the real bot name (and the repo name, GIF credit text: STORY-095, 097, 040); does not block staging with a test bot name |
+| PP-2 | Guest read path; formally open, not needed (no public viewing) | OPEN, not needed | none |
+| (decision) | Owner approves the delivery path to devices (STORY-132) and the GIF go/no-go and any quality-reducing GIF fallback (STORY-125, 035) | OPEN | STORY-124, 126, 131, 088; STORY-035 fallbacks |
+| (information, not a decision) | Owner approves the final preset drawings (STORY-110) and names the two Tier-1 iPad models later (STORY-122) | OPEN | STORY-110, STORY-122 |
+
+Phases (owner, 22.12.2026): 1 guest board (live); 2 login, teams, library and comments built locally against the fake backend and the emulator; 3 platform port, staging and go-live of login and teams (backend port into the platform repo, staging project, real Telegram login, teams go live); 4 roster, squads, photos, stickers (the former "phase 3"; gates OQ-9 and OQ-D3).
 
 ### Phase 2 local implementation status (legend, PM, 22.12.2026)
 
@@ -47,10 +49,10 @@ Phase 2 is built against the fake backend and the local emulator only; no gate i
 
 - `Implemented locally (fake backend), gated by <gate>`: code, tests and UI exist and pass locally (fake adapter or emulator, synthetic data). Nothing is deployed and no real Telegram, Firebase project or platform is used. Not "Done": QA and the owner still check it, and the gate still blocks release.
 - `Partly implemented locally, gated by <gate>; missing: <what>`: for example backend and rules done, UI not yet.
-- `Blocked by gate <gate>`: nothing useful can be built or checked locally (real Telegram widget PP-6, real session tokens and shared rate-limit store PP-1, deploy PP-5, backups OQ-D3, photos OQ-9).
+- `Blocked by gate <gate>`: nothing useful can be built or checked locally (since 22.12.2026: PP-1, PP-3, PP-4 and PP-6 are approved, so real Telegram widget, real session tokens and the shared rate-limit store wait for the phase 3 port and staging, not for a decision; PP-1 covers staging only; still open: deploy PP-5, the real bot name OQ-11, backups OQ-D3 pending devops, photos OQ-9).
 - "Done" / "Closed" stays reserved for work that passed QA in a stated environment.
 
-Proposed assignment (developer confirms against real evidence before editing a story): locally implementable are STORY-041, 042, 045..056, 057..061, 064 (domain, handlers, rules, emulator isolation tests). Partly: STORY-040 (verifier and fake DevLogin done; real widget off, PP-6, OQ-11), STORY-043 (account deletion needs STORY-080). Blocked: STORY-095..097, 082, 083, phase 3 stories. Rulings: see sdlc/rules.md, "PM-confirmed phase 2 rulings (22.12.2026)".
+Proposed assignment (developer confirms against real evidence before editing a story): locally implementable are STORY-041, 042, 045..056, 057..061, 064 (domain, handlers, rules, emulator isolation tests). Partly: STORY-040 (verifier and fake DevLogin done; real widget off, PP-6, OQ-11), STORY-043 (account deletion needs STORY-080). Blocked: STORY-095..097, 082, 083, phase 4 stories. Rulings: see sdlc/rules.md, "PM-confirmed phase 2 rulings (22.12.2026)".
 
 Everything else in docs/01 section 10 is Decided = default (decisions 16 and 19), including presets (OQ-P1..P12), iPad (OQ-I1..I5) and comment deletion (OQ-R7b). Full court stays true to scale; spare-pieces tray is not built in MVP.
 
@@ -62,25 +64,25 @@ Everything else in docs/01 section 10 is Decided = default (decisions 16 and 19)
 | EPIC-002 Settings and themes | 1 | P1 | EPIC-001 | none |
 | EPIC-003 Recording and steps | 1 | P0 | EPIC-001 | none |
 | EPIC-004 Playback and GIF | 1 | P0 | EPIC-003 | none (spike first) |
-| EPIC-005 Login and profile | 2 | P1 | EPIC-013 | PP-1, PP-6, OQ-11 |
-| EPIC-006 Teams and roles | 2 | P1 | EPIC-005 | PP-1, PP-3 |
-| EPIC-007 Tactic library | 2 | P1 | EPIC-006, 003 | PP-3 |
-| EPIC-008 Comments | 2 | P2 | EPIC-007 | none beyond PP-1 |
-| EPIC-009 Roster, squads, photos, stickers | 3 | P2 | EPIC-006, 007 | OQ-9, OQ-D3 |
-| EPIC-010 Privacy and data deletion | 2-3 | P1 | EPIC-006 | OQ-D3, OQ-9 |
+| EPIC-005 Login and profile | 2 (go-live 3) | P1 | EPIC-013 | OQ-11 (real bot name); PP-1, PP-6 approved 22.12.2026 |
+| EPIC-006 Teams and roles | 2 (go-live 3) | P1 | EPIC-005 | none open (PP-1, PP-3 approved 22.12.2026) |
+| EPIC-007 Tactic library | 2 (go-live 3) | P1 | EPIC-006, 003 | none open (PP-3 approved 22.12.2026) |
+| EPIC-008 Comments | 2 (go-live 3) | P2 | EPIC-007 | none |
+| EPIC-009 Roster, squads, photos, stickers | 4 | P2 | EPIC-006, 007 | OQ-9, OQ-D3 |
+| EPIC-010 Privacy and data deletion | 2-4 | P1 | EPIC-006 | OQ-D3, OQ-9 |
 | EPIC-011 Quality (a11y, i18n, performance) | 1-2 | P1 | all UI | none |
-| EPIC-012 Platform, security, limits | 2 | P1 | PP-1 | PP-1, PP-3 |
-| EPIC-013 DevOps, CI, observability | 1-2 | P1 | none for local part | PP-4, PP-5, OQ-11 |
+| EPIC-012 Platform, security, limits | 2-3 | P1 | PP-1 | none open (PP-1, PP-3 approved 22.12.2026; production changes need a separate owner go) |
+| EPIC-013 DevOps, CI, observability | 1-3 | P1 | none for local part | PP-5, OQ-11 (PP-4 approved 22.12.2026) |
 | EPIC-014 Shell, states, later ideas | 1, Later | P2 | EPIC-001 | none |
 | EPIC-015 Preset positions | 1 | P1 | STORY-007, 008 | none (owner approves drawings) |
 | EPIC-016 iPad and tablet quality | 1-2 (Tier 1) | P1 | EPIC-001, 004 | none (models named later) |
-| EPIC-017 Sprint 0 and spikes (SP-0..SP-8) | 0-2 (some later) | P0 | none | owner approval of the delivery path (STORY-132); PP-6, PP-1, PP-3 for SP-4..SP-6 |
+| EPIC-017 Sprint 0 and spikes (SP-0..SP-8) | 0-2 (some later) | P0 | none | owner approval of the delivery path (STORY-132); PP-6, PP-1, PP-3 for SP-4..SP-6 now approved (22.12.2026) |
 
 ## Sprints 0 to 3 (decision 22; thin vertical slice, no external gates)
 
 Source: the developer's plan, `docs/05-dev-grooming.md` section 8. Hours are rough and assume about 45 h per sprint with one developer; the developer's weekly capacity is NOT confirmed by the owner. "Ready" is not a command to start; the owner starts each sprint.
 
-Goal of sprints 0 to 3: a guest drags pieces on a true-to-scale full court, records steps, plays them and downloads a GIF, on the iPhone 17 Pro and the 10.5-inch iPad. Remote repository is not created (gated by PP-4, OQ-11).
+Goal of sprints 0 to 3: a guest drags pieces on a true-to-scale full court, records steps, plays them and downloads a GIF, on the iPhone 17 Pro and the 10.5-inch iPad. Remote repository is not created (gated by PP-4, OQ-11; PP-4 approved 22.12.2026, the repository was created 21.12.2026).
 
 | Sprint | Content | About |
 |---|---|---|
@@ -284,10 +286,10 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - `src/core/color.ts` gains `hexToLab` and `deltaE2000` / `deltaE2000Lab` (CIEDE2000, checked against twelve published Sharma, Wu and Dalal test pairs). `src/core/palette.ts` holds the ten side colours, the default goalkeeper blues, the eight ordered ball candidates and `deriveBall(colors)`. `Look.colors` (Side 1, Side 2, goalkeeper or null for the theme default) is the single source of colours; `buildScene` takes `colors` and derives the ball itself (the old `ballColor`, `side1Color`, `gkColor` inputs are gone), so board, thumbnails and the GIF job cannot disagree. Colours are persisted in `board.look.colors` and re-validated on load (palette only, Side 2 never equals Side 1).
 - Settings now has a "Colours" section with the read-only line "Ball: white. It is chosen automatically ..." (live region) and the "Ball check" strip: Side 1, Side 2, ball and both goalkeepers on a Wood, a White and a Blue board, drawn with the real piece renderer (`BallCheck`). There is no control for the ball colour. The pattern cue (pentagon, seams, patches), 60 % size, no number and always-on-top were already in place and are now tested. Choosing side colours is STORY-014.
 - Tests: `tests/unit/ball.test.ts` (CIEDE2000 against the published pairs and against an independent oracle written in the test; the exhaustive 990 combinations of Side 1 x Side 2 x goalkeeper (default or ten colours), also with the effective goalkeeper colour of each of the three themes, at least 25 from every player fill; properties for palette and for arbitrary hex colours (never equal to a player fill); default white ball and yellow Side 2; ball scene: pattern, no number, 60 %, last) and e2e `colors.spec.ts` (AC-S010-3, AC-S010-4, Ball check on three boards, no ball control). Commands: `npm run check`, `npm run test:e2e`.
-- Not done: the designer's alignment of the DS 2.5 text ("Ball check" wording, selectable ball colour wording) is a designer task; the Photos and Stickers cue (AC-S010-5) belongs to phase 3.
+- Not done: the designer's alignment of the DS 2.5 text ("Ball check" wording, selectable ball colour wording) is a designer task; the Photos and Stickers cue (AC-S010-5) belongs to phase 4.
 
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
-- Pass: AC-S010-1 (exhaustive 990 combinations with an independent CIEDE2000 oracle), -2 (live ball shift with a message), -3 (pattern, 60%, no number, last), -4 (white ball, yellow Side 2); no ball control exists. AC-S010-5 belongs to phase 3. Residual stale DS sentence at docs/02 line 405 ("selectable ball colours") is a designer task (N-17), not a product defect.
+- Pass: AC-S010-1 (exhaustive 990 combinations with an independent CIEDE2000 oracle), -2 (live ball shift with a message), -3 (pattern, 60%, no number, last), -4 (white ball, yellow Side 2); no ball control exists. AC-S010-5 belongs to phase 4. Residual stale DS sentence at docs/02 line 405 ("selectable ball colours") is a designer task (N-17), not a product defect.
 
 ### STORY-011 Guest local persistence
 Req A10. Phase 1. PM P2. Status Done. Depends STORY-007.
@@ -322,7 +324,7 @@ Req B-settings, decision 12. Phase 1. PM P1. Status Done. Depends STORY-001.
 As a user I want a gear button that opens one Settings menu so that all appearance options are in one place.
 AC:
 - Given board, playback or tactic detail, when I tap the gear, then Settings opens (phone: sheet, desktop: panel) and closes with Esc or outside tap.
-- It lists: side colours, GK colour, ball colour (read-only derived), labels, theme, piece style (Discs now; Photos and Stickers appear in phase 3 only if available).
+- It lists: side colours, GK colour, ball colour (read-only derived), labels, theme, piece style (Discs now; Photos and Stickers appear in phase 4 only if available).
 - Colour and theme controls are not elsewhere on the board.
 Design: DS 8.13; [settings panel].
 
@@ -634,7 +636,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Delta frames (only the changed rectangle, transparent index elsewhere) and a palette of exact frequent colours plus median cut make size small; the worst case is many pieces moving at once on the Wood plank texture and has not been measured yet.
 
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
-- Pass on the automatable ACs: no quality-reducing fallback exists or is switched on: `config.gif` fixes 640 x 378 and 10 fps, the pipeline has no scaling, frame skipping or step cap, and the main-thread fallback runs the same pipeline (NEW e2e decodes a fallback GIF: 640 x 378, 1 + 11n frames, exact delays; NEW unit asserts the constants); bundled Latin and Cyrillic fonts; the frame is drawn by the same `buildScene` as the board. Desktop numbers (Chromium, WebKit): 30 steps one piece 0.4 to 0.55 MB under 1 s; B2 (30 steps, 4 pieces moving, Blue) 1.95 MB in 1.7 to 2.2 s; 39 steps one piece 549 to 558 KB; worst case (39 steps, all 11 pieces moving every step) 6.4 to 6.6 MB in 1.9 to 2.7 s. B3 (Half) and B4 (photos, phase 3) are not measured. Status unchanged: the device verdict, the go or no-go and the B1 to B4 matrix on the iPad and iPhone are the owner's (STORY-125).
+- Pass on the automatable ACs: no quality-reducing fallback exists or is switched on: `config.gif` fixes 640 x 378 and 10 fps, the pipeline has no scaling, frame skipping or step cap, and the main-thread fallback runs the same pipeline (NEW e2e decodes a fallback GIF: 640 x 378, 1 + 11n frames, exact delays; NEW unit asserts the constants); bundled Latin and Cyrillic fonts; the frame is drawn by the same `buildScene` as the board. Desktop numbers (Chromium, WebKit): 30 steps one piece 0.4 to 0.55 MB under 1 s; B2 (30 steps, 4 pieces moving, Blue) 1.95 MB in 1.7 to 2.2 s; 39 steps one piece 549 to 558 KB; worst case (39 steps, all 11 pieces moving every step) 6.4 to 6.6 MB in 1.9 to 2.7 s. B3 (Half) and B4 (photos, phase 4) are not measured. Status unchanged: the device verdict, the go or no-go and the B1 to B4 matrix on the iPad and iPhone are the owner's (STORY-125).
 
 ### STORY-035 GIF generation
 Req D3. Phase 1. PM P0. Status On review (device verification pending). Depends STORY-034 (STORY-125 result), STORY-031. Order: 035, then 037, then 036. Splits 035-A (frame render), 035-B (Worker and encoder), 035-C (limits and message).
@@ -654,7 +656,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - 035-B frame renderer and pipeline: the same `buildScene` as the board painted with the Canvas2D painter (`src/render/canvas/paintScene.ts`), one 640 x 378 frame for Full and Half (640 x 320 court area, 2:1, plus a 58 px caption strip with `i/n Title`, empty when the step has no title, the description never drawn, and a credit line from `config.gif.credit`); frame delays from the shared `frameSchedule` (1 + 11n frames at 10 fps, delays sum exactly to 0.5 s + 1.5 s x n). Runs in a module Worker with `OffscreenCanvas`; if that is unavailable or fails to start, the same pipeline runs on the main thread one frame per task (built in the same task as the ADR asks).
 - 035-C length guard: "Animation N of 60 seconds" indicator, 39 steps enable the button, 40 disable it and show the real total (60.5 s) with the message of the story, undo or merge back re-enables it.
 - Tests: `tests/unit/gif.test.ts` (LZW with table resets, decode of every frame, deltas, merging, determinism AC-S035-8, property test on random animations), `tests/unit/timeline.test.ts` (schedule), `tests/e2e/gif.spec.ts` (AC-S035-1..6, 11, Worker used, file name generic).
-- NOT done and why: bundled Latin and Cyrillic fonts (`FONT_STACK` is `system-ui`, so AC-S035-8 determinism holds on one machine only, and Cyrillic relies on system fonts; needs a font subset chosen with the designer), golden frames per theme and view (AC-S035-7, with the designer's baseline), RTL titles (AC-S035-9), "with photos" (phase 3), half-court GIF is rendered through the same path but has no e2e.
+- NOT done and why: bundled Latin and Cyrillic fonts (`FONT_STACK` is `system-ui`, so AC-S035-8 determinism holds on one machine only, and Cyrillic relies on system fonts; needs a font subset chosen with the designer), golden frames per theme and view (AC-S035-7, with the designer's baseline), RTL titles (AC-S035-9), "with photos" (phase 4), half-court GIF is rendered through the same path but has no e2e.
 - Bundled caption font (developer, 21.12.2026, BD-19): Inter Bold (SIL OFL 1.1), Latin 24 KB plus Cyrillic 8 KB woff2 (32 KB), copied from the `@fontsource/inter` 5.3.2 package into `src/gif/fonts/` with the licence (`OFL-Inter.txt`, `README.md`). `src/gif/fonts.ts` loads them with `FontFace` into the Worker scope (or `document` on the main-thread fallback) from same-origin URLs; they are emitted by Vite as hashed assets, so the service worker precaches them, they are NOT in the initial JS bundle (`npm run size`: 88.1 KB gzip of 200) and there is no runtime download from anyone else. Load failure or a 3 s timeout (`config.gif.fontLoadMs`) falls back to the system stack: an export never fails because of the font. Caption and credit use it (`GIF_FONT_STACK`); the piece numbers on the court keep the system font. Latin Extended is not bundled (+36 KB; see `sdlc/rules.md`). Test: e2e AC-S035-12 (Cyrillic and Latin title, same-origin woff2 requests, both files in the precache). Determinism across machines for caption glyphs now holds for Latin and Cyrillic; not verified on a real iPad (Safari support of `FontFace` in a Worker is a device check, the fallback covers it).
 
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
@@ -701,20 +703,20 @@ Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless 
 # EPIC-005 Login and profile (phase 2)
 
 ### STORY-040 Telegram login
-Req E1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 and PP-6; missing: the real Telegram widget is written and parameter-tested but off (PP-6, OQ-11), real session tokens (PP-1). Depends STORY-094, PP-1, PP-6.
+Req E1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by the phase 3 port and go-live (PP-1 and PP-6 approved 22.12.2026) and OQ-11 for the real bot; missing: the real Telegram widget is written and parameter-tested but off (switched on in phase 3 staging with a test bot name; the real bot needs OQ-11), real session tokens (platform, PP-1 staging first). Depends STORY-094, PP-1, PP-6.
 As a user I want to log in with Telegram so that I can belong to a team.
 AC:
 - Given the Login button, then Telegram login completes and the server verifies the signature before issuing a session (docs/03 AC-S040-*).
 - A wrong or expired signature is rejected with a clear message.
 - No password is ever asked.
-Design: DS 8.6; [s-login]. Gate: PP-1, PP-6, OQ-11 (bot name).
+Design: DS 8.6; [s-login]. Gate: OQ-11 (bot name; PP-1 and PP-6 approved 22.12.2026).
 
 Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-2-foundation`; fake backend, synthetic people, Chromium and WebKit emulation on the Mac; no real Telegram):
 - Login screen as a dialog over the guest board (`LoginDialog`), the account code is fetched only after Log in, after a login on this device or on an account path (`AccountGate`); the guest board makes exactly the phase 1 requests. The "Local test login" persona picker (fake builds only, labelled) signs a payload with the synthetic bot token and goes through the same `signInWithTelegram` as the widget, so the real verifier runs; a tampered or stale payload gives one generic `invalid` (unit test). No password field exists. The real widget (`TelegramWidget.tsx`, `widgetParams.ts`) is behind `VITE_TELEGRAM_REAL=1` plus a bot name and is absent from every build today; tests grep the fake build for the script URL and build once with the flag as a control.
 - Tests: `tests/e2e-p2/login.spec.ts` (AC-PERF-4 / AC-S040-10 zero account requests for a guest, AC-S040-1, AC-S040-10), `tests/unit/phase2/fakeAdapters.test.ts` (AC-S040-9 tampered and stale payloads), `widgetParams.test.ts`, `tests/unit/offBuild.test.ts`. Not verifiable here: AC-S040-1 on real Telegram, the in-app browsers (Tier 1 devices), TG-* with a real bot.
 
 ### STORY-041 Login does not lose the board
-Req E2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-6 (the real widget path). Depends STORY-040, STORY-011.
+Req E2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-6 approved 22.12.2026: the real widget path). Depends STORY-040, STORY-011.
 AC: Given a login started from the board (e.g. on Save), then after login the same board, recording and view return (docs/03 AC-S041-*).
 Design: DS 8.8.
 
@@ -724,13 +726,13 @@ Result of implementation and verification (developer, 22.12.2026, branch `feat/p
 Slice 7 evidence (developer, 22.12.2026): AC-S041-3 Save as a guest opens login over the unchanged board, and after login the Save dialog is open with the recording intact; a cancelled login leaves the board as it was (tests/e2e-p2/library.spec.ts).
 
 ### STORY-042 Session and logout
-Req E3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1; missing: the expiry banner and logout in one tab ending the others (they need the platform's token behaviour). Depends STORY-040.
+Req E3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by the phase 3 port (PP-1 approved 22.12.2026); missing: the expiry banner and logout in one tab ending the others (they need the platform's token behaviour). Depends STORY-040.
 AC: Given logout, then the session ends on the device and personal data cached locally is cleared; guest board stays (docs/03 AC-S042-*).
 
 Result of implementation and verification (developer, 22.12.2026; fake backend; Chromium and WebKit emulation): AC-S042-1 logout (menu or Profile) returns to the board, keeps the recording, ends every listener of that client (unit test), and typing the address of a protected page asks for login and shows nothing of it; AC-S042-2 a reload keeps the session (marker plus the tab's token), a bad token is dropped; AC-S042-3 after logout a scan of local storage, session storage, Cache Storage and IndexedDB for synthetic names and team names finds nothing (the fake server's own key is the one exclusion, and a control in the same test proves the scan sees names when it is included). Not built: AC-S042-2 second half (the expiry banner) and AC-S042-4 (the fake token is per tab).
 
 ### STORY-043 Profile
-Req E4. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1; missing: account deletion (STORY-080), avatar upload. Depends STORY-040.
+Req E4. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by the phase 3 port (PP-1 approved 22.12.2026); missing: account deletion (STORY-080), avatar upload. Depends STORY-040.
 As a user I want to see and edit my display name and language and delete my account.
 AC: Given the profile, then name (from Telegram, editable), language, my teams and roles are shown; account deletion removes personal data immediately (see STORY-080) (docs/03 AC-S043-*).
 Design: DS 8.7; [s-profile].
@@ -748,7 +750,7 @@ Req I13. Phase 2. PM P1. Status Backlog. Depends STORY-040.
 AC: Given a documented hand-run step, then one account becomes Admin without any UI; to be revisited before production (owner note).
 
 ### STORY-046 Admin: create and rename team
-Req I1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-045.
+Req I1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-045.
 AC: Given the Admin screen, then the Admin creates a team with a unique name (3-40 chars) and renames it; non-Admins get no access and the screen is not offered (QA?).
 Design: DS 8.14; [s-admin].
 
@@ -757,7 +759,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D3 double press on Create team makes one team and no error (in-flight guard); regression test `QA-D3` in tests/e2e-p2/qa-open-defects.spec.ts; Join, Teams and Profile have no horizontal scroll with a 40-character name (QA-D2, same file).
 
 ### STORY-047 Appoint and remove team admin
-Req I12. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-046, STORY-049, STORY-050.
+Req I12. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-046, STORY-049, STORY-050.
 AC (C-07):
 - Given a team, then the Admin creates a single-use, 7-day, revocable team-admin invitation link (same mechanism as STORY-049, role team admin), because the Admin does not know people's Telegram IDs.
 - Given a team with members, then the Admin can also promote an existing member to team admin through a separate PROMOTE call (N-08: accepting a link as an existing member is a no-op and never promotes); several team admins are allowed.
@@ -767,14 +769,14 @@ AC (C-07):
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S047-1 the Admin creates a team-admin link in the console (shown once, Copy, open links with expiry, Revoke) and a new person joins as team admin; the Admin can promote a member; AC-S047-3 a team admin sees no promote, demote or team-admin-link control; AC-S055-5 the creator opening his own team-admin link gets the neutral page; self-promotion by an Admin who is a player: see STORY-055 (e2e). Backend rules and N48 are slice 3/4.
 
 ### STORY-048 Delete team (hard)
-Req I3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the cleanup of roster, photos and stickers (phase 3, STORY-080). Depends STORY-046, STORY-080.
-AC: Given delete, then the Admin must type the team name; deletion is irreversible and removes tactics, comments, invitations and (phase 3) roster, photos and stickers immediately.
+Req I3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026); missing: the cleanup of roster, photos and stickers (phase 4, STORY-080). Depends STORY-046, STORY-080.
+AC: Given delete, then the Admin must type the team name; deletion is irreversible and removes tactics, comments, invitations and (phase 4) roster, photos and stickers immediately.
 Design: [delete team modal].
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S048-1 the dialog shows the team name to type, the irreversibility warning and no digits or counts; Delete permanently stays disabled until the exact name (case-sensitive, trimmed) is typed; Cancel keeps the team (e2e); AC-S048-3 after deletion the team is gone from the console and an unused link of it gives the neutral page; its members are in the no-team state (e2e). Cascade itself: slice 3/4 tests.
 
 ### STORY-049 Invitation links
-Req I3, I4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-046, STORY-040.
+Req I3, I4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-046, STORY-040.
 As a team admin I want to invite a player by a link.
 AC (C-07, C-08):
 - Given create invitation, then a single-use link valid 7 days appears; the team admin sees pending invitations and can revoke one; no reusable link, no pre-adding by name or username.
@@ -786,21 +788,21 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D8 double press on Create link makes one link (in-flight guard); QA-D7 a team admin who leaves or is removed has his pending links revoked in the same transaction, the link is unavailable and not listed (tests/backend/qaOpenDefects.test.ts, passes as a normal test); guest on the join page has no header Log in and sees 'You're invited to join a team' and Open the board (tests/e2e-p2/qa-design.spec.ts).
 
 ### STORY-050 Join via invitation
-Req I5. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-049, STORY-040.
+Req I5. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-049, STORY-040.
 AC: Given an open link, when the user logs in, then the account (if new, created only now, C-09) and the membership are created in one step and they join the team as Player; if already a member, a notice is shown; above the cap of 5 teams, joining is refused with a message.
 Design: DS 8.10.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S050-1 a link shows the team name, a guest logs in, then joins and lands on the team; AC-S050-4 a member opening a link of his own team is told "You're already in ...", nothing changes and the link is not used up (a stranger still joins with it); AC-S050-5 at 5 teams the sixth join shows the cap message with a Your teams button and the link is not used up; AC-S050-6 a person who left joins again only with a new link (e2e). AC-S050-2 (race) is a backend transaction test; AC-S050-7 (in-app browser) is a device check for QA.
 
 ### STORY-051 Team screen and member list
-Req I6. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-050.
+Req I6. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-050.
 AC: Given a member, then they see team name and members; team admins also see invitations and actions; the Admin sees names and member lists only. No Telegram ID, username or numeric ID is shown to anyone (STORY-123).
 Design: DS 8.11; [s-teams].
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S051-1 team name, a role pill with one sentence, members by display name and role word, "(you)"; AC-S051-2 a team admin also sees the invitation panel, remove buttons and the promotion history, a player a read-only view with a lock line; the Admin sees names and lists only in the console; AC-ID-* no Telegram id, username or opaque id in any text or attribute of the team, profile, console and switcher pages (e2e scan).
 
 ### STORY-052 Leave team and remove player
-Req I7. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the roster-entry list in the leave dialog and "also delete my shared tactics" (need tactics and roster, slice 7 and phase 3). Depends STORY-050, STORY-080.
+Req I7. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026); missing: the roster-entry list in the leave dialog and "also delete my shared tactics" (need tactics and roster, slice 7 and phase 4). Depends STORY-050, STORY-080.
 AC (C-28): Given leave or remove, then membership access ends within 5 s including open listeners; disabling an account takes effect within 30 s (API cache); personal data per STORY-080/081; the last team admin cannot leave without a successor. Devops aligns docs/04 to the two numbers.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S052-1 a team admin removes a player after a named confirmation (Cancel keeps him), a player leaves after a confirmation; both end in the no-team state; the removed person opening the team address gets "not found"; the live loss within one tick is the unit test N9; AC-S052-3 the only team admin cannot leave (e2e).
@@ -808,7 +810,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D5 the Leave and Remove dialogs say drafts are deleted immediately and permanently and shared tactics stay as 'Former member' (e2e QA-D5); QA-D7 in STORY-049. Still open: the roster-entry list in the leave dialog.
 
 ### STORY-053 Team switcher
-Req I8. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the library lists that read the active team (slice 7). Depends STORY-050.
+Req I8. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026); missing: the library lists that read the active team (slice 7). Depends STORY-050.
 AC: Given several teams (cap 5), then a switcher in the shell selects the active team; the choice persists; the library shows only that team.
 Design: DS 8.9.
 
@@ -817,7 +819,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D1 opening a tactic of another own team by its address makes that team active, so the chip, Team tactics and Save follow (e2e QA-D1).
 
 ### STORY-054 No-team state
-Req I9, D2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login). Depends STORY-040.
+Req I9, D2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1 approved 22.12.2026). Depends STORY-040.
 AC (C-09, Decided):
 - Given a verified Telegram user with no account and no valid invitation, when they try to log in, then the server refuses with `invitation_required` (HTTP 403), no account, index entry or profile is created (devops N38), and the refusal screen shows the friendly message "ask a team admin for an invitation"; the guest board stays usable. Same response time as for other failures within tolerance (no account probing).
 - Given a former member (left or removed, still has an access record), then the no-team state applies (it exists only for them): the board works as for a guest, the same message is shown, saving to a team is unavailable.
@@ -826,7 +828,7 @@ Design: DS 8.12.
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S054-2 a stranger (no account, no invitation) gets `invitation_required`, the friendly screen ("You are not invited yet", "Nothing was saved: no account was created for you.", Back), no session or token, and the guest board stays usable (e2e); AC-S054-4 the backend store is byte-equal before and after the refusal (unit test, the backend rate-limit part is slice 3), repeated refusals create nothing; AC-S054-1 a former member lands on the no-team page ("You're not in a team yet", "Ask a team admin to invite you", no Create a team) and the board works as for a guest. An Admin who is no member sees the Admin area, not the no-team text. Save to a team being unavailable is checked when Save exists (slice 7).
 
 ### STORY-055 Admin sees no team content (blindness)
-Req I14. Phase 2. PM P0. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-090.
+Req I14. Phase 2. PM P0. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-090.
 AC:
 - Given an Admin without membership, then any attempt to read tactics, drafts, comments, roster, photos or counts is denied by the rules and the UI shows a "no access" modal; covered by isolation tests (STORY-090).
 - Admin self-appointment (Decided = default, decision 20, OQ-D5): given a team-admin invitation, then its creator cannot accept it (the server refuses `usedBy` = creator). Given an Admin who is appointed team admin through ANOTHER person's link, or who is a Player of the team and promotes HIMSELF (decision 21), then he reads that team's tactics by design as a team admin: Admin blindness can be bypassed on purpose. The promotion is audited (who, team, when; visible to the team's team admins), the member list shows him, and the privacy notice (STORY-079) and the roles table state it.
@@ -835,7 +837,7 @@ Design: [no access for Admin modal].
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S055-1/4 an Admin who is no member opening a team address gets the "No access to team tactics" modal (Open Admin, Back to board), no member list or content is drawn, also for an unknown id; AC-S055-9 an Admin who is a player confirms a notice and promotes himself, the team admin sees one history row "... made themselves team admin", a player does not see the history, another team stays closed to him; AC-S046-3 the console never shows content. Emulator isolation tests (slice 4) pass with this slice.
 
 ### STORY-056 Last team admin guard
-Req I2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-047.
+Req I2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-1, PP-3, PP-6 approved 22.12.2026). Depends STORY-047.
 AC (C-27): Given one team admin, then demoting, removing or leaving is refused with an explanation for everyone, including the Admin (an Admin who wants an empty team deletes it, STORY-048); two simultaneous removals of two team admins leave at least one.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S056-1 the last team admin: Leave and Make-player are aria-disabled and the refusal text is written next to them for everyone (team screen and console); a server refusal gets the same text; with a second team admin the control is on again (e2e). The concurrent-removal race is a backend transaction test.
@@ -845,7 +847,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 # EPIC-007 Tactic library (phase 2)
 
 ### STORY-057 Save dialog: draft or shared
-Req F1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-053, STORY-030, PP-3.
+Req F1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Depends STORY-053, STORY-030, PP-3.
 As a player I want to save a recording as a draft (only me) or share it with my team.
 AC:
 - Given Save, then a dialog takes name (up to 60 chars, required), team, and visibility Draft (default) or Shared with team (docs/03 AC-S057-*).
@@ -856,28 +858,28 @@ Design: DS 8.2; [s-save].
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S057-1 the Save dialog (name 1 to 60 with counter and inline error, team, Draft default or Shared); AC-S057-2 a guest is sent to login and the dialog opens with the board intact, no team or Admin-only gets a message and nothing is lost; AC-S057-3 the stored document is read back from the fake store: no from or after, no names, no theme or piece style; a non-digit label is stored with no number and the dialog says how many; AC-S057-4 a double press creates one tactic, offline keeps the dialog and the values, saving again makes one; AC-S057-5 a draft is invisible to another player, the team admin and the Admin (lists and address); AC-S057-6 a half-court tactic reopens as Half. Review fixes (22.12.2026): after a save the button reads 'Saved' and a second press asks 'Save another copy?' (e2e AC-S057-6 in library.spec.ts); a name with invisible or direction characters gets its own message; a generated step title is never stored (unit and e2e now fail if it is). Open: no idempotency key in the contract (a lost answer after a stored save can repeat), tags field hidden (v1). Tests: tests/e2e-p2/library.spec.ts, tests/unit/phase2/tacticMap.test.ts; decisions in sdlc/rules.md, 'Developer decisions, phase 2 slice 7'.
 
 ### STORY-058 My tactics
-Req F2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-057.
+Req F2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Depends STORY-057.
 AC: Given My tactics, then my drafts and shared tactics are listed newest first with a thumbnail rendered by the shared renderer; empty state has a hint (docs/03 AC-S058-*).
 Design: DS 8.3; [s-mine].
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S058-1 own drafts and shared tactics of the active team newest first with a thumbnail from the shared renderer in the viewer's theme, Draft or Team pill, empty state with a hint and a link to the board (e2e). Filter All, Drafts, Shared and search by name in the browser. Review fix: the thumbnail comes from the list answer (`preview`), one read per card, not a second read per card (docs/08, 15.5).
 
 ### STORY-059 Team tactics list
-Req F3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-057.
+Req F3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Depends STORY-057.
 AC: Given the active team, then all tactics shared with it are listed with author; drafts of others never appear (docs/03 AC-S059-*).
 Design: DS 8.4.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S059-1 the active team's shared tactics with the author's display name or 'Former member'; drafts of others never appear (checked for another player and the team admin); AC-S059-2 is the backend and rules test (N7). Tests: library.spec.ts.
 
 ### STORY-060 Tactic detail
-Req F4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). The comment thread on the detail is STORY-064 (slice 8, built). Depends STORY-059, STORY-031.
+Req F4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). The comment thread on the detail is STORY-064 (slice 8, built). Depends STORY-059, STORY-031.
 AC: Given a tactic, then it opens with playback, step list, Download GIF, theme per viewer, and comments (STORY-064); a viewer without access sees "not found" only.
 Design: DS 8.5; [s-detail].
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S060-1 playback from the shared timeline with the same bar as the board, step list, Download GIF through the phase 1 pipeline (file decoded in the e2e: 640 x 378, 35 cs timing, 23 frames), the viewer's own theme; AC-S060-2 a non-member, another team, someone else's draft, a deleted or unknown id give one 'not found' page, an Admin without a team gets the no-access page; AC-S060-3 viewers and team admins get no Edit or Delete on an active member's tactic.
 
 ### STORY-061 Edit, rename, change visibility, delete
-Req F5. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Missing: editing labels and side colours of a saved tactic (v1). Depends STORY-058.
+Req F5. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Missing: editing labels and side colours of a saved tactic (v1). Depends STORY-058.
 AC: Given my tactic, then I can rename, switch Draft/Shared, edit title/description of steps, delete with confirmation; only the author can rename or delete a tactic of an ACTIVE member: a team admin has NO right over active members' tactics (decision 17). Exception (Decided = default, decision 20, OQ-D4): a team admin MAY delete (not edit) a tactic authored by a FORMER member, which carries the label "Former member"; the Admin never. Acceptance: team admin deletes a former member's tactic: allowed; an active member's tactic: refused by the rules; docs/03 AC-S061-4 and devops N8/N44 follow this (QA to align). Merge/split of saved tactics is v1 (STORY-104).
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S061-1 the author renames, switches Draft or Shared and edits step titles and descriptions; AC-S061-2 Shared to Draft hides it for members at once; AC-S061-3 delete asks first and the link is then 'not found'; AC-S061-4 a team admin deletes a former member's tactic (labelled 'Former member'), never edits it, and has no Delete on an active member's; AC-S061-5 a version conflict is a message. Review fix: a title emptied in the dialog shows a hint that an empty title shows the generated one (a saved step always has a caption, sdlc/rules.md); characters the backend refuses are named before the call. AC-S061-6 (warn on leaving unsaved edits) is not built: the edit dialog saves or closes.
@@ -885,14 +887,14 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D4 / AC-S061-6 Escape, scrim or Cancel with changed text asks 'Discard your changes?' (Keep editing / Discard changes); unchanged closes at once (e2e QA-D4).
 
 ### STORY-062 Search and tags (v1)
-Req G. Phase v1. PM P3. Status Partly implemented locally, gated by PP-3; missing: entering tags (the Save dialog has no tag field) and tag chips; the search by name and tag over the visible list exists (browser side). Phase v1 (developer, 22.12.2026). Depends STORY-059.
+Req G. Phase v1. PM P3. Status Partly implemented locally, gated by the phase 3 port (PP-3 approved 22.12.2026); missing: entering tags (the Save dialog has no tag field) and tag chips; the search by name and tag over the visible list exists (browser side). Phase v1 (developer, 22.12.2026). Depends STORY-059.
 AC: Given tags and a search field, then the team list filters by name and tag; results never include drafts of others.
 Design: DS 8.4.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): list search only; the backend and the port already support tag and name filters.
 
 ### STORY-063 Open tactic as a copy (v1)
-Req F6. Phase v1. PM P3. Status Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Phase v1, built early because it was cheap (developer, 22.12.2026). Depends STORY-060.
+Req F6. Phase v1. PM P3. Status Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Phase v1, built early because it was cheap (developer, 22.12.2026). Depends STORY-060.
 AC: Given a tactic detail, then "Edit a copy" opens the board with its steps as a new unsaved recording.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): Edit a copy opens the board with the saved steps as a finished, unsaved recording on the same court; an existing unsaved recording is not replaced without a question (e2e AC-S063-1). Review fix: the question is asked for ANY board that differs from a fresh one (a recording, saved or not, a moved piece, labels, colours, the court, recording mode with no step) and says which; a recording that was saved says 'already saved to a team', also after a reload; a pristine board opens at once.
@@ -902,7 +904,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 # EPIC-008 Comments (phase 2, minimal)
 
 ### STORY-064 Comment on a tactic
-Req F3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-060.
+Req F3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Depends STORY-060.
 As a team member I want to comment on the whole tactic.
 AC: Given a shared tactic, then members add a plain-text comment (up to 500 chars) shown with author and time, oldest first; no comments on drafts; no per-step comments (docs/03 AC-S064-*).
 Design: DS 8.5.
@@ -912,7 +914,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 QA fix evidence (developer, 22.12.2026): QA-D6 a double press on Send stores one comment and clears the field (e2e QA-D6); no server dedupe by decision (API test QA-D6, rules.md 22.12.2026, to confirm).
 
 ### STORY-065 Delete comments
-Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-064.
+Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by the phase 3 port and go-live (PP-3, PP-1, PP-6 approved 22.12.2026). Depends STORY-064.
 Decided (decisions 17 and 19, docs/01 OQ-R7 and OQ-R7b): the comment's author deletes his own comment; a team admin deletes any comment in his team; nobody else. The tactic's author gets no extra right (QA's C-10 suggestion of adding the tactic author is NOT adopted). Platform Admin never sees comments.
 AC:
 - Given my own comment, when I delete it, then it disappears for everyone in the team.
@@ -928,32 +930,32 @@ Phase v1. PM P3. Status Backlog. Depends STORY-064. AC: edit own comment with an
 
 ---
 
-# EPIC-009 Roster, squads, photos, stickers (phase 3)
+# EPIC-009 Roster, squads, photos, stickers (phase 4)
 
 Req J1-J12, docs/01 6c. Release gates: OQ-9, OQ-D3.
 
 ### STORY-067 Roster
-Req J1. Phase 3. PM P2. Status Backlog. Depends STORY-051.
+Req J1. Phase 4. PM P2. Status Backlog. Depends STORY-051.
 As a team admin I want a roster of players (no account needed).
 AC (C-21, C-22): Given the roster, then I add, edit and remove a player (name up to 40 chars, shirt number up to 3 characters as text, field or GK); up to 30 roster players per team; players see the roster read-only; Admin sees nothing.
 Design: DS 8.16; [s-roster, add/edit player modal].
 
 ### STORY-068 Squads
-Req J2. Phase 3. PM P2. Status Backlog. Depends STORY-067.
+Req J2. Phase 4. PM P2. Status Backlog. Depends STORY-067.
 AC (C-22, C-23): Given a squad, then it is exactly 4 field players (GK is chosen separately); name up to 40 chars; up to 12 squads per team; create, edit, delete; a player can be in many squads.
 Design: [create/edit squad modal].
 
 ### STORY-069 Apply squad to board
-Req J3. Phase 3. PM P2. Status Backlog. Depends STORY-068, STORY-009.
+Req J3. Phase 4. PM P2. Status Backlog. Depends STORY-068, STORY-009.
 AC: Given "Place squad" and a side, then names and numbers are assigned to that side's pieces, positions are kept; undoable (QA?).
 Design: [place squad modal].
 
 ### STORY-070 Tactics keep roster reference as number only
-Req J4. Phase 3. PM P2. Status Backlog. Depends STORY-069, STORY-057.
+Req J4. Phase 4. PM P2. Status Backlog. Depends STORY-069, STORY-057.
 AC (C-04, Decided): Given a saved tactic, then each picture or roster piece stores the roster reference and the shirt number only: no name, no image bytes, no data URL in the tactic document (marker scan, docs/03 AC-S070-1). Name and photo are read live from the roster; after a player is deleted the tactic shows the number only, so immediate deletion leaves no residue in tactics. Overrides DS 4.7/O43 and docs/04 7a.1/7a.4 (designer and devops align).
 
 ### STORY-071 Photo upload and crop
-Req J5, J6. Phase 3. PM P2. Status Backlog. Depends STORY-067. Gates OQ-9, OQ-D3.
+Req J5, J6. Phase 4. PM P2. Status Backlog. Depends STORY-067. Gates OQ-9, OQ-D3.
 As a team admin I want to add a player's photo.
 AC:
 - Given a photo, then it is cropped on the device to 128x128 WebP and metadata is stripped; input over 10 MB or about 24 MP is refused before processing (C-01: PM numbers stand; designer aligns the DS 96 px JPEG / 8 MB pipeline; devops confirms 7a.3).
@@ -962,23 +964,23 @@ AC:
 Design: DS 4.7, 8.16.
 
 ### STORY-072 Piece style: Photos
-Req J6. Phase 3. PM P2. Status Backlog. Depends STORY-071, STORY-019.
+Req J6. Phase 4. PM P2. Status Backlog. Depends STORY-071, STORY-019.
 AC: Given style Photos, then pieces with a photo show it inside a round frame in the side colour; pieces without photo fall back to discs; the ball stays distinct (STORY-010).
 
 ### STORY-073 Built-in stickers
-Req J8. Phase 3. PM P3. Status Backlog. Depends STORY-019.
+Req J8. Phase 4. PM P3. Status Backlog. Depends STORY-019.
 AC: Given style Stickers, then the basic head icons listed in one catalogue manifest (about 12, the designer fixes the number, C-03; tests read the manifest) are available for non-roster use (e.g. opponents); none ball-like.
 
 ### STORY-074 Uploaded stickers
-Req J9. Phase 3. PM P3. Status Backlog. Depends STORY-073, STORY-071.
+Req J9. Phase 4. PM P3. Status Backlog. Depends STORY-073, STORY-071.
 AC (C-02): Team admins upload up to 20 stickers per team, output 128x128 WebP (not 30, not 256 px); name up to 30 chars; others can use them; removal is immediate.
 
 ### STORY-075 GIF with or without photos
-Req J7. Phase 3. PM P3. Status Backlog. Depends STORY-072, STORY-035.
+Req J7. Phase 4. PM P3. Status Backlog. Depends STORY-072, STORY-035.
 AC: Given the GIF dialog with Photos style, then a choice "with / without photos" appears, default without; with uses images loaded without cross-origin tainting (docs/04 7a.6).
 
 ### STORY-076 Link roster player to account (optional)
-Req J10a. Phase 3. PM P3. Status Backlog. Depends STORY-067, STORY-051. AC: team admin links a roster entry to a member; unlink possible; effect on deletion per STORY-080.
+Req J10a. Phase 4. PM P3. Status Backlog. Depends STORY-067, STORY-051. AC: team admin links a roster entry to a member; unlink possible; effect on deletion per STORY-080.
 
 ### STORY-077 Players' own photos or Telegram picture (Later)
 Req J10b. Phase Later. PM P3. Status Backlog. AC not written.
@@ -1005,11 +1007,11 @@ Req OQ-D1. Phase 2. PM P2. Status Backlog. Depends STORY-080.
 AC: Given a player leaves, then shared tactics and comments stay anonymised ("Former member"); the leaving player may choose to delete them instead; a team admin may delete a former member's tactics (OQ-D4, STORY-061), never an active member's. N-12 (Decided = default): a former member who rejoins by a new invitation does not get the old tactics back; they stay "Former member", not re-linked, and stay deletable by the team admin.
 
 ### STORY-082 Check live backups and PITR
-Req OQ-D3. Phase 2-3. PM P1. Status Backlog. Gate OQ-D3.
+Req OQ-D3. Phase 4 gate (the check itself may run earlier). PM P1. Status Backlog. Gate OQ-D3: the owner asked devops to run the check on 22.12.2026; pending the devops result.
 AC: Given the live project, then devops reports whether Firestore backups or point-in-time recovery exist and their retention; owner decides if it is acceptable against "immediate deletion". Release of EPIC-009 is blocked until done.
 
-### STORY-083 Legal check before phase 3
-Req OQ-9. Phase 3. PM P1. Status Backlog. Gate OQ-9.
+### STORY-083 Legal check before phase 4
+Req OQ-9. Phase 4. PM P1. Status Backlog. Gate OQ-9.
 AC: Given the draft notice wording, then the owner records that a legal check was done (or accepts the risk) before photos of players are enabled in production.
 
 ---
@@ -1110,7 +1112,7 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 # EPIC-012 Platform, security, limits (phase 2)
 
 ### STORY-090 Data isolation tests
-Req R7. Phase 2. PM P0. Status Backlog. Depends PP-1, PP-3.
+Req R7. Phase 2. PM P0. Status Backlog. Depends PP-1, PP-3 (both approved 22.12.2026).
 AC: Given an automated suite, then it proves: other teams, guests and the Admin cannot read team tactics, drafts, comments, roster, photos or counts; players cannot write outside their team; drafts invisible to team admins.
 
 ### STORY-091 Quotas
@@ -1133,7 +1135,7 @@ AC: Given any text or image from a user, then server rules enforce length and ty
 Phase 1. PM P0. Status On review (implemented on branch `feat/phase-1-board`, 21.12.2026).
 As a developer I want a local web project skeleton with build, lint, test and a pure renderer module so that work can begin.
 AC (decision 22; developer split 094-A/B/C, about 12 h):
-- Given a clean checkout, then install, build, lint, unit tests, e2e tests and one aggregate `test` command run; a placeholder page loads; no remote repository, secrets or deploy yet (gated by PP-4, OQ-11).
+- Given a clean checkout, then install, build, lint, unit tests, e2e tests and one aggregate `test` command run; a placeholder page loads; no remote repository, secrets or deploy yet (gated by PP-4, OQ-11; PP-4 approved 22.12.2026).
 - The section "Commands" is added to `sdlc/project.md` with install, build, lint, unit test, e2e test and the aggregate command.
 - A config module holds all numbers (thresholds, caps, durations, limits); the clock and id generation are injectable; an i18n stub (string catalogue, English) exists and no user-facing string is hard-coded.
 - A Playwright zero-request guard fails any guest-board test that makes a request other than same-origin static fetches (M4); a test-hook policy (what test-only hooks may exist and how they are excluded from production) is written in the project profile.
@@ -1145,7 +1147,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Not done on purpose: the "Copy diagnostics" button stub (no AC; i18n key reserved), `wouter` (added with STORY-040), the real app in the `public/` allow-list (devops decision before deploy).
 
 ### STORY-095 Create the remote repository
-Phase 1. PM P1. Status Backlog. Gates PP-4, OQ-11.
+Phase 1. PM P1. Status Backlog. Gates PP-4 (approved 22.12.2026), OQ-11.
 AC: Given the account and name decisions, then an HTTPS-remote repo exists with branch protection and the local project is pushed; no credentials in the repo.
 
 ### STORY-096 CI
@@ -1153,7 +1155,7 @@ Phase 1. PM P1. Status Backlog. Depends STORY-095.
 AC: Given a pull request, then CI runs build, lint, tests and blocks merge on failure.
 
 ### STORY-097 Deploy (staging and production)
-Phase 1-2. PM P1. Status Backlog. Gates PP-5, OQ-11, PP-1.
+Phase 1-2. PM P1. Status Backlog. Gates PP-5, OQ-11 (PP-1 approved 22.12.2026).
 AC: Given a merge to main, then the site is published to staging; production by manual approval; Telegram staging bot separated from production (devops to confirm in docs/04).
 
 ### STORY-098 Error monitoring (v1)
@@ -1272,13 +1274,13 @@ Req A8, OQ-P6, P7. Phase 1. PM P1. Status Done. Depends STORY-109, STORY-022.
 AC:
 - Given recording is off, or on with no step yet, when I apply a preset, then it applies and (if recording) becomes the starting positions of the recording (first frame = layout at the first drag); no step is created; the Undo toast works until the first step exists (BD-09).
 - Given at least one step exists, then the Positions button is disabled with the title "Presets can only be used before the first step"; undoing the first step re-enables it.
-- Given pieces with labels, numbers or an applied squad (phase 3), then after a preset every piece keeps its label, number, name and GK badge; only positions change.
+- Given pieces with labels, numbers or an applied squad (phase 4), then after a preset every piece keeps its label, number, name and GK badge; only positions change.
 - Acceptance tests: docs/03 AC-S111-*.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Reducer rules in `src/core/session.ts` (`presetBlock`, `presetsLocked`): outside a recording and in a recording with zero steps a preset applies; with zero steps it becomes the recording's initial layout (`newRecording`), so frame 0 of playback and of the GIF equals the preset, and no step or action is created. Leftover net-zero operations are dropped with it. The Undo offer works until the first step exists (any move drops it).
 - With a step, in review and in playback applying is refused (state unchanged) and the notice says "Presets can only be used before the first step"; the open rail shows the line "Presets are only available before the first step" and all cards are aria-disabled; the Positions button is aria-disabled with that title and a tap shows the toast. Undoing the first step re-enables everything.
-- Identity: presets change positions only; piece ids, numbers, GK badge and colours are not in the state a preset touches (tested). The squad part (phase 3) does not exist yet.
+- Identity: presets change positions only; piece ids, numbers, GK badge and colours are not in the state a preset touches (tested). The squad part (phase 4) does not exist yet.
 - Tests: `tests/unit/presetSession.test.ts` (AC-S111-1..6 at reducer level) and the recording test in `tests/e2e/presets.spec.ts`, including playback frame 0. Note: the story text says the button is "disabled"; it is aria-disabled so that keyboard and touch users can still reach it and hear the reason.
 
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
@@ -1439,7 +1441,7 @@ AC: Given the Tier-1 iPad (Safari) and the iPhone 17 Pro, then QA runs the board
 # EPIC-012 additions: identity privacy (decision 20)
 
 ### STORY-123 Opaque UID and no Telegram ID exposure
-Req I15, OQ-D6. Phase 2. PM P0. Status Backlog. Depends STORY-040, STORY-090. Gates PP-1, PP-3 (platform work).
+Req I15, OQ-D6. Phase 2. PM P0. Status Backlog. Depends STORY-040, STORY-090. Gates PP-1, PP-3 (platform work; both approved 22.12.2026).
 As a user I want nobody to see my Telegram ID, so that being in a team does not expose my account.
 AC (NFR; devops N43, N15):
 - Given a new user, then the account UID has the format u_ plus 20 random characters with nothing of the Telegram ID encoded in it (BD-17; checked in docs/03 AC-ID-1); the Telegram ID is kept only in a server-only index.
@@ -1474,15 +1476,15 @@ AC: Given a minimal page with a draggable piece on the Tier-1 iPad, then finger 
 Inside STORY-124 (same page). Recorded there; this ID is kept for traceability only.
 
 ### STORY-128 SP-4 Telegram widget in the in-app browser
-Phase 2. PM P2. Status Backlog. Gates PP-6, PP-1; needs the test bot (approved) and HTTPS.
+Phase 2. PM P2. Status Backlog. Gates PP-6, PP-1 (both approved 22.12.2026); needs the test bot (approved) and HTTPS.
 AC: Given the test bot, then the login widget is tried in the Telegram in-app browsers (Android, iOS) and in Safari; result decides STORY-040/041 approach.
 
 ### STORY-129 SP-5 Firestore inline image size and Rules limits
-Phase 3. PM P2. Status Backlog. Gates PP-1, PP-3.
+Phase 4. PM P2. Status Backlog. Gates PP-1, PP-3 (both approved 22.12.2026).
 AC: Given 128x128 WebP and JPEG data URLs, then document size, Rules size checks and read cost are measured on the emulator and the limits of docs/01 (photos, stickers, squads) are confirmed or a change is proposed.
 
 ### STORY-130 SP-6 Custom-token session on emulators
-Phase 2. PM P2. Status Backlog. Gates PP-1, PP-3.
+Phase 2. PM P2. Status Backlog. Gates PP-1, PP-3 (both approved 22.12.2026).
 AC: Given the emulators, then a custom-token sign-in, session expiry and revocation (5 s and 30 s numbers of C-28) are demonstrated; the opaque UID format (STORY-123) is used.
 
 ### STORY-131 SP-7 Offline shell and update strategy
@@ -1509,7 +1511,7 @@ AC:
 - QA must add: Tier-1 iPad row (recent and older iPad, Safari), ACs for presets (current view only, Undo, Reset, recording rule, identity kept), Pencil and finger drag, no scroll/zoom while dragging, Safari storage, iPad GIF.
 - Handoffs (decision 21): designer: Positions menu as a SIDE menu (DS 8.17), per-court preset pills, GIF over 60 s warning and disabled button, former-member delete control (N-13), no username in lists (N-15), no selectable ball (N-09); devops: N-05 align docs/04 (former-member delete exception, 13.4 items decided), separate bot per environment, JPEG accepted next to WebP, consent record stored with the photo, promotion audit entry; QA: verify Safari capabilities on the 10.5-inch iPad first, owner-as-coach usability session, GIF 39/40-step boundary, N-12 and Admin self-promotion criteria.
 - Handoffs (decision 22): designer and devops align docs/02 and docs/04 with integer-cm coordinates, no keyframes and no name snapshot in saved tactics, the side Positions menu, the service worker; QA runs STORY-124 (AC-CAP-1) and the owner-as-coach session; STORY-088 acceptance names supported browsers.
-- Open for the owner: only the gates in the table at the top (PP-1, OQ-11, PP-4, PP-5, PP-3, PP-6, OQ-D3, OQ-9), plus information: the Android reference phone.
+- Open for the owner: only the open gates in the table at the top (PP-5, OQ-9, OQ-11; OQ-D3 pending the devops result; PP-2 formally open). PP-1, PP-3, PP-4 and PP-6 were approved on 22.12.2026. Plus information: the Android reference phone.
 
 ### STORY-134 Ball sticks to a player
 Req A3, docs/01 change log 27. Phase 1. Priority: not yet set by the owner. Status On review. Depends STORY-002, STORY-003, STORY-022.

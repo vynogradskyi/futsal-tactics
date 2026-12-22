@@ -1,6 +1,6 @@
 # Standing project rules
 
-Updated: 21.12.2026. Agreed owner decisions with dates. They add to the common rules in `.kit/rules/common.md` and win where they conflict. A later explicit owner instruction wins; after a decision changes, update the documentation.
+Updated: 22.12.2026. Agreed owner decisions with dates. They add to the common rules in `.kit/rules/common.md` and win where they conflict. A later explicit owner instruction wins; after a decision changes, update the documentation.
 
 Dates: decisions given by the owner on 21.12.2026 carry that date. Decisions 1 to 22 of `docs/01-pm-requirements.md` (change log, section 0) carry no calendar date in the documents; they are written "date not recorded" and cite the decision number. Full text and reasons stay in `docs/01-pm-requirements.md` (requirements win over the backlog), `docs/06-stack-decision.md` and `docs/07-deploy-plan.md`; this file keeps only the decision itself.
 
@@ -26,7 +26,7 @@ Tags used in `docs/06`: [OWNER] stated by the owner; [REC] developer recommendat
 - Decision 1 (date not recorded): each side has 4 field players and 1 goalkeeper, 10 pieces plus the ball (11 in total). Goalkeepers are blue with a side-coloured ring and a "GK" badge. The two groups of pieces are "Side 1" and "Side 2"; "Team" means only the user group.
 - Decision 16 (date not recorded): "approve all defaults, keep full court true to scale, start writing epics and stories for the whole site". The whole-site backlog is `sdlc/backlog.md`; the spare-pieces tray is NOT built in MVP (Later).
 - Decisions 12 and 14 (dates not recorded): roster, squads (4 field players, goalkeeper separate), player photos and basic head stickers for the enemy side are in MVP, built the cheap way (small inline images, no Storage service).
-- Decision 14 (date not recorded): phases inside MVP: (1) board, recording, themes, playback, GIF, local only; (2) Telegram login, teams, roles, invitations, library, comments (minimal); (3) roster, squads, photos, stickers. Phase 3 depends on OQ-9.
+- Decision 14 (date not recorded): phases inside MVP: (1) board, recording, themes, playback, GIF, local only; (2) Telegram login, teams, roles, invitations, library, comments (minimal); (3) roster, squads, photos, stickers. Phase 3 depends on OQ-9. Renumbered by the owner on 22.12.2026: that roster phase is now PHASE 4 (see "Owner decisions, 22.12.2026" below); the new phase 3 is the platform port, staging and go-live of login and teams.
 - Decision 18 (date not recorded): six built-in one-tap preset layouts: Corner, Out, Start attack, Start defence, Attack 5 with GK, Defence against 5 (two separate presets, no swap toggle). They move positions of both sides and the ball on ONE court, are one undoable operation, are allowed only before the first step exists, and Reset is not a preset. Final drawings still need the owner's approval (STORY-110).
 - Decision 19 (date not recorded): analytics are NOT in MVP (v1 at the earliest); the guest zero-backend-requests metric (M4) stays strict. The owner is the only available coach, so usability feedback comes from him (decision 21).
 - Decision 21 (date not recorded): no abuse-report feature; moderation is deletion by the team admin only.
@@ -95,23 +95,32 @@ Where developer and architect disagreed, the developer's recommendation was take
 - [OWNER] Schema `schemaVersion: 0` (experimental) until the reducer supports all operations plus undo and property tests (planned sprint 4 or 5), then v1 is frozen; a migration function exists from day one.
 - [OWNER] Guest storage is a versioned `localStorage` snapshot behind a `BoardStore` port; IndexedDB only if the probe shows a need (developer over architect).
 - [OWNER] Scene tests: coarse structural assertions plus a few full snapshots; pixel goldens are a small second layer.
-- [OWNER] The UI talks to the backend only through ports (`TacticsRepo`, `AuthPort`, `TeamsApi`); the write path PP-3 stays open.
+- [OWNER] The UI talks to the backend only through ports (`TacticsRepo`, `AuthPort`, `TeamsApi`); the write path PP-3 was open when this was written and is approved as API-only on 22.12.2026.
 - [OWNER, 2026-12-21] React 18 (replacing the Preact recommendation); [REC] TypeScript strict, Vite with a minimal hand-written config; plain CSS with tokens in `tokens.ts`; `buildScene()` plus an SVG painter and a Canvas2D painter; GIF in a module Worker with a main-thread sliced fallback; pure reducer plus append-only operation log; npm, Vitest + fast-check, Playwright, `intl-messageformat`; build target `es2020` and `safari15` (hypothesis, to be confirmed by the device probe).
 - No analytics, no cookies, no third-party request on the guest board; the Firebase SDK is loaded only through dynamic `import()` and never for a guest.
 
 ## Open gates (not decided)
 
-Do not treat these as approved or start work that depends on them.
+Do not treat these as approved or start work that depends on them. PP-1, PP-3, PP-4 and PP-6 are no longer open: see "Owner decisions, 22.12.2026" below.
 
-- PP-1: changes to the shared `platform` project (rules, API, Secret Manager). Blocks all backend work.
-- PP-3: write path (API-only is the recommendation of devops, developer and architect; awaiting the owner).
-- PP-4: which GitHub account owns the private `platform` repository and permission to clone and branch it. Note: the futsal repository itself now lives under `vynogradskyi`.
 - PP-5: deploy mode for the real app (manual is the working assumption; automatic on push to `main` is a separate owner decision because of cost).
-- PP-6: Telegram front end (login widget with deep-link fallback, deep-link only, or another method).
-- OQ-D3: check of live Firestore backups and point-in-time recovery for deleted inline data. Blocks STORY-082 and the phase 3 release.
-- OQ-9: legal check (EU users, minors) before photos ship; a release gate for phase 3.
-- OQ-11: product name. The working name is "Futsal Tactics Board"; the domain is `futsal-tactics.vynogradskyi.com`. The name is not decided; it blocks the repository name, the bot name and the GIF credit text.
+- OQ-D3: check of live Firestore backups and point-in-time recovery for deleted inline data. PENDING the devops result (the owner asked devops to run it on 22.12.2026). Blocks STORY-082 and the phase 4 release.
+- OQ-9: legal check (EU users, minors) before photos ship; a release gate for phase 4.
+- OQ-11: product name. The working name is "Futsal Tactics Board"; the domain is `futsal-tactics.vynogradskyi.com`. The name is not decided; it is needed for the bot name, so it blocks the real bot (and the repository name and the GIF credit text), not staging with a test bot name.
 - PP-2 (guest read path) is not needed while visibility is team-only and stays formally open.
+
+## Owner decisions, 22.12.2026 (gates answered; phases renumbered)
+
+Owner-confirmed on 22.12.2026 ("approve all defaults"), confirming the sessions of 21.12.2026. Detail: `docs/04-platform-integration.md`, `docs/08-platform-port-plan.md`.
+
+- PP-1 approved: changes to the shared `platform` repository go on a STAGING project first. Nothing is changed in the production platform without a separate owner go.
+- PP-3 approved: API-only writes. Clients read through Firestore Rules; every write goes through `platform-api`. The Rules ship `allow write: if false`; the PP-3-alt block stays a comment.
+- PP-4 approved: the GitHub account that owns the private `platform` repository is `vynogradskyi`.
+- PP-6 approved: Telegram pop-up (callback) widget. Redirect mode is allowed only with a `state` parameter (option b of `docs/08` 17.6).
+- OQ-D3: the owner asked devops to run the backup and point-in-time-recovery check. Status: pending the devops result; not closed.
+- Still open: PP-5 (deploy mode), OQ-9 (legal check on photos), OQ-11 (product name; blocks the real bot, not staging with a test bot name).
+- Phases renumbered by the owner: phase 1 guest board (live); phase 2 login, teams, library and comments built locally against the fake backend and the emulator (number unchanged); phase 3 platform port, staging and go-live of login and teams (backend port into the platform repo, staging project, real Telegram login, teams go live); phase 4 roster, squads, photos, stickers (the former phase 3; EPIC-009, OQ-9, OQ-D3). Older entries in this file that say "phase 3" for the roster work are read as phase 4. History lines in `sdlc/history.md` stay as written.
+- "Closed" here means the decision is made. It is not a go for production, a deploy or a change of a live project: those stay separate owner steps.
 
 ## Keeping documentation current
 
@@ -184,7 +193,7 @@ Judgement calls made by the developer role without an owner or PM answer; each i
 Judgement calls made by the developer role without an owner or PM answer; each is the minimal conservative choice and can be changed.
 
 - Settings layout (STORY-013): a right panel (400 px) in landscape or from 1024 px, a bottom sheet (85% height) in portrait below 1024 px (DS 8.13, 10.1); it stays modal with a scrim on every size so Esc and an outside tap close it (AC-S013-1); the DS "non-modal on desktop" is not built.
-- Piece style (STORY-019): stored in `futsal.settings` as `pieceStyle: 'discs'` although it has one value, so the setting is ready for phase 3; the stored value is never trusted.
+- Piece style (STORY-019): stored in `futsal.settings` as `pieceStyle: 'discs'` although it has one value, so the setting is ready for phase 4; the stored value is never trusted.
 - Leaving a recording (STORY-030): "Restore your last board" (AC-S030-2) is automatic with no prompt; browser Back is not intercepted (no routing); the browser's own `beforeunload` prompt covers leaving. The cancel button of the Record and Discard confirmations reads "Keep recording".
 - Playback caption (STORY-033): shown inside the playback bar; the opening hold shows "Start position".
 - Keyboard moves (STORY-004): no separate "pick up" mode; arrows move a focused piece directly (the backlog AC), so the Esc-cancels-a-pick-up part of AC-S004-3 has nothing to cancel. The announcement is "{piece} moved to {x} m, {y} m" (court metres) and "{piece} is at the edge of the court".
@@ -287,7 +296,7 @@ Judgement calls of the developer role while building the endpoint handlers, the 
 - Invitations: the creating checks (`can()` with the invitation's role) read the team before the transaction of `createInvitation`; a team admin removed in that instant could still create one link (accepted, low risk, the link still needs the cap and validity checks at accept). List shows pending links only and only the roles the caller may manage (a team admin the player links, the Admin the team-admin links).
 - Tactics and comments: validation is the route's strict schema, then `validateTactic` plus a plain-text check of title, tags, step titles and descriptions. Quotas count all tactics of the team (drafts included) and of the author. Search is a lower-case substring of the title plus an exact normalised tag, run on the server over the team's tactics (at most 200). Updates use `expectedVersion`; a mismatch is `invalid`. A tactic made private again hides its comment thread from everybody else.
 - Session token: `TokenMinter` is a port; `FakeSessionTokens` (`ft1.<uid>.<expiry>.<flag>.<sha256>`) is for fake mode and tests only and has no security value; the real custom token is the platform's (PP-1).
-- Not done on purpose: per-IP limits and CORS (the platform's HTTP layer, N49 CORS), the 30 s disabled-account cache (a note for the platform), account deletion (STORY-043, needs STORY-080), the roster, squads and stickers (phase 3).
+- Not done on purpose: per-IP limits and CORS (the platform's HTTP layer, N49 CORS), the 30 s disabled-account cache (a note for the platform), account deletion (STORY-043, needs STORY-080), the roster, squads and stickers (phase 4).
 
 ## Developer decisions, phase 2 slice 4 (22.12.2026, "assumed, to confirm")
 
@@ -373,7 +382,7 @@ Judgement calls of the developer role while building the teams UI (Admin console
 - Active team (STORY-053): `activeTeamStore` keeps an opaque team id per account in `localStorage` (`futsal.activeTeam.<uid>`; no names), resolved by `resolveActiveTeam` (remembered one if still a member, else the first). It stays after logout on purpose (a preference, no team data; the AC-S042-3 scan looks for names). The chip is in the account area of the top bar, only for two or more teams; the sheet lists teams with the role as words, "N of 5 teams", a link to the team screen and, for an Admin, the Admin console. `useActiveTeam(session)` is what slice 7's library reads.
 - Offline: a banner under the header and write buttons off (`useOnline`); reads need no special case (the live read ends with the connection in the real adapters).
 - Safari does not focus a button on click, so a dialog opened with the mouse cannot give the focus back to its opener there; the tests that check focus return open dialogs from the keyboard. Nothing was changed in `Modal`.
-- Not built on purpose: pasting a link into a field ("Open an invitation" from the switcher; links are opened as links), the join confirm as a separate dialog (the Join button on the page is the confirm, with the sentence about names), "also delete my shared tactics" and the roster list in the leave dialog (need slice 7 and phase 3), Undo for Revoke, real-time audit.
+- Not built on purpose: pasting a link into a field ("Open an invitation" from the switcher; links are opened as links), the join confirm as a separate dialog (the Join button on the page is the confirm, with the sentence about names), "also delete my shared tactics" and the roster list in the leave dialog (need slice 7 and phase 4), Undo for Revoke, real-time audit.
 - Test caveats: the fake world lives in one tab, so a second person cannot be logged in at the same time in one test; "removed person loses access" is checked end to end by logging in as him afterwards, and the live loss within one tick by the unit test N9 (`tests/unit/phase2/fakeAdapters.test.ts`). WebKit sometimes reports a harmless "ResizeObserver loop completed" page error under load in older tests (`session.spec.ts`, `join.spec.ts`); it passes on re-run.
 
 ## Developer decisions, phase 2 slice 7 (22.12.2026, "assumed, to confirm")

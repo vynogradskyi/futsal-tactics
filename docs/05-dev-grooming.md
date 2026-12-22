@@ -1,4 +1,4 @@
-# Futsal Tactics Board: Developer Grooming (phase 1 first, phases 2 and 3 lighter)
+# Futsal Tactics Board: Developer Grooming (phase 1 first, phases 2 and 4 lighter; the roster and photos phase was called phase 3 when this was written, renumbered 22.12.2026)
 
 Author: developer role. Date: 2026-12-21. Status: grooming input for the product manager, architect, devops and QA. Nothing was built, installed, committed, pushed or deployed. No repository exists yet. I did not run the prototype or any browser; every statement about the prototype is a reading of its source.
 
@@ -140,7 +140,7 @@ Dependencies: 022 (data), config. Gates: none.
 
 Ready? **R+, but re-scope.** L, 20 to 28 h including device sessions. See SP-1 for the full plan. Changes to the story:
 - Depends on the renderer and `timeline()`, not on playback UI; it can start as soon as 001, 002 and 031's `timeline()` exist.
-- Benchmark inputs B1 to B4 from QA (30 single-action steps Wood; 30 steps with 11 moving pieces Blue; the same on Half; phase 3 with photos) must be fixtures in the repository, so two runs are comparable.
+- Benchmark inputs B1 to B4 from QA (30 single-action steps Wood; 30 steps with 11 moving pieces Blue; the same on Half; phase 4 with photos) must be fixtures in the repository, so two runs are comparable.
 - It must also test 39 steps (the allowed maximum), 10 consecutive exports, cancel, and the tab being hidden (iOS suspends a backgrounded tab; a Worker may be killed).
 - Pass thresholds: at most 20 s and 3 MB on the reference device, hard cap 8 MB (backlog). The desktop is not a reference. The owner's 10.5-inch iPad is the worst case.
 - The spike result is recorded where? QA says a note in `docs/`; the developer role says no separate reports. Section 7 asks the PM.
@@ -254,7 +254,7 @@ Phase 2 hidden work worth naming:
 - **Telegram in-app browser** behaviours (popup blocking, back button, swipe to minimise, session persistence per tab) make "login works" a device task, not a unit-test task.
 - **Admin screens versus hand-run procedure** (OQ-R9): hand-run team CRUD would remove roughly 40 to 60 hours (046, parts of 047, 048 UI); docs/01 already names this as the first cheaper option. I support keeping it as a pre-agreed fallback.
 
-### 3.2 Phase 3
+### 3.2 Phase 4 (called phase 3 when this section was written; renumbered 22.12.2026)
 
 | Epic and stories | Size (rough h) | Risk | Flags and hidden work |
 |---|---|---|---|
@@ -268,7 +268,7 @@ Phase 2 hidden work worth naming:
 | 076 Link roster to account | M (8-12) | Low-medium | |
 | 080, 081 (from phase 2), 083 | | | immediate-deletion paths for roster and photos are the gate |
 
-Gates for phase 3: OQ-9 (legal check on minors' photos) and OQ-D3 (backups against "immediate deletion"). Both are owner or devops actions, not mine; I only note that they sit on the critical path at the end.
+Gates for phase 4: OQ-9 (legal check on minors' photos) and OQ-D3 (backups against "immediate deletion"). Both are owner or devops actions, not mine; I only note that they sit on the critical path at the end.
 
 ## 4. Technical spikes to run first
 
@@ -286,7 +286,7 @@ Each spike has one question, a time-box, exit criteria, and what the answer chan
 - **Question:** can a 30-step recording (and a 39-step one) be turned into a GIF in a Worker within 20 s and 3 MB (hard cap 8 MB) on the older 10.5-inch iPad, with the page staying responsive, without crashing the tab, ten times in a row?
 - **Time-box:** 3 working days (about 24 h): day 1 desktop with a Node harness and a size study; day 2 variants in the browser; day 3 the two devices. Stop at day 3.
 - **Method:**
-  - Fixtures B1 to B3 from QA (B4 in phase 3) plus a 39-step case, in the repository.
+  - Fixtures B1 to B3 from QA (B4 in phase 4) plus a 39-step case, in the repository.
   - Variants: **V-A** a straight port of the prototype's encoder (full frames, main-thread raster) as the baseline; **V-B** main-thread SVG raster, Worker quantise and LZW with typed arrays and frame-by-frame streaming; **V-C** Canvas 2D twin in `OffscreenCanvas` in the Worker (only if SP-0 says it exists on the iPad); **V-D** V-B or V-C plus changed-region frames with a transparent index; **V-E** lower frame rate during moves (8 or 6 fps) and a smaller frame, if V-D is not enough.
   - Measure per variant and device: total time, longest main-thread task, file size, peak memory if available, whether Cancel stops within 1 s, 10 consecutive runs, behaviour when the tab is hidden mid-export, whether the file can be downloaded and shared.
   - Check text: embedded font in the SVG versus `FontFace` in the Worker, with a Cyrillic caption.
@@ -304,7 +304,7 @@ Each spike has one question, a time-box, exit criteria, and what the answer chan
 - **Exit criteria:** a checklist per device: drop precision within 1 px of the pointer (finger: plus the lift offset, none by default; Pencil: pointer), no page movement, second finger ignored, `pointercancel` handling, URL-bar collapse effect, drag near the 16 px screen edge, Telegram in-app browser later. Frame rate by Web Inspector from the owner's Mac. If a finger covers a 36 px piece badly, report with a screenshot so the lift offset (OQ-14) can be decided.
 - **What it changes:** STORY-003 details, STORY-116, whether a lift offset is a setting.
 
-### SP-3 WebP encode probe and image limits (feeds phase 3, but cheap, so inside SP-0)
+### SP-3 WebP encode probe and image limits (feeds phase 4, but cheap, so inside SP-0)
 
 - **Question:** does canvas on these devices encode WebP or silently return PNG (QA believes Safari returns PNG); how large are 128 x 128 outputs for a real photo, a flat drawing and a transparent PNG sticker in WebP, JPEG and PNG; what is the largest image the canvas can handle (the 24 MP input limit versus the iOS canvas area limit)?
 - **Time-box:** 0.5 day, in SP-0's page.
@@ -319,7 +319,7 @@ Each spike has one question, a time-box, exit criteria, and what the answer chan
 - **Exit criteria:** works, works only with the redirect form, or does not work; if it does not, the deep-link fallback in docs/04 5.1 is built instead. I cannot verify any of this today.
 - **What it changes:** STORY-040 split, STORY-041, and PP-6.
 
-### SP-5 Firestore data-URL size and Rules string limits (phase 3 entry; no gate)
+### SP-5 Firestore data-URL size and Rules string limits (phase 4 entry; no gate)
 
 - **Question:** do 128 x 128 inline images stay under 60,000 characters in the real output formats; does a Rules `size()` check on a string behave as the sketch assumes; what does a roster query with 30 inline images cost in bytes and reads?
 - **Time-box:** 0.5 day, on the emulator in a scratch directory (no platform clone needed for a throwaway rule file).
@@ -455,7 +455,7 @@ Each spike has one question, a time-box, exit criteria, and what the answer chan
 5. Headers and CSP for Workers, fonts and the Firebase SDK loaded on demand; `worker-src` and `connect-src`.
 6. Who writes `sdlc/deploy.md` and `AGENTS.md`, and should I add a pre-push hook?
 7. Which write path (PP-3) do you recommend, so that the data layer of STORY-057 can be designed?
-8. Please confirm the Firestore backup and PITR check (OQ-D3) is planned before phase 3 planning starts.
+8. Please confirm the Firestore backup and PITR check (OQ-D3) is planned before phase 4 planning starts.
 
 ### For the product manager
 
@@ -594,7 +594,7 @@ The architect's file is a PROPOSAL, condensed, from memory on Safari and without
 1. **Repository layout: five workspaces on day one.** Architect: pnpm workspaces with `core`, `render`, `gif`, `contract`, `apps/web`. Concern: for one developer in sprint 1 that is setup and release overhead before there is a contract to publish. Recommendation: one package with the same folders (`src/core`, `src/render`, `src/gif`, `src/features`), boundaries enforced by lint from day one, and extract `contract` into its own package when the schema is frozen. Workspaces can come then at low cost because the lint already forbids cross-imports. Architect's boundary rules kept.
 2. **No stored keyframes (state model).** I agree with deriving `after` and also `from`. Conditions: (a) the PM and devops docs change (docs/01 5.1 and docs/04 7 store both); (b) the contract validator rejects documents that carry them, so nobody stores both later; (c) QA's property test AC-S027-1 includes titles and descriptions in the undo state. The architect suggests text edits stay off the undo stack. I agree, but QA must change AC-S027-1 and the PM must say so; today a user who edits a title and presses Undo would see nothing happen on the title, which needs a clear UI statement. (d) Rounding to integer cm happens at commit, so a fold is exact. Cost: a fold of up to 100 steps is trivial; thumbnails fold once.
 3. **PP-3, API-only writes.** I agree with API-only writes and direct reads under Rules for everything with cross-document rules (membership, invitations, roster, squads, leave, delete). For tactics too, with eyes open: the reasons given (Rules cannot loop over steps, enforce quotas or rate limits) are correct and one validator is easier to prove. My additions: (a) it moves effort into the `platform` repo, which is gated by PP-1 and PP-4; STORY-057 grows by roughly 10 to 15 hours and the UI needs a mock API for tests; (b) the 1.5 s save budget (AC-PERF-14) is at risk from Cloud Run cold start, so measure it on staging in the first week of phase 2 and keep direct writes as a measured fallback, not a plan; (c) there is no offline write queue, so a failed save must keep the draft locally (STORY-041 and 057). The decision remains the owner's (PP-3).
-4. **GIF pipeline details.** Agreement on the shape; four changes. (a) The architect's frame count of about 11n+1 (about 330 at 30 steps) is the same order as my estimate, so my size warning stands: delta frames are necessary, not an optimisation, and the 39-step boundary against the 8 MB cap is still unproven. SP-1 keeps its job; I will not build V-A beyond a measuring baseline. (b) Worker-side `OffscreenCanvas` plus `FontFace` needs iPadOS 16.4 or later (architect's memory, mine too, unverified). The main-thread slice fallback (paint in slices under 50 ms, encode in the Worker) must be built in the same task, not later, because the older iPad may need it; 035-B is estimated with both paths. (c) Fixed palette from tokens: photo stickers in phase 3 will not fit it; phase 3 needs an adaptive palette per GIF, and the determinism rule must hold for it too. (d) Tiered fallback order (480 px width, then 8 fps, then a shorter limit) needs owner approval before it is built because it changes what the owner sees (my owner question 5).
+4. **GIF pipeline details.** Agreement on the shape; four changes. (a) The architect's frame count of about 11n+1 (about 330 at 30 steps) is the same order as my estimate, so my size warning stands: delta frames are necessary, not an optimisation, and the 39-step boundary against the 8 MB cap is still unproven. SP-1 keeps its job; I will not build V-A beyond a measuring baseline. (b) Worker-side `OffscreenCanvas` plus `FontFace` needs iPadOS 16.4 or later (architect's memory, mine too, unverified). The main-thread slice fallback (paint in slices under 50 ms, encode in the Worker) must be built in the same task, not later, because the older iPad may need it; 035-B is estimated with both paths. (c) Fixed palette from tokens: photo stickers in phase 4 will not fit it; phase 4 needs an adaptive palette per GIF, and the determinism rule must hold for it too. (d) Tiered fallback order (480 px width, then 8 fps, then a shorter limit) needs owner approval before it is built because it changes what the owner sees (my owner question 5).
 5. **Persistence: IndexedDB for the guest board.** IndexedDB is asynchronous, so restoring on load and saving on `beforeunload` or `visibilitychange` is less reliable than a synchronous write, and the architect's own rationale (eviction after seven days) applies to IndexedDB too; `persist()` support in Safari is something I cannot confirm. The board plus a 100-step log is tens of kilobytes. Recommendation: put the store behind a `BoardStore` port; first implementation is a versioned `localStorage` snapshot written on every committed operation and on `visibilitychange`; switch to IndexedDB only if SP-0 shows a quota problem or the Firebase session needs it anyway. Telegram-webview session persistence (IndexedDB for Auth) is a separate matter and I agree with it.
 6. **Scene JSON snapshots as the contract test.** Full scene snapshots will change with every visual tweak and train people to approve diffs blindly. Recommendation: assert structure (counts, key coordinates, circle test on the stretched half court, stroke widths constant) plus a small set of full snapshots for stable cases, and keep pixel goldens as the architect says.
 7. **First-slice order and the schema freeze.**

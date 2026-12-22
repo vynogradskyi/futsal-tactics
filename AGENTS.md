@@ -44,7 +44,7 @@ Details and sources: `docs/01-pm-requirements.md` (section numbers in brackets).
 - Three levels: Admin (platform), Team admin, Player; a user can hold several. Admin blindness: the Admin sees team names and member lists only, never tactics, drafts, comments, roster, photos or stickers, nor counts of them. Exception by design: an Admin who is also a Player of a team may promote himself to team admin; every promotion is audited (who, team, when).
 - User ids are opaque (`u_` plus random); a Telegram ID is never shown to anyone (members, team admins, Admin, errors, API answers).
 - Team deletion is a hard, irreversible delete of everything in the team.
-- Consent for photographing people (including minors) is the team admin's responsibility (upload checkbox, minimal consent record). Photos and stickers are small inline images (128x128), deleted immediately when removed. The platform backup question (OQ-D3) and the legal check (OQ-9) are still open.
+- Consent for photographing people (including minors) is the team admin's responsibility (upload checkbox, minimal consent record). Photos and stickers are small inline images (128x128), deleted immediately when removed. The platform backup question (OQ-D3) is pending the devops check and the legal check (OQ-9) is still open.
 
 **Tactics and data model**
 - A tactic belongs to exactly one team; drafts are private to the author; data isolation is enforced by the backend, never by the UI alone.
@@ -55,7 +55,9 @@ Details and sources: `docs/01-pm-requirements.md` (section numbers in brackets).
 **GIF**
 - The GIF is built on the client. A GIF is allowed up to 60 s (39 steps); beyond that show a warning and disable the download. Quality-reducing fallbacks (480 px, 8 fps, a lower step cap) need the owner's approval before they are built.
 
-**Open platform gates: do not treat as approved.** PP-1 (changes to the shared platform), PP-3 (write path; API-only writes are only a recommendation), PP-4 (GitHub account for the private `platform` repo), PP-5 (deploy mode), PP-6 (Telegram front end), OQ-D3 (backup and point-in-time-recovery check) and OQ-9 (legal check, a release gate before photos ship). Current status: `sdlc/backlog.md`, "Open gates".
+**Platform gates.** Approved by the owner on 22.12.2026 (confirming the sessions of 21.12.2026; recorded in `sdlc/rules.md`): PP-1 (changes to the shared platform repo, on a STAGING project first; nothing to the production platform without a separate owner go), PP-3 (API-only writes: clients read through Firestore Rules, every write goes through `platform-api`), PP-4 (the GitHub account of the private `platform` repo is `vynogradskyi`), PP-6 (Telegram pop-up callback widget; redirect mode only with a `state` parameter). **Still open, do not treat as approved:** PP-5 (deploy mode), OQ-9 (legal check, a release gate before photos ship) and OQ-11 (product name; blocks the real bot, not staging with a test bot name). OQ-D3 (backup and point-in-time-recovery check) is pending the devops result. Approval of a gate is not a go for production, a deploy or a change of a live project. Current status: `sdlc/backlog.md`, "Open gates".
+
+**Phases** (renumbered by the owner, 22.12.2026): 1 guest board (live); 2 login, teams, library and comments built locally against the fake backend and the emulator; 3 platform port, staging and go-live of login and teams; 4 roster, squads, photos, stickers (the former phase 3).
 
 **Cost and decisions**
 - Anything that can raise the Firebase or Google Cloud bill is marked "Costs" and reported to the owner before it is switched on.
