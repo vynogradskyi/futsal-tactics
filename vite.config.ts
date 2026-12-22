@@ -1,5 +1,5 @@
-/// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite';
+import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { serviceWorkerPlugin } from './tools/sw-plugin.mjs';
@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => ({
   worker: { format: 'es' },
   test: {
     environment: 'node',
-    include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
+    // `*.emu.test.ts` need the Firestore emulator: they run through `npm run test:emu` (vitest.emu.config.ts).
+    include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx', 'tests/backend/**/*.test.ts'],
+    exclude: [...configDefaults.exclude, '**/*.emu.test.ts'],
   },
 }));
