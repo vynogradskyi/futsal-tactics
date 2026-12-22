@@ -26,6 +26,7 @@ export const en = {
   'announce.split': 'Step split. {count, plural, one {# step} other {# steps}} now.',
   'announce.undone': 'Last change undone. {count, plural, one {# step} other {# steps}} now.',
   'key.moved': '{label} moved to {x} m, {y} m',
+  'key.movedHalf': '{label} moved',
   'key.edge': '{label} is at the edge of the court',
   'view.full': 'Full',
   'view.half': 'Half',

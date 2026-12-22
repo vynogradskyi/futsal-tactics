@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { GifReader } from 'omggif';
-import { boardFraction, dragBy, expect, test } from './fixtures';
+import { boardFraction, dragBy, expect, settled, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -90,4 +90,20 @@ test('AC-S006-7 a Half recording exports a GIF in the one 640 x 320 court frame 
   expect(b).toBeGreaterThan(150);
   expect(r).toBeLessThan(80);
   expect(g).toBeLessThan(150);
+});
+
+test('AC-S006-3 the spoken move announcement in Half names no distance in metres; Full still does', async ({ page }) => {
+  const say = page.getByTestId('move-announcement');
+  await page.locator('[data-piece="s1-1"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(say).toContainText(/ moved to \d+\.\d m/); // Full is true to scale: a position in metres is correct there
+  await toHalf(page);
+  await settled(page, 's1-1');
+  await page.locator('[data-piece="s1-1"]').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(say).toContainText(/Side 1 player \d+ moved/);
+  expect(await say.innerText()).not.toMatch(/\b\d+(\.\d+)?\s?(m|metres|meters|cm)\b/i);
+  // Nothing else that is read aloud or shown on hover in Half names a distance either.
+  const names = await page.locator('.app [aria-label], .app [title]').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''}`));
+  expect(names.filter((s) => /\b\d+(\.\d+)?\s?(m|metres|meters|cm)\b/i.test(s))).toEqual([]);
 });

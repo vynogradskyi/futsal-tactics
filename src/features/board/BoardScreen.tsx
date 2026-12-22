@@ -129,7 +129,8 @@ export function BoardScreen() {
         return;
       }
       dispatch({ type: 'keyMove', id, to, at });
-      setAnnouncement(t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
+      // The Half court is schematic and not to scale: no distance in metres is spoken there (AC-S006-3).
+      setAnnouncement(session.board.view === 'half' ? t('key.movedHalf', { label }) : t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
       // A moved piece goes on top, which reorders the SVG nodes and drops focus: give it back after the render.
       requestAnimationFrame(() => (document.querySelector(`[data-piece="${id}"]`) as SVGElement | null)?.focus());
     },
