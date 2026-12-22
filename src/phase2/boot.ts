@@ -13,7 +13,7 @@ import { Shell } from './Shell';
  */
 async function createServices(): Promise<Services | null> {
   if (__PHASE2__ === 'fake') return (await import('@/adapters/fake')).createFakeServices();
-  const { createRealServices, NotConfiguredError } = await import('@/adapters/firebase/notConfigured');
+  const { createRealServices, NotConfiguredError } = await import('@/adapters/firebase');
   try {
     return await createRealServices();
   } catch (e) {
