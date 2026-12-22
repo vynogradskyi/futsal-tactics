@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isAccountPath } from '@/core/nav';
 import type { SessionState } from '@/core/session';
@@ -47,6 +47,7 @@ export interface GateLabels {
   readonly login: string;
   readonly loading: string;
   readonly failed: string;
+  readonly retry: string;
   readonly save: string;
 }
 
@@ -54,6 +55,24 @@ interface Props {
   readonly renderBoard: (renderAccount: RenderAccount, save: SaveHook) => ReactNode;
   readonly load: () => Promise<AccountModule>;
   readonly labels: GateLabels;
+}
+
+/**
+ * The slot in the board's top bar. A component of its own so that the gate's refs (flush, session) are set in a layout effect and not
+ * during render, and so the slot element is handed over on mount and on every re-mount of the header (the account control is portalled
+ * into it, and the gate always holds the element that is in the page now).
+ */
+function AccountSlot({ ctx, onElement, flushRef, sessionRef }: {
+  readonly ctx: AccountSlotContext;
+  readonly onElement: (el: HTMLElement | null) => void;
+  readonly flushRef: { current: () => void };
+  readonly sessionRef: { current: () => SessionState };
+}) {
+  useLayoutEffect(() => {
+    flushRef.current = ctx.flush;
+    sessionRef.current = ctx.getSession;
+  });
+  return <span className="account-slot" ref={onElement} />;
 }
 
 /**
@@ -85,6 +104,13 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
     return () => style.remove();
   }, []);
 
+  // The slot must be the element that is in the page now: if the header was rebuilt and the held element is detached, take the live one.
+  // No dependency list on purpose: it must look after every render; it sets state only for a detached element, and then the element is gone.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (slot && !slot.isConnected) setSlot(document.querySelector<HTMLElement>('.account-slot'));
+  });
+
   const start = useCallback(
     (byClick: boolean) => {
       if (byClick) setClicked(true);
@@ -107,11 +133,7 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
 
   const board = showBoard
     ? renderBoard(
-        (ctx) => {
-          flushRef.current = ctx.flush;
-          sessionRef.current = ctx.getSession;
-          return <span className="account-slot" ref={setSlot} />;
-        },
+        (ctx) => <AccountSlot ctx={ctx} onElement={setSlot} flushRef={flushRef} sessionRef={sessionRef} />,
         {
           label: labels.save,
           saved,
@@ -135,10 +157,15 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
     mod === null && slot
       ? createPortal(
           <>
-            <button type="button" className="btn" data-testid="login-button" onClick={onLoginClick} aria-busy={state === 'loading'}>
+            <button type="button" className="btn" data-testid="login-button" data-account-control onClick={onLoginClick} aria-busy={state === 'loading'}>
               {state === 'loading' ? labels.loading : labels.login}
             </button>
-            <span role="status" className="sr-only">{state === 'failed' ? labels.failed : ''}</span>
+            {state === 'failed' ? (
+              <span role="alert" className="account-failed" data-testid="account-load-failed">
+                {labels.failed}{' '}
+                <button type="button" className="btn" data-testid="account-retry" onClick={() => start(false)}>{labels.retry}</button>
+              </span>
+            ) : null}
           </>,
           slot,
         )

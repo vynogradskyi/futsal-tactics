@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Route, Switch, useLocation } from 'wouter';
 import type { Services } from '@/core/ports';
 import { resumeTarget } from '@/core/pending';
+import { isAccountPath } from '@/core/nav';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { captureInvite } from './inviteVault';
 import { tp } from '@/i18n/phase2';
@@ -52,8 +53,9 @@ function LoginRoute({ services }: { readonly services: Services }) {
 /** Shown instead of the module when the real backend is not configured (PP-1, PP-3, PP-6 open): one honest sentence, the board works. */
 function NotAvailable({ openLogin, onShowBoard }: { readonly openLogin: boolean; readonly onShowBoard: (b: boolean) => void }) {
   useLayoutEffect(() => onShowBoard(true), [onShowBoard]);
-  const [, navigate] = useLocation();
-  if (!openLogin) return null;
+  const [path, navigate] = useLocation();
+  // Pressing Log in, or being sent to an account path (an invitation link, /teams): never a silent no-op, always the one sentence.
+  if (!openLogin && !isAccountPath(path)) return null;
   return (
     <Modal titleId="p2-na" onClose={() => navigate('/', { replace: true })} testId="not-available">
       <h2 id="p2-na">{tp('login.title')}</h2>

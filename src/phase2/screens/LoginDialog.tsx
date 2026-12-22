@@ -11,6 +11,8 @@ const TelegramWidget = __TG_REAL__ ? lazy(() => import('../TelegramWidget')) : n
 
 type View = 'form' | 'working' | 'failed' | 'rateLimited' | 'notInvited' | 'unavailable';
 
+const noop = (): void => undefined;
+
 const viewOf = (code: ApiErrorCode): View =>
   code === 'invitation_required' ? 'notInvited' : code === 'invitation_unavailable' ? 'unavailable' : code === 'rate_limited' ? 'rateLimited' : 'failed';
 
@@ -55,10 +57,10 @@ export function LoginDialog({ services, onClose }: { readonly services: Services
   }
 
   return (
-    <Modal key="form" titleId={titleId} onClose={onClose} testId="login-dialog">
+    <Modal key="form" titleId={titleId} onClose={busy ? noop : onClose} testId="login-dialog">
       <div className="settings-head">
         <h2 id={titleId}>{tp('login.title')}</h2>
-        <button type="button" className="icon-btn" aria-label={tp('login.close')} onClick={onClose} data-testid="login-close">
+        <button type="button" className="icon-btn" aria-label={tp('login.close')} onClick={busy ? noop : onClose} data-testid="login-close">
           <span aria-hidden="true">×</span>
         </button>
       </div>

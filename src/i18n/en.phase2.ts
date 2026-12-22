@@ -3,7 +3,8 @@ export const enPhase2 = {
   // entry button and loading
   'account.login': 'Log in',
   'account.loading': 'Loading login…',
-  'account.loadFailed': 'Login could not be loaded. Check your connection and try again.',
+  'account.loadFailed': 'Could not load your account. Check your connection.',
+  'account.retry': 'Retry',
   'account.notAvailable': 'Login is not available in this version yet. The board works as usual.',
   'session.checking': 'Checking your session…',
 

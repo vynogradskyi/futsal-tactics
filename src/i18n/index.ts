@@ -5,6 +5,9 @@ export type { MessageKey } from './en';
 export type Values = Record<string, string | number>;
 
 const LOCALE = 'en';
+
+/** The locale of the interface; dates and numbers follow it (never a hard-coded language at the place of use). */
+export const appLocale = (): string => LOCALE;
 const cache = new Map<MessageKey, IntlMessageFormat>();
 
 /** Typed translation function: unknown keys do not compile. */

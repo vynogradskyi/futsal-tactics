@@ -37,6 +37,7 @@ export function AccountMenu({ flush }: { readonly flush: () => void }) {
         type="button"
         className="btn"
         data-testid="login-button"
+        data-account-control
         disabled={loading}
         onClick={() => {
           flush();
@@ -78,7 +79,7 @@ export function AccountMenu({ flush }: { readonly flush: () => void }) {
         if (open && !box.current?.contains(e.relatedTarget as Node | null)) close();
       }}
     >
-      <button ref={button} type="button" className="btn p2-account" aria-expanded={open} aria-controls="account-menu" aria-label={tp('menu.open', { name })} data-testid="account-button" onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" className="btn p2-account" aria-expanded={open} aria-controls="account-menu" aria-label={tp('menu.open', { name })} data-testid="account-button" data-account-control onClick={() => setOpen(!open)}>
         <span className="p2-avatar" aria-hidden="true">{initials(name)}</span>
       </button>
       {open ? (

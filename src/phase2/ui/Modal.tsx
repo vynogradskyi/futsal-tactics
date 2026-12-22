@@ -10,6 +10,14 @@ interface Props {
   readonly testId?: string;
 }
 
+/** The open modals, the last one is on top: only that one answers to Escape and Tab (a dialog opened over a dialog). */
+const stack: symbol[] = [];
+/** How many modals hold the page behind inert; `inert` comes off when the last one closes, not when the first does. */
+let inertCount = 0;
+
+/** The account control of the top bar (the Log in button or the account menu button): where focus goes when the opener is gone. */
+const ACCOUNT_CONTROL = '[data-account-control]';
+
 /**
  * A modal dialog (DS 8.6): the page behind is inert, focus moves in, Tab stays inside, Escape and a press on the scrim close it, and
  * focus goes back to the control that opened it (or to the account control when that control is gone, as after a login).
@@ -20,13 +28,17 @@ export function Modal({ titleId, onClose, children, testId }: Props) {
   onCloseRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
+    const me = Symbol('modal');
+    stack.push(me);
     const root = document.getElementById('root');
+    inertCount += 1;
     root?.setAttribute('inert', '');
     const el = box.current;
     // Controls inside a closed <details> cannot take focus (only its summary can), so they are not part of the Tab ring.
     const items = (): HTMLElement[] => (el ? [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('details:not([open])') || n.tagName === 'SUMMARY') : []);
     (el?.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0] ?? el)?.focus();
     const onKey = (e: KeyboardEvent): void => {
+      if (stack[stack.length - 1] !== me) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current();
@@ -47,9 +59,12 @@ export function Modal({ titleId, onClose, children, testId }: Props) {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      root?.removeAttribute('inert');
+      const at = stack.indexOf(me);
+      if (at >= 0) stack.splice(at, 1);
+      inertCount = Math.max(0, inertCount - 1);
+      if (inertCount === 0) root?.removeAttribute('inert');
       requestAnimationFrame(() => {
-        const target = prev && prev !== document.body && prev.isConnected ? prev : document.querySelector<HTMLElement>('[data-testid="account-button"], [data-testid="login-button"]');
+        const target = prev && prev !== document.body && prev.isConnected ? prev : document.querySelector<HTMLElement>(ACCOUNT_CONTROL);
         target?.focus();
       });
     };

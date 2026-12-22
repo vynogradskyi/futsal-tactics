@@ -67,6 +67,9 @@ test('AC-S042-1 logout shows the guest board again, keeps it, and a protected pa
   expect(await boardJson(page)).toBe(stored);
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await page.goBack();
+  // Logout replaced the profile entry with the board, so Back cannot return to the profile: the board with its Log in button, and no profile page.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('login-button')).toBeVisible();
   await expect(page.getByTestId('profile-page')).toHaveCount(0);
   // Typing the address of a protected page asks for login and shows nothing of the page.
   await page.goto('/profile');
@@ -129,4 +132,35 @@ test('AC-S042-1 a protected page opened as a guest asks for login and returns to
   await page.getByTestId('persona-playerA1').click();
   await expect(page).toHaveURL(/\/teams$/);
   await expect(page.getByTestId('teams-page')).toContainText('Synthetic Falcons');
+});
+
+// The service worker would answer a chunk request itself, out of reach of `page.route`.
+test.describe('account code that cannot be loaded', () => {
+test.use({ serviceWorkers: 'block' });
+test('a returning person whose account code cannot be loaded sees a visible alert with a Retry button, not a plain Log in', async ({ page }) => {
+  // A returning person: the session marker of an earlier login is there, so the account code is fetched at start. A fresh context has an
+  // empty cache, so the route sees the request in every engine; a script that fails to evaluate rejects the dynamic import.
+  await page.addInitScript(() => localStorage.setItem('futsal.session', '1'));
+  await page.route(/\/assets\/boot-[\w-]+\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'export default (;' }));
+  await page.goto('/');
+  const alert = page.getByTestId('account-load-failed');
+  await expect(page.getByRole('alert').filter({ hasText: 'Could not load your account' })).toBeVisible();
+  await expect(alert.getByTestId('account-retry')).toBeEnabled();
+  // The board is still there and Log in is still offered next to the message.
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.getByTestId('login-button')).toBeVisible();
+});
+});
+
+test('the account control is in the board top bar after every trip to a full page and back', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'coachA');
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId('account-button').click();
+    await page.getByRole('link', { name: 'Teams', exact: true }).click();
+    await expect(page.getByTestId('teams-page')).toBeVisible();
+    await page.getByTestId('back-to-board').click();
+    await expect(page.locator('.account-slot').getByTestId('account-button')).toBeVisible();
+    expect(await page.evaluate(() => [...document.querySelectorAll('.account-slot')].every((n) => n.isConnected && n.querySelector('[data-testid="account-button"]') !== null))).toBe(true);
+  }
 });
