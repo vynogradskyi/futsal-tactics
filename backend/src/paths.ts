@@ -1,0 +1,24 @@
+/**
+ * Every Firestore path of the futsal app (docs/04 6.3), in one place. `CLOSED` names the collections no client may read
+ * (rules: `allow read, write: if false`); the numeric Telegram id lives ONLY in `telegramIndex` and `profiles`.
+ */
+const ROOT = 'apps/futsal';
+
+export const paths = {
+  telegramIndex: (telegramId: number | string) => `${ROOT}/telegramIndex/${telegramId}`,
+  profile: (uid: string) => `${ROOT}/profiles/${uid}`,
+  user: (uid: string) => `${ROOT}/users/${uid}`,
+  teams: `${ROOT}/teams`,
+  team: (teamId: string) => `${ROOT}/teams/${teamId}`,
+  members: (teamId: string) => `${ROOT}/teams/${teamId}/members`,
+  member: (teamId: string, uid: string) => `${ROOT}/teams/${teamId}/members/${uid}`,
+  invites: (teamId: string) => `${ROOT}/teams/${teamId}/invites`,
+  invite: (teamId: string, inviteId: string) => `${ROOT}/teams/${teamId}/invites/${inviteId}`,
+  inviteIndex: (tokenHash: string) => `${ROOT}/inviteIndex/${tokenHash}`,
+  audit: (id: string) => `${ROOT}/audit/${id}`,
+} as const;
+
+/** Path fragments of the closed collections (no client access, ever). */
+export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/'] as const;
+/** The only paths that may hold the numeric Telegram id. */
+export const TELEGRAM_ID_FRAGMENTS = ['/telegramIndex/', '/profiles/'] as const;
