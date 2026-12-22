@@ -1,5 +1,5 @@
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ROOT, VALID, allowed, clientFor, readCount, readDoc, readGroup, readList } from './harness';
@@ -326,5 +326,19 @@ describe('N42, N43: what a client can read holds no Telegram id, username, pictu
       if (own.exists()) scan(`${who} users`, own.data(), false);
     }
     expect(found).toEqual([]);
+  });
+});
+
+describe('STORY-064: the comment list query the real adapter uses (docs/08 section 16)', () => {
+  const thread = (db: Firestore, tactic: string): Promise<unknown> => getDocs(query(collection(db, `${T(w.t1)}/tactics/${tactic}/comments`), orderBy('createdAt', 'asc')));
+  it('a member reads the thread of a shared tactic with orderBy("createdAt") and no filter; the same query on a draft, by a non-member or by the Admin is denied', async () => {
+    const snap = (await thread(as(w.p2), w.tactics.s1)) as { docs: Array<{ data: () => { createdAt: number } }> };
+    const times = snap.docs.map((d) => d.data().createdAt);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(await allowed(thread(as(w.coach1), w.tactics.s1))).toBe(true);
+    expect(await allowed(thread(as(w.p2), w.tactics.sHidden))).toBe(false);
+    expect(await allowed(thread(as(w.admin), w.tactics.s1))).toBe(false);
+    expect(await allowed(thread(as(OUTSIDER), w.tactics.s1))).toBe(false);
+    expect(await allowed(thread(as(null), w.tactics.s1))).toBe(false);
   });
 });

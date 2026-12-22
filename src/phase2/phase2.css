@@ -106,3 +106,16 @@
 .p2-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; }
 .p2-dialog h3 { margin: 8px 0 0; font-size: 1rem; }
 .p2-preview .p2-thumb { max-width: 260px; }
+
+/* Tactic discussion (STORY-064): one card with an accent outline, a flat list, a labelled field. */
+.p2-thread { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.p2-thread-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.p2-thread-head h2 { margin: 0; }
+.p2-thread-head h2:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.p2-comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.p2-comments li { padding: 8px 10px; border: 1px solid #c9ced6; border-radius: 10px; }
+.p2-comments li[data-mine] { background: #f1f5ff; }
+.p2-comment-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 4px; }
+.p2-comment-meta time { color: #4b5563; font-size: 0.85rem; }
+.p2-comment-body { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.p2-thread textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; resize: vertical; }

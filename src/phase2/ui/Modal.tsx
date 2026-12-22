@@ -8,6 +8,8 @@ interface Props {
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly testId?: string;
+  /** Where focus goes on close instead of the opener (for a dialog whose opener is gone by then, as after a delete); null keeps the default. */
+  readonly returnFocus?: () => HTMLElement | null;
 }
 
 /** The open modals, the last one is on top: only that one answers to Escape and Tab (a dialog opened over a dialog). */
@@ -22,10 +24,12 @@ const ACCOUNT_CONTROL = '[data-account-control]';
  * A modal dialog (DS 8.6): the page behind is inert, focus moves in, Tab stays inside, Escape and a press on the scrim close it, and
  * focus goes back to the control that opened it (or to the account control when that control is gone, as after a login).
  */
-export function Modal({ titleId, onClose, children, testId }: Props) {
+export function Modal({ titleId, onClose, children, testId, returnFocus }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const returnRef = useRef(returnFocus);
+  returnRef.current = returnFocus;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const me = Symbol('modal');
@@ -64,7 +68,8 @@ export function Modal({ titleId, onClose, children, testId }: Props) {
       inertCount = Math.max(0, inertCount - 1);
       if (inertCount === 0) root?.removeAttribute('inert');
       requestAnimationFrame(() => {
-        const target = prev && prev !== document.body && prev.isConnected ? prev : document.querySelector<HTMLElement>(ACCOUNT_CONTROL);
+        const wanted = returnRef.current?.() ?? null;
+        const target = wanted?.isConnected ? wanted : prev && prev !== document.body && prev.isConnected ? prev : document.querySelector<HTMLElement>(ACCOUNT_CONTROL);
         target?.focus();
       });
     };

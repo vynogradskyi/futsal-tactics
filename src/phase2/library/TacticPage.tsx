@@ -30,6 +30,7 @@ import { NotFound } from '../screens/pages';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { PageFrame } from '../ui/PageFrame';
+import { CommentsSection } from './Comments';
 import { authorName, fmtDate } from './format';
 import { usePrefs } from './prefs';
 
@@ -211,7 +212,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
           <p>{tp('tactic.steps.none')}</p>
         ) : (
           <>
-            <p className="p2-sub">{tp('tactic.steps.note')}</p>
+            <p className="p2-sub">{tactic.visibility === 'team' ? tp('comments.stepsNote') : tp('tactic.steps.note')}</p>
             <ol className="p2-steps">
               {steps.map((s, i) => (
                 <li key={stateKey(i)} aria-current={i === active ? 'step' : undefined} data-testid={`tactic-step-${i}`}>
@@ -223,6 +224,8 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
           </>
         )}
       </section>
+
+      <CommentsSection session={session} team={team} tactic={tactic} facts={facts} people={people.data} />
 
       {dialog === 'edit' ? (
         <EditDialog team={team} tactic={tactic} pieces={pieces} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} />

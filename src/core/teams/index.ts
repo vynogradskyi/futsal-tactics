@@ -9,3 +9,4 @@ export * from './validate';
 export * from './myRoles';
 export * from './activeTeam';
 export * from './tacticMap';
+export * from './commentView';

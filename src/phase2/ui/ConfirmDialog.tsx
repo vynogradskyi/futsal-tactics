@@ -13,15 +13,16 @@ interface Props {
   readonly onConfirm: () => Promise<string | null>;
   readonly onClose: () => void;
   readonly testId: string;
+  readonly returnFocus?: () => HTMLElement | null;
 }
 
 /** A named confirmation (DS 8.11): the object is in the title, Cancel has the focus, errors stay in the dialog with the next step. */
-export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onClose, testId }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onClose, testId, returnFocus }: Props) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal titleId={titleId} onClose={busy ? () => undefined : onClose} testId={testId}>
+    <Modal titleId={titleId} onClose={busy ? () => undefined : onClose} testId={testId} {...(returnFocus ? { returnFocus } : {})}>
       <h2 id={titleId}>{title}</h2>
       {children}
       <p role="alert" data-testid={`${testId}-error`}>{error ?? ''}</p>
