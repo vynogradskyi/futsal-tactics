@@ -5,7 +5,7 @@ import { mirrorLayout, PRESETS, presetById, presetLayout } from '@/core/presets'
 import type { PieceId, ViewKind } from '@/core/types';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 
-const PINNED_HASH = 124230479;
+const PINNED_HASH = -256967615;
 const PLAYERS = PIECE_IDS.filter((id) => id !== 'ball');
 
 /** Drawn board areas of the two reference widths (AC-S110-2): a phone at 360 px and a desktop at 1280 px wide. */
@@ -91,6 +91,46 @@ describe('approved drawings (AC-S110-5)', () => {
     let h = 0;
     for (const ch of flat) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
     expect(h).toBe(PINNED_HASH);
+  });
+});
+
+describe('corner taker (fix: taker behind the ball)', () => {
+  const CORNER = { x: config.court.width, y: 0 };
+
+  it('the ball lies in the corner arc and the taker (5) stands behind it on the diagonal ball-corner, outside the lines, for both sides', () => {
+    for (const mirrored of [false, true]) {
+      const l = presetLayout(presetById('corner'), mirrored);
+      const corner = { x: CORNER.x, y: mirrored ? config.court.height : 0 };
+      const ball = l.ball;
+      const taker = l['s1-4'];
+      expect(Math.hypot(ball.x - corner.x, ball.y - corner.y), 'ball in the arc').toBeLessThan(config.court.cornerArcRadius);
+      // Ball, corner and taker are collinear, in that order: the taker is on the extension of the line from the ball through the corner.
+      const cross = (ball.x - corner.x) * (taker.y - corner.y) - (ball.y - corner.y) * (taker.x - corner.x);
+      expect(cross, 'collinear').toBe(0);
+      const dot = (taker.x - ball.x) * (corner.x - ball.x) + (taker.y - ball.y) * (corner.y - ball.y);
+      expect(dot, 'behind the ball, past the corner').toBeGreaterThan(0);
+      expect(Math.hypot(taker.x - corner.x, taker.y - corner.y), 'past the corner point').toBeGreaterThan(Math.hypot(ball.x - corner.x, ball.y - corner.y));
+      expect(taker.x, 'beyond the goal line').toBeGreaterThan(corner.x);
+      expect(mirrored ? taker.y > config.court.height : taker.y < 0, 'beyond the touch line').toBe(true);
+    }
+  });
+
+  it('the taker is clear of the ball at the four reference sizes and its centre is inside the drawn board', () => {
+    const areas = [...AREAS, { name: 'iPad portrait', w: 740, h: 800 }, { name: 'iPad landscape', w: 1000, h: 650 }];
+    for (const area of areas) {
+      for (const mirrored of [false, true]) {
+        const l = presetLayout(presetById('corner'), mirrored);
+        const vp = createViewport({ view: 'half', areaWidth: area.w, areaHeight: area.h });
+        const d = pieceDiameter(Math.min(vp.width, vp.height));
+        const t = vp.toScreen(l['s1-4']);
+        const b = vp.toScreen(l.ball);
+        expect(t.x, area.name).toBeGreaterThan(0);
+        expect(t.x, area.name).toBeLessThan(vp.width);
+        expect(t.y, area.name).toBeGreaterThan(0);
+        expect(t.y, area.name).toBeLessThan(vp.height);
+        expect(Math.hypot(t.x - b.x, t.y - b.y), area.name).toBeGreaterThanOrEqual(d / 2);
+      }
+    }
   });
 });
 

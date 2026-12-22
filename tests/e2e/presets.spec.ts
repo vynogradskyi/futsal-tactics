@@ -91,6 +91,22 @@ test.describe('desktop 1280x720: persistent left rail', () => {
     expect(Math.abs(gk.fx - home.fx)).toBeLessThan(0.005);
   });
 
+  test('Corner: the taker stands behind the ball in the margin, inside the drawn board, for Left and Right', async ({ page }) => {
+    for (const mirrored of [false, true]) {
+      await page.getByRole('radio', { name: mirrored ? 'Right' : 'Left' }).click();
+      await card(page, 'corner').click();
+      await expectPreset(page, 'corner', mirrored);
+      const taker = await boardFraction(page, 's1-4');
+      const ball = await boardFraction(page, 'ball');
+      expect(taker.fx).toBeGreaterThan(0);
+      expect(taker.fx).toBeLessThan(1);
+      expect(taker.fy).toBeGreaterThan(0);
+      // Behind the ball: past the goal line (higher on the screen, the goal is at the top) and past the corner on its side.
+      expect(taker.fy).toBeLessThan(ball.fy);
+      expect(mirrored ? taker.fx > ball.fx : taker.fx < ball.fx).toBe(true);
+    }
+  });
+
   test('AC-S109-4/5 the preset survives a reload; Full positions stay after a Half preset; nothing is recorded', async ({ page }) => {
     await card(page, 'startDefence').click();
     await expectPreset(page, 'startDefence');

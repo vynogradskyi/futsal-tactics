@@ -38,9 +38,11 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'corner', view: 'half', mirrorable: true,
     layout: layoutOf(
-      [P(2300, 1000), P(3380, 960), P(3620, 1380), P(3660, 580), P(3890, 130)],
+      // The taker (5) stands behind the ball on the diagonal through the ball and the corner point (4000, 0), in the
+      // out-of-play margin, ready to kick. The ball (3985, 15) lies on that diagonal inside the corner arc.
+      [P(2300, 1000), P(3380, 960), P(3620, 1380), P(3660, 580), P(4090, -90)],
       [P(3910, 1000), P(3840, 680), P(3840, 1320), P(3520, 760), P(3520, 1180)],
-      P(3980, 20),
+      P(3985, 15),
     ),
   },
   {

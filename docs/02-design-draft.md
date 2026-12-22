@@ -336,7 +336,7 @@ The photographed physical board parks the pieces not in play in a row along the 
 
 ### 3.4 Piece bounds
 
-Piece centers are clamped to the court plus the 2 m margin. This lets coaches place a ball for a kick-in or a keeper behind the goal line. A piece dragged beyond the bound slides along the edge (it does not snap back), and the frame edge gets a brief 120 ms highlight. The frame area itself is never a drop target.
+Piece centers are clamped to the court plus the 2 m margin. This lets coaches place a ball for a kick-in or a keeper behind the goal line. A piece dragged beyond the bound slides along the edge (it does not snap back), and the frame edge gets a brief 120 ms highlight. The frame area itself is never a drop target. In the Half view the margin is smaller (1.2 m at the sides, 1.6 m at the goal end, see 3.6), so a piece centre placed on the court line can be partly cut by the view edge.
 
 ### 3.5 SVG recommendation
 
@@ -1315,7 +1315,7 @@ Six built-in layouts put all 11 pieces (both sides and the ball) into a ready se
 
 | Preset | Court | Mirror | Suggested tag | Idea |
 |---|---|---|---|---|
-| Corner | Half | Yes | corner | Corner kick for Side 1. The taker (5) stands at the corner arc with the ball on it. Attackers: 2 at the top of the area (penalty line), 3 far post, 4 near post edge. Side 1 GK stays back as a safety. Side 2: GK on the line, 2 and 3 on the posts, 4 and 5 mark. |
+| Corner | Half | Yes | corner | Corner kick for Side 1. The ball lies in the corner arc and the taker (5) stands BEHIND it, just outside the corner on the diagonal through the ball and the corner point, in the out-of-play margin (owner's reference photo; see the margin note below). Attackers: 2 at the top of the area (penalty line), 3 far post, 4 near post edge. Side 1 GK stays back as a safety. Side 2: GK on the line, 2 and 3 on the posts, 4 and 5 mark. |
 | Out (kick-in) | Half | Yes | kick-in | Kick-in for Side 1 on the touchline in the attacking third. The taker (4) is just outside the line with the ball on it. 2 short support, 3 runs along the line, 5 pivot with marker. Side 2 marks man to man. |
 | Start attack | Full | No | build-up | Build-up from the goalkeeper, Side 1 in a 1-2-1 (2 deep, 3 and 4 wide, 5 pivot) with the ball at the GK. Side 2 waits in a 1-2-1 mid block above the halfway line. |
 | Start defence | Full | No | pressing | Side 1 defends in a 1-2-1 zone (2 deep, 3 and 4 half-wide, 5 high) against Side 2 building from the halfway line with the ball on Side 2 pivot (5). |
@@ -1324,12 +1324,14 @@ Six built-in layouts put all 11 pieces (both sides and the ball) into a ready se
 
 | Preset | Side 1 (x,y) | Side 2 (x,y) | Ball |
 |---|---|---|---|
-| Corner | GK (230,100), 2 (338,96), 3 (362,138), 4 (366,58), 5 (391,11) | GK (391,100), 2 (384,68), 3 (384,132), 4 (352,76), 5 (352,118) | (397,3) |
-| Out (kick-in) | GK (230,100), 2 (272,58), 3 (318,40), 4 (300,-9), 5 (352,98) | GK (391,100), 2 (330,58), 3 (355,140), 4 (288,72), 5 (336,110) | (300,1) |
+| Corner | GK (230,100), 2 (338,96), 3 (362,138), 4 (366,58), 5 (409,-9) | GK (391,100), 2 (384,68), 3 (384,132), 4 (352,76), 5 (352,118) | (398.5,1.5) |
+| Out (kick-in) | GK (230,100), 2 (272,58), 3 (318,40), 4 (300,-11), 5 (352,98) | GK (391,100), 2 (330,58), 3 (355,140), 4 (288,72), 5 (336,110) | (300,1) |
 | Start attack | GK (14,100), 2 (80,100), 3 (130,40), 4 (130,160), 5 (176,100) | GK (388,100), 2 (316,100), 3 (262,62), 4 (262,138), 5 (230,100) | (34,100) |
 | Start defence | GK (12,100), 2 (84,100), 3 (136,56), 4 (136,144), 5 (180,100) | GK (388,100), 2 (304,100), 3 (252,52), 4 (252,148), 5 (219,100) | (199,100) |
 | Attack 5 with GK | GK (300,132), 2 (300,68), 3 (352,38), 4 (352,162), 5 (360,100) | GK (391,100), 2 (366,68), 3 (366,132), 4 (334,78), 5 (334,122) | (314,128) |
 | Defence against 5 | GK (12,100), 2 (44,62), 3 (44,138), 4 (84,72), 5 (84,128) | GK (178,134), 2 (178,66), 3 (130,36), 4 (130,164), 5 (136,100) | (160,144) |
+
+Corner taker (fix after owner report): the taker (409,-9) is behind the ball (398.5,1.5) on the diagonal through the ball and the corner point (400,0), about 15 units (1.5 m) from the ball; with the Half margins (3.6) the disc is partly cut by the view edge on a phone (about a third), whole-ish on larger screens; the Right option mirrors y. Pieces outside the court lines are allowed (3.4, docs/01 A4).
 
 Ball rule: the ball sits on the corner arc (Corner), on the touchline (Out), at the goalkeeper's feet (Start attack, Defence against 5 with the flying goalkeeper's side), at the center circle (Start defence) or at the flying goalkeeper (Attack 5). Rules checked in the prototype for every preset: 11 pieces, every center inside its court bounds (3.4), field pieces at least 30 units apart on the Full court so that 64 px pieces do not overlap, the ball never under a piece. Marking pairs in the Half court are close on purpose.
 
