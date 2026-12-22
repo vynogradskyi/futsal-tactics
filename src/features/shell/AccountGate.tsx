@@ -4,6 +4,7 @@ import { isAccountPath } from '@/core/nav';
 import type { SessionState } from '@/core/session';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { hasSessionMarker } from '@/adapters/sessionMarker';
+import { savedMarker } from '@/adapters/savedMarker';
 // Imported as a string and injected by the gate itself: a plain CSS import would put these rules into the stylesheet of the production
 // build (`off`) even though the gate is removed from it, and that build must stay free of every phase 2 byte it can.
 import accountCss from './account.css?inline';
@@ -19,9 +20,13 @@ export type RenderAccount = (ctx: AccountSlotContext) => ReactNode;
 /** What the board needs for its Save button (phase 2 builds only): the label, the click, and the recording that was last saved (no leave warning for it). */
 export interface SaveHook {
   readonly label: string;
+  /** The label while the recording on the board is already saved (the button stays available: pressing it asks "Save another copy?"). */
+  readonly savedLabel: string;
   readonly onSave: () => void;
   /** Fingerprint of the recording that was saved (see `onSaved`); null when nothing was saved yet. */
   readonly saved: string | null;
+  /** The recording was thrown away or a new one started: the saved mark no longer applies. */
+  readonly forget: () => void;
 }
 
 /** What the lazy account module is given. The module is bound to its services by the composition root. */
@@ -49,6 +54,8 @@ export interface GateLabels {
   readonly failed: string;
   readonly retry: string;
   readonly save: string;
+  /** The Save button while the recording on the board is the one that was saved. */
+  readonly saved: string;
 }
 
 interface Props {
@@ -95,7 +102,15 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
   });
   const getSession = useCallback(() => sessionRef.current(), []);
   const [saveRequest, setSaveRequest] = useState(0);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSavedState] = useState<string | null>(() => savedMarker.read());
+  const setSaved = useCallback((fingerprint: string) => {
+    savedMarker.write(fingerprint);
+    setSavedState(fingerprint);
+  }, []);
+  const forget = useCallback(() => {
+    savedMarker.clear();
+    setSavedState(null);
+  }, []);
   const started = useRef(false);
   useEffect(() => {
     const style = document.createElement('style');
@@ -136,7 +151,9 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
         (ctx) => <AccountSlot ctx={ctx} onElement={setSlot} flushRef={flushRef} sessionRef={sessionRef} />,
         {
           label: labels.save,
+          savedLabel: labels.saved,
           saved,
+          forget,
           // Save never opens login by itself here: the module decides (a guest is sent to login with a `save` intent, a member gets the dialog).
           onSave: () => {
             flush();

@@ -100,6 +100,13 @@ export interface TacticContent {
 
 export type TacticVisibility = 'private' | 'team';
 
+/**
+ * What a card needs to draw the FIRST position of a tactic: the court, the side colours, the pieces' identity (shirt numbers only) and the
+ * initial layout. A projection of the saved content (never stored on its own, no names, no images), so a list draws its thumbnails without
+ * reading every tactic again.
+ */
+export type TacticPreview = Pick<TacticContent, 'courtType' | 'sideColors' | 'pieces' | 'initial'>;
+
 export interface TacticSummary {
   readonly id: TacticId;
   readonly teamId: TeamId;
@@ -111,9 +118,10 @@ export interface TacticSummary {
   readonly stepCount: number;
   readonly version: number;
   readonly updatedAt: number;
+  readonly preview: TacticPreview;
 }
 
-export interface Tactic extends TacticSummary {
+export interface Tactic extends Omit<TacticSummary, 'preview'> {
   readonly content: TacticContent;
 }
 

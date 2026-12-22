@@ -10,7 +10,8 @@ export function usePrefs(): { readonly settings: Settings; setTheme(t: ThemeKey)
   return {
     settings,
     setTheme: (theme) => {
-      const next = { ...settings, theme };
+      // Re-read what is stored (the board may have changed the labels in another tab), then change the theme only.
+      const next = { ...store.load(), theme };
       set(next);
       store.save(next);
     },

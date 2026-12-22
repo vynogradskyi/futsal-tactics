@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Route, Switch, useLocation } from 'wouter';
 import type { Services } from '@/core/ports';
@@ -51,24 +51,33 @@ function LoginRoute({ services }: { readonly services: Services }) {
 }
 
 /** Shown instead of the module when the real backend is not configured (PP-1, PP-3, PP-6 open): one honest sentence, the board works. */
-function NotAvailable({ openLogin, onShowBoard }: { readonly openLogin: boolean; readonly onShowBoard: (b: boolean) => void }) {
+function NotAvailable({ openLogin, onShowBoard, saveRequest }: { readonly openLogin: boolean; readonly onShowBoard: (b: boolean) => void; readonly saveRequest: number }) {
   useLayoutEffect(() => onShowBoard(true), [onShowBoard]);
   const [path, navigate] = useLocation();
-  // Pressing Log in, or being sent to an account path (an invitation link, /teams): never a silent no-op, always the one sentence.
-  if (!openLogin && !isAccountPath(path)) return null;
+  // Save writes a `save` intent before it asks this module; with no services nobody would ever resume it, so it is dropped here.
+  useEffect(() => {
+    if (sessionPendingStore().read()?.kind === 'save') sessionPendingStore().clear();
+  }, [saveRequest]);
+  const [dismissed, setDismissed] = useState(0);
+  const close = (): void => {
+    setDismissed(saveRequest);
+    navigate('/', { replace: true });
+  };
+  // Pressing Log in or Save, or being sent to an account path (an invitation link, /teams): never a silent no-op, always the one sentence.
+  if (!openLogin && !isAccountPath(path) && saveRequest <= dismissed) return null;
   return (
-    <Modal titleId="p2-na" onClose={() => navigate('/', { replace: true })} testId="not-available">
+    <Modal titleId="p2-na" onClose={close} testId="not-available">
       <h2 id="p2-na">{tp('login.title')}</h2>
       <p>{tp('account.notAvailable')}</p>
       <div className="row-end">
-        <button type="button" className="btn primary" data-autofocus onClick={() => navigate('/', { replace: true })}>{tp('login.close')}</button>
+        <button type="button" className="btn primary" data-autofocus onClick={close}>{tp('login.close')}</button>
       </div>
     </Modal>
   );
 }
 
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
-  if (services === null) return <NotAvailable openLogin={props.openLogin} onShowBoard={props.onShowBoard} />;
+  if (services === null) return <NotAvailable openLogin={props.openLogin} onShowBoard={props.onShowBoard} saveRequest={props.saveRequest} />;
   return (
     <SessionProvider services={services}>
       <Routes services={services} {...props} />
@@ -117,7 +126,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
           <Protected title={tp('lib.team.title')}>{(s) => <LibraryPage session={s} scope="team" />}</Protected>
         </Route>
         <Route path="/tactics/:id">
-          {(p) => <Protected title={tp('lib.mine.title')}>{(s) => <TacticPage session={s} id={p.id} />}</Protected>}
+          {(p) => <Protected title={tp('tactic.loading')}>{(s) => <TacticPage session={s} id={p.id} />}</Protected>}
         </Route>
         <Route path="/profile">
           <Protected title={tp('profile.title')}>{(s) => <ProfilePage session={s} />}</Protected>

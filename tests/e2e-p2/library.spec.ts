@@ -12,10 +12,10 @@ async function menu(page: Page, name: string): Promise<void> {
 }
 
 /** Two steps on the board, then Stop (review). */
-async function record(page: Page, steps = 2): Promise<void> {
+async function record(page: Page, steps = 2, pieces: string[] = ['s1-1', 's2-1', 's1-2']): Promise<void> {
   await page.getByTestId('record').click();
-  const moves: [string, number, number][] = [['s1-1', 80, 20], ['s2-1', -70, 30], ['s1-2', 60, -40]];
-  for (let i = 0; i < steps; i++) await dragBy(page, moves[i]![0], moves[i]![1], moves[i]![2]);
+  const moves: [number, number][] = [[80, 20], [-70, 30], [60, -40]];
+  for (let i = 0; i < steps; i++) await dragBy(page, pieces[i]!, moves[i]![0], moves[i]![1]);
   await expect(page.getByTestId('step-count')).toHaveText(steps === 1 ? '1 step' : `${steps} steps`);
   await page.getByTestId('stop').click();
 }
@@ -49,13 +49,19 @@ async function stored(page: Page): Promise<Record<string, unknown>[]> {
   });
 }
 
+async function discard(page: Page): Promise<void> {
+  await page.getByTestId('discard').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard', exact: true }).click();
+}
+
 const tile = (page: Page, title: string) => page.getByTestId('library-list').locator('li', { hasText: title });
 
 test('AC-S057-1..3, AC-S057-5, AC-S058-1 save a draft: the dialog, what is stored, and where it shows', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
   await relabel(page, 's1-2', 'A1', 'Secret Name');
-  await record(page);
+  await record(page, 2, ['s1-1', 's1-2']); // the renamed piece moves in the last step, whose title is generated
+  await expect(page.getByTestId('step-title')).toHaveValue(/Secret Name/); // the board's generated title DOES carry the name, so storing it would leak it
   await page.getByTestId('save-button').click();
   const dialog = page.getByRole('dialog', { name: 'Save tactic' });
   await expect(dialog).toBeVisible();
@@ -84,9 +90,13 @@ test('AC-S057-1..3, AC-S057-5, AC-S058-1 save a draft: the dialog, what is store
   expect(content.courtType).toBe('full');
   expect(content.steps).toHaveLength(2);
   expect(content.pieces.find((p) => p.id === 's1-2')).not.toHaveProperty('number'); // "A1" is not stripped to "1"
+  const titles = (content as unknown as { steps: { title: string }[] }).steps.map((x) => x.title);
+  expect(titles).toEqual(['', '']); // a generated title is never stored: it names the piece
+  expect(json).not.toContain('Secret');
 
-  // After saving, the recording is saved: leaving does not ask (STORY-030).
+  // After saving, the recording is saved: leaving does not ask (STORY-030), and the button says so.
   await expect(page.getByTestId('step-count')).toHaveText('2 steps');
+  await expect(page.getByTestId('save-button')).toHaveText('Saved');
 
   await menu(page, 'My tactics');
   await expect(page.getByRole('heading', { level: 1, name: 'My tactics' })).toBeVisible();
@@ -295,6 +305,22 @@ test('AC-S061-1, AC-S061-2, AC-S061-3 the author renames, changes visibility and
   await expect(page.getByTestId('tactic-visibility')).toHaveText('Draft');
   await expect(page.getByTestId('tactic-step-0')).toContainText('Wing run');
   await expect(page.getByTestId('tactic-step-0')).toContainText('Go wide');
+
+  // Clearing a title: the dialog says an empty title shows the generated one; after saving the step has the generated caption again.
+  await page.getByTestId('tactic-edit').click();
+  await expect(page.getByTestId('edit-step-title-hint-0')).toHaveCount(0);
+  await page.getByTestId('edit-step-title-0').fill('');
+  await expect(page.getByTestId('edit-step-title-hint-0')).toHaveText(/empty title shows the title generated from the moves/);
+  await expect(page.getByTestId('edit-step-title-0')).toHaveAccessibleDescription(/generated from the moves/);
+  // Text the backend would refuse (an invisible character) is named as such, not reported as "changed somewhere else".
+  await page.getByTestId('edit-name').fill('Bad\u200Bname');
+  await expect(page.getByTestId('edit-error')).toContainText('characters that cannot be saved');
+  await expect(page.getByTestId('edit-save')).toBeDisabled();
+  await page.getByTestId('edit-name').fill('Better name');
+  await expect(page.getByTestId('edit-error')).toHaveText('');
+  await page.getByTestId('edit-save').click();
+  await expect(page.getByTestId('tactic-step-0')).toContainText(/Side \d player \d+ moves/);
+  await expect(page.getByTestId('tactic-step-0')).not.toContainText('Wing run');
   // Draft again: it is gone for the others at once.
   await logout(page);
   await loginAs(page, 'playerA2');
@@ -310,6 +336,20 @@ test('AC-S061-1, AC-S061-2, AC-S061-3 the author renames, changes visibility and
   await page.goto(`/tactics/${id}`);
   await expect(page.getByTestId('not-found')).toBeVisible();
   expect(await stored(page)).toHaveLength(0);
+});
+
+test('the theme choice on the detail changes the theme only: other stored settings are re-read, not overwritten', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await record(page);
+  const id = await save(page, 'Theme test', 'private');
+  await page.goto(`/tactics/${id}`);
+  await expect(page.getByTestId('tactic-stage')).toBeVisible();
+  // Another tab changed the labels while this page was open.
+  await page.evaluate(() => localStorage.setItem('futsal.settings', JSON.stringify({ theme: 'wood', labels: 'none', pieceStyle: 'discs' })));
+  await page.getByTestId('theme-blue').check();
+  const now = await page.evaluate(() => JSON.parse(localStorage.getItem('futsal.settings') ?? '{}') as { theme: string; labels: string });
+  expect(now).toMatchObject({ theme: 'blue', labels: 'none' });
 });
 
 test('AC-S060-1 Download GIF from the detail uses the phase 1 pipeline and produces the same kind of file', async ({ page }, info) => {
@@ -331,22 +371,133 @@ test('AC-S060-1 Download GIF from the detail uses the phase 1 pipeline and produ
   expect(rd.numFrames()).toBe(1 + 11 * 2);
 });
 
-test('AC-S063-1 Edit a copy opens the board with the steps as a new unsaved recording; an existing unsaved recording is not replaced silently', async ({ page }) => {
+test('AC-S063-1 Edit a copy: a pristine board opens the copy at once; anything of the person\'s own is replaced only after a question that says what it is', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
   await record(page);
   const id = await save(page, 'To copy', 'private');
+
+  // 1. The recording on the board IS the saved one: the question says so (not "unsaved"), and it still asks.
   await page.goto(`/tactics/${id}`);
-  await page.getByTestId('tactic-copy').click(); // the board holds the saved recording itself: it is replaced after a question
-  await expect(page.getByRole('dialog', { name: 'Replace the board?' })).toContainText('unsaved recording of 2 steps');
+  await page.getByTestId('tactic-copy').click();
+  const body = page.getByRole('dialog', { name: 'Replace the board?' }).getByTestId('copy-confirm-body');
+  await expect(body).toContainText('already saved to a team');
+  await expect(body).not.toContainText('unsaved');
   await page.getByTestId('copy-confirm-cancel').click();
   await expect(page.getByTestId('tactic-page')).toBeVisible();
+
+  // 2. A reload does not forget that it was saved (the mark is kept for the tab).
+  await page.reload();
   await page.getByTestId('tactic-copy').click();
+  await expect(page.getByTestId('copy-confirm-body')).toContainText('already saved to a team');
   await page.getByTestId('copy-confirm-confirm').click();
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.getByTestId('step-count')).toHaveText('2 steps');
   await expect(page.getByTestId('save-button')).toBeVisible();
   await expect(page.getByTestId('play')).toBeVisible();
+
+  // 3. An edit makes the recording unsaved again: the question names it as unsaved.
+  await page.getByTestId('step-title').fill('My own title');
+  await page.getByTestId('step-title').blur();
+  await page.goto(`/tactics/${id}`);
+  await page.getByTestId('tactic-copy').click();
+  await expect(page.getByTestId('copy-confirm-body')).toContainText('unsaved recording of 2 steps');
+  await page.getByTestId('copy-confirm-cancel').click();
+});
+
+test('AC-S063-1 Edit a copy asks for a changed board without a recording, and not for a board that was never touched', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await record(page);
+  const id = await save(page, 'Copy source', 'private');
+  // Clean slate: back to a board as it starts (removed on the detail page, where the board is not mounted and cannot write itself back).
+  await page.goto(`/tactics/${id}`);
+  await page.evaluate(() => localStorage.removeItem('futsal.board'));
+  await page.getByTestId('tactic-copy').click();
+  await expect(page.getByTestId('board')).toBeVisible(); // nothing of the person's own: no question
+  await expect(page.getByTestId('step-count')).toHaveText('2 steps');
+  await discard(page);
+
+  const dlg = page.getByRole('dialog', { name: 'Replace the board?' });
+  const openCopy = async (): Promise<void> => {
+    await menu(page, 'My tactics');
+    await tile(page, 'Copy source').click();
+    await page.getByTestId('tactic-copy').click();
+  };
+
+  // A moved piece with no recording is the person's own setup.
+  await dragBy(page, 's1-3', 50, 30);
+  await openCopy();
+  await expect(dlg.getByTestId('copy-confirm-body')).toContainText('your own setup');
+  await page.getByTestId('copy-confirm-cancel').click();
+
+  // Recording mode with no step yet counts too.
+  await page.goto('/');
+  await page.getByTestId('reset').click();
+  await expect(page.getByTestId('record')).toBeVisible();
+  await page.getByTestId('record').click();
+  await openCopy();
+  await expect(dlg.getByTestId('copy-confirm-body')).toContainText('your own setup');
+  await page.getByTestId('copy-confirm-cancel').click();
+});
+
+test('AC-S057-6 after a save the button says Saved; pressing it again asks "Save another copy?" and only a yes makes a second tactic', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await record(page);
+  await save(page, 'Once', 'private');
+  expect(await stored(page)).toHaveLength(1);
+  const btn = page.getByTestId('save-button');
+  await expect(btn).toHaveText('Saved');
+  await expect(btn).toBeEnabled();
+  // The snackbar's live region holds the sentence only; its buttons are outside it.
+  await expect(page.getByTestId('save-done').getByRole('status')).toHaveText('Saved to Synthetic Falcons.');
+
+  await btn.click();
+  const ask = page.getByRole('dialog', { name: 'Save another copy?' });
+  await expect(ask).toBeVisible();
+  await page.getByTestId('save-again-cancel').click();
+  expect(await stored(page)).toHaveLength(1);
+
+  await page.reload(); // the mark survives a reload of the tab
+  await expect(btn).toHaveText('Saved');
+  await btn.click();
+  await page.getByTestId('save-again-confirm').click();
+  const dialog = page.getByRole('dialog', { name: 'Save tactic' });
+  await dialog.getByTestId('save-name').fill('Twice');
+  await dialog.getByTestId('save-submit').click();
+  await expect(page.getByTestId('save-done')).toBeVisible();
+  expect(await stored(page)).toHaveLength(2);
+
+  // A new recording ends the mark: the button is Save again.
+  await discard(page);
+  await expect(btn).toHaveCount(0);
+  await page.getByTestId('record').click();
+  await dragBy(page, 's1-1', 60, 10);
+  await page.getByTestId('stop').click();
+  await expect(btn).toHaveText('Save');
+});
+
+test('a malformed tactic address is "not found" at once', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await page.goto('/tactics/not%20an%20id');
+  await expect(page.getByTestId('not-found')).toBeVisible();
+});
+
+test('the library cards draw their thumbnails from the list answer: no extra read per card, no repeated name in the link', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await record(page);
+  await save(page, 'Card one', 'private');
+  await discard(page);
+  await menu(page, 'My tactics');
+  const card = tile(page, 'Card one');
+  await expect(card.getByTestId('thumb')).toBeVisible();
+  await expect(card.getByTestId('thumb')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByTestId(/^tactic-tac_/).first()).toHaveAccessibleName(/^Card one\b(?!.*Card one)/s);
+  await expect(card.getByRole('img')).toHaveCount(0);
+  await expect(card).toContainText('Full court');
 });
 
 test('AC-S057-4 a failed save keeps the dialog, the typed values and the board, and saving again makes exactly one tactic', async ({ page, context }) => {

@@ -167,6 +167,7 @@ test('AC-S064-2, AC-S065-4 a draft has no comment section; making a shared tacti
 
   await page.goto('/');
   await page.getByTestId('save-button').click(); // the board still holds the recording: save the second tactic as shared
+  await page.getByTestId('save-again-confirm').click(); // it is already saved once: the board asks "Save another copy?"
   const dialog = page.getByRole('dialog', { name: 'Save tactic' });
   await dialog.getByTestId('save-name').fill('Shared idea');
   await dialog.getByTestId('save-vis-team').check();

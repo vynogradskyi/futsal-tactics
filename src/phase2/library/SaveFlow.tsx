@@ -2,13 +2,16 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { ApiErrorCode, Session, TacticVisibility } from '@/core/ports';
 import type { SessionState } from '@/core/session';
-import { cleanLine, toTacticContent } from '@/core/teams';
+import { recFingerprint } from '@/core/recording';
+import { cleanLine, isPlainText, toTacticContent } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { sessionPendingStore } from '@/adapters/pendingStore';
+import { savedMarker } from '@/adapters/savedMarker';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp, type Phase2Key } from '@/i18n/phase2';
 import { useActiveTeam } from '../data';
 import { useAccount, useServices } from '../session';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { fmtDate } from './format';
 import { usePrefs } from './prefs';
@@ -18,6 +21,24 @@ interface Props {
   readonly saveRequest: number;
   readonly getSession: () => SessionState;
   readonly onSaved: (fingerprint: string) => void;
+}
+
+/** What a pending Save should do now (pure, so every edge is tested). */
+export type SaveStep = 'wait' | 'markLogin' | 'login' | 'cancel' | 'open';
+
+/**
+ * The decision of the Save flow for one state of the world. Waiting while the account loads; a guest is sent to the login dialog, and
+ * closing that dialog ends the request; a signed-in person gets the dialog on the board. Anywhere else than the board and the login
+ * dialog (the person went to another page before the answer came) the request is over: nothing opens late over another page.
+ */
+export function saveStep(i: { readonly status: 'loading' | 'out' | 'in'; readonly path: string; readonly sawLogin: boolean }): SaveStep {
+  if (i.status === 'loading') return 'wait';
+  if (i.path !== '/' && i.path !== '/login') return 'cancel';
+  if (i.status === 'out') {
+    if (i.path === '/login') return 'markLogin';
+    return i.sawLogin ? 'cancel' : 'login';
+  }
+  return i.path === '/' ? 'open' : 'wait';
 }
 
 interface Done {
@@ -36,6 +57,7 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
   const [path, navigate] = useLocation();
   const [want, setWant] = useState(() => sessionPendingStore().read()?.kind === 'save');
   const [open, setOpen] = useState(false);
+  const [again, setAgain] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const sawLogin = useRef(false);
 
@@ -47,29 +69,45 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
   }, [saveRequest]);
 
   useEffect(() => {
-    if (!want || state.status === 'loading') return;
-    if (state.status === 'out') {
-      if (path === '/login') sawLogin.current = true;
-      else if (path === '/') {
-        if (sawLogin.current) setWant(false); // the login dialog was closed: the board is as it was, nothing more to do
-        else navigate('/login');
-      }
-      return;
-    }
-    if (path === '/') {
+    if (!want) return;
+    const step = saveStep({ status: state.status, path, sawLogin: sawLogin.current });
+    if (step === 'markLogin') sawLogin.current = true;
+    else if (step === 'login') navigate('/login');
+    else if (step === 'cancel') {
       setWant(false);
       sessionPendingStore().clear();
-      setOpen(true);
+    } else if (step === 'open') {
+      setWant(false);
+      sessionPendingStore().clear();
+      // The recording on the board is the one that was saved: ask before making a second copy of it.
+      const rec = getSession().rec;
+      if (rec && savedMarker.read() === recFingerprint(rec)) setAgain(true);
+      else setOpen(true);
     }
-  }, [want, state, path, navigate]);
+  }, [want, state.status, path, navigate, getSession]);
 
   // Leaving the board closes whatever was open (the board is not on screen any more).
   useEffect(() => {
-    if (path !== '/') setOpen(false);
+    if (path !== '/') {
+      setOpen(false);
+      setAgain(false);
+    }
   }, [path]);
 
   return (
     <>
+      {again && state.status === 'in' ? (
+        <ConfirmDialog
+          title={tp('save.again.title')} confirmLabel={tp('save.again.yes')} testId="save-again" onClose={() => setAgain(false)}
+          onConfirm={async () => {
+            setAgain(false);
+            setOpen(true);
+            return null;
+          }}
+        >
+          <p>{tp('save.again.body')}</p>
+        </ConfirmDialog>
+      ) : null}
       {open && state.status === 'in' ? (
         <SaveDialog
           session={state.session}
@@ -83,11 +121,11 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
         />
       ) : null}
       {done && path === '/' ? (
-        <p className="p2-snack" role="status" data-testid="save-done">
-          <span>{tp('save.done', { team: done.teamName })}</span>
+        <div className="p2-snack" data-testid="save-done">
+          <p role="status">{tp('save.done', { team: done.teamName })}</p>
           <Link href={`/tactics/${done.id}`} className="btn" data-testid="save-view">{tp('save.view')}</Link>
           <button type="button" className="btn" onClick={() => setDone(null)}>{tp('save.dismiss')}</button>
-        </p>
+        </div>
       ) : null}
     </>
   );
@@ -151,7 +189,8 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   const teamId = teamSel && teams.some((t) => t.id === teamSel) ? teamSel : active.id;
   const team = teams.find((t) => t.id === teamId) ?? active;
   const title = cleanLine(name);
-  const valid = title.length >= 1 && title.length <= teamsConfig.tacticTitleMax;
+  const plain = isPlainText(title);
+  const valid = title.length >= 1 && title.length <= teamsConfig.tacticTitleMax && plain;
   const showName = touched && !valid;
 
   const submit = async (): Promise<void> => {
@@ -165,7 +204,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
     inFlight.current = false;
     setBusy(false);
     if (!r.ok) return void setError(ERR[r.error.code] ?? 'save.err.generic');
-    onSaved({ id: r.value.id, teamName: team.name }, JSON.stringify(board.rec));
+    onSaved({ id: r.value.id, teamName: team.name }, recFingerprint(board.rec!));
   };
 
   return (
@@ -187,7 +226,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
             onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)}
           />
           <small data-testid="save-name-counter">{tp('save.name.counter', { used: name.length, max: teamsConfig.tacticTitleMax })}</small>
-          <small id={ids.err} role={showName ? 'alert' : undefined} data-testid="save-name-error">{showName ? tp('save.name.required') : ''}</small>
+          <small id={ids.err} role={showName ? 'alert' : undefined} data-testid="save-name-error">{showName ? tp(plain ? 'save.name.required' : 'save.name.chars') : ''}</small>
         </div>
 
         <div className="p2-field">

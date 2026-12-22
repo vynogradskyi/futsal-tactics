@@ -143,6 +143,14 @@ export const tacticInput = z.strictObject({
   content: tacticContent,
 });
 
+/** The first position of a tactic, for a list card (a projection of the content; see `TacticPreview`). */
+export const tacticPreview = z.strictObject({
+  courtType: z.enum(['full', 'half']),
+  sideColors: z.strictObject({ s1: hexColor, s2: hexColor }),
+  pieces: z.array(tacticPiece).min(1).max(32),
+  initial: z.record(z.string(), spot),
+});
+
 export const tacticSummary = z.strictObject({
   id,
   teamId: id,
@@ -153,9 +161,10 @@ export const tacticSummary = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   version: z.number().int().positive(),
   updatedAt: millis,
+  preview: tacticPreview,
 });
 
-export const tactic = tacticSummary.extend({ content: tacticContent });
+export const tactic = tacticSummary.omit({ preview: true }).extend({ content: tacticContent });
 
 export const comment = z.strictObject({
   id,

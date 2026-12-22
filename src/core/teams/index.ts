@@ -10,3 +10,4 @@ export * from './myRoles';
 export * from './activeTeam';
 export * from './tacticMap';
 export * from './commentView';
+export * from './sanitize';

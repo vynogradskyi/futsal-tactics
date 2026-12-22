@@ -2,9 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { config, totalSeconds } from '@/core/config';
 import { initialBoard } from '@/core/board';
-import { foldSteps } from '@/core/recording';
 import type { Member, Session, Tactic, Team } from '@/core/ports';
-import { can, cleanLine, colorsOf, layoutOf, piecesOf, sessionFromContent, stepsOf, validateTactic } from '@/core/teams';
+import { can, cleanLine, colorsOf, isPlainText, layoutOf, piecesOf, sessionFromContent, stepsOf, validateTactic } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { cleanMultiline, cleanText, graphemeCount, truncateGraphemes } from '@/core/text';
 import { positionsAt } from '@/core/timeline';
@@ -12,6 +11,7 @@ import type { ThemeKey } from '@/core/types';
 import { createViewport } from '@/core/viewport';
 import type { GifJob } from '@/gif';
 import { localBoardStore } from '@/adapters/boardStore';
+import { savedMarker } from '@/adapters/savedMarker';
 import { GifDialog } from '@/features/board/GifDialog';
 import { PlaybackBar } from '@/features/board/PlaybackBar';
 import { SvgBoard } from '@/features/board/SvgBoard';
@@ -32,33 +32,33 @@ import { Modal } from '../ui/Modal';
 import { PageFrame } from '../ui/PageFrame';
 import { CommentsSection } from './Comments';
 import { authorName, fmtDate } from './format';
+import { lookupTactic } from './lookup';
+import { boardContent, type BoardContent } from './boardState';
 import { usePrefs } from './prefs';
+
+type Found = { readonly tactic: Tactic; readonly team: Team };
 
 /**
  * Tactic detail (STORY-060, STORY-061, STORY-063): playback of the saved steps with the shared timeline, the step list, Download GIF through
  * the phase 1 pipeline, the viewer's own theme, and, by right, Edit and Delete. The tactic id is all the address has, so it is looked up in the
  * person's teams (active one first); a draft of someone else, another team's tactic, a deleted one, a malformed id and a missing access all
- * end in the same "not found" page, and an Admin who is in no team gets the no-access page.
+ * end in the same "not found" page, and an Admin who is in no team gets the no-access page. A failure that is not an answer about the tactic
+ * (offline, rate limit, server trouble) is NOT "not found": it shows an error with Retry (`lookupTactic`).
  */
 export function TacticPage({ session, id }: { readonly session: Session; readonly id: string }) {
   const { tactics } = useServices();
   const { teams, active } = useActiveTeam(session);
-  const [found, setFound] = useState<{ tactic: Tactic; team: Team } | null | undefined>(undefined);
+  const [found, setFound] = useState<Found | 'missing' | 'error' | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const key = teams?.map((x) => x.id).join(',');
   useEffect(() => {
     if (!teams) return;
     let alive = true;
     setFound(undefined);
-    void (async () => {
-      const order = [...(active ? [active] : []), ...teams.filter((x) => x.id !== active?.id)];
-      for (const team of order) {
-        const r = await tactics.getTactic(team.id, id);
-        if (!alive) return;
-        if (r.ok) return void setFound({ tactic: r.value, team });
-      }
-      if (alive) setFound(null);
-    })();
+    const order = [...(active ? [active] : []), ...teams.filter((x) => x.id !== active?.id)];
+    void lookupTactic(tactics, order, id, () => alive).then((r) => {
+      if (r !== null && alive) setFound(r);
+    });
     return () => {
       alive = false;
     };
@@ -67,7 +67,17 @@ export function TacticPage({ session, id }: { readonly session: Session; readonl
   }, [key, id, reload, tactics]);
 
   if (teams && teams.length === 0 && session.isAdmin) return <NoAccessAdmin />;
-  if (found === null) return <NotFound />;
+  if (found === 'missing') return <NotFound />;
+  if (found === 'error') {
+    return (
+      <PageFrame title={tp('tactic.loading')} testId="tactic-page">
+        <div role="alert" data-testid="tactic-error">
+          <p>{tp('tactic.error')}</p>
+          <button type="button" className="btn" onClick={() => setReload((n) => n + 1)} data-testid="tactic-retry">{tp('page.retry')}</button>
+        </div>
+      </PageFrame>
+    );
+  }
   if (!found) {
     return (
       <PageFrame title={tp('tactic.loading')} testId="tactic-page">
@@ -137,6 +147,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
   };
 
   const board = localBoardStore();
+  const [copyOver, setCopyOver] = useState<BoardContent>({ kind: 'empty' });
   const openCopy = (): void => {
     const copy = sessionFromContent(content);
     if (!copy) return void setNote('tactic.copy.failed');
@@ -145,15 +156,12 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
   };
   const onCopy = (): void => {
     setNote(null);
-    const cur = board.load();
-    const unsaved = cur?.rec ? foldSteps(cur.rec).length : 0;
-    if (unsaved > 0) setDialog('copy');
-    else openCopy();
+    // Whatever of the person's own is on the board is replaced only after a question: a recording (saved or not), or any other change.
+    const over = boardContent(board.load(), savedMarker.read());
+    if (over.kind === 'empty') return openCopy();
+    setCopyOver(over);
+    setDialog('copy');
   };
-  const unsavedCount = ((): number => {
-    const cur = dialog === 'copy' ? board.load() : null;
-    return cur?.rec ? foldSteps(cur.rec).length : 0;
-  })();
 
   const author = authorName(tactic.authorUid, people.data);
   const active = stepIndexOf(pb.t, steps.length);
@@ -239,7 +247,11 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
             return null;
           }}
         >
-          <p>{tp('tactic.copy.body', { count: unsavedCount })}</p>
+          <p data-testid="copy-confirm-body">
+            {copyOver.kind === 'recording'
+              ? tp(copyOver.saved ? 'tactic.copy.body.saved' : 'tactic.copy.body', { count: copyOver.steps })
+              : tp('tactic.copy.body.custom')}
+          </p>
         </ConfirmDialog>
       ) : null}
       {dialog === 'gifLarge' ? (
@@ -285,26 +297,33 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   const title = cleanLine(name);
   const valid = title.length >= 1 && title.length <= teamsConfig.tacticTitleMax;
   const stepsView = stepsOf(tactic.content);
+  /** The person emptied a title that had text: a saved step always has a caption, an empty title shows the generated one. */
+  const cleared = (i: number): boolean => (stepTitles[i] ?? '').trim() === '' && (tactic.content.steps[i]?.title ?? '') !== '';
+
+  // What would be sent: control characters are removed, everything else is checked the way the backend checks it.
+  const content = {
+    ...tactic.content,
+    steps: tactic.content.steps.map((s, i) => ({
+      ...s,
+      title: truncateGraphemes(cleanText(stepTitles[i] ?? ''), config.recording.titleMax),
+      description: truncateGraphemes(cleanMultiline(stepDescs[i] ?? ''), config.recording.descriptionMax),
+    })),
+  };
+  const plain = isPlainText(title) && content.steps.every((s) => isPlainText(s.title) && isPlainText(s.description, true));
+  const shownError: Phase2Key | null = plain ? error : 'edit.badText';
 
   const submit = async (): Promise<void> => {
-    if (!valid || inFlight.current) return;
+    if (!valid || !plain || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const content = {
-      ...tactic.content,
-      steps: tactic.content.steps.map((s, i) => ({
-        ...s,
-        title: truncateGraphemes(cleanText(stepTitles[i] ?? ''), config.recording.titleMax),
-        description: truncateGraphemes(cleanMultiline(stepDescs[i] ?? ''), config.recording.descriptionMax),
-      })),
-    };
     const input = { title, tags: tactic.tags, visibility, content };
     const checked = validateTactic(input);
     const r = checked.ok ? await tactics.updateTactic(team.id, tactic.id, checked.value, tactic.version) : null;
     inFlight.current = false;
     setBusy(false);
     if (!r) return void setError('err.generic');
+    // The text was checked above, so what is left of `invalid` is a newer version stored by someone else.
     if (!r.ok) return void setError(r.error.code === 'invalid' ? 'edit.conflict' : errorKey(r.error.code));
     onSaved();
   };
@@ -337,8 +356,10 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
             <input
               id={`${ids.name}-t${i}`} value={stepTitles[i] ?? ''} autoComplete="off" data-testid={`edit-step-title-${i}`}
               placeholder={stepName(stepsView[i]!, i, pieces)} maxLength={config.recording.titleMax * 2}
+              aria-describedby={cleared(i) ? `${ids.name}-h${i}` : undefined}
               onChange={(e) => setStepTitles((a) => a.map((v, j) => (j === i ? e.target.value : v)))}
             />
+            {cleared(i) ? <small id={`${ids.name}-h${i}`} role="status" data-testid={`edit-step-title-hint-${i}`}>{tp('edit.titleHint')}</small> : null}
             <label htmlFor={`${ids.name}-d${i}`}>{tp('edit.stepDesc', { n: i + 1 })}</label>
             <textarea
               id={`${ids.name}-d${i}`} value={stepDescs[i] ?? ''} rows={2} data-testid={`edit-step-desc-${i}`}
@@ -348,10 +369,10 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
           </div>
         ))}
         <p className="p2-sub">{tp('edit.court')}</p>
-        <p role="alert" className="p2-warn" data-testid="edit-error">{error ? tp(error) : ''}</p>
+        <p role="alert" className="p2-warn" data-testid="edit-error">{shownError ? tp(shownError) : ''}</p>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose} disabled={busy} data-testid="edit-cancel">{tp('dialog.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={busy || !valid} data-testid="edit-save">{busy ? tp('dialog.working') : tp('edit.save')}</button>
+          <button type="submit" className="btn primary" disabled={busy || !valid || !plain} data-testid="edit-save">{busy ? tp('dialog.working') : tp('edit.save')}</button>
         </div>
       </form>
     </Modal>

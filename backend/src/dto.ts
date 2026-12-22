@@ -1,5 +1,5 @@
 import type { AuditRecord, Invitation, Member, Profile, Session, Tactic, TacticComment, TacticSummary, Team } from '@/core/ports';
-import { invitationStatus } from '@/core/teams';
+import { invitationStatus, previewOf } from '@/core/teams';
 import type { AuditDoc, CommentDoc, InviteDoc, MemberDoc, ProfileDoc, TacticDoc, TeamDoc, UserDoc } from './model';
 
 /**
@@ -65,9 +65,11 @@ export function toAudit(a: AuditDoc): AuditRecord {
 }
 
 export function toSummary(t: TacticDoc): TacticSummary {
-  return { id: t.id, teamId: t.teamId, title: t.title, tags: [...t.tags], visibility: t.visibility, authorUid: t.authorUid, stepCount: t.stepCount, version: t.version, updatedAt: t.updatedAt };
+  return { id: t.id, teamId: t.teamId, title: t.title, tags: [...t.tags], visibility: t.visibility, authorUid: t.authorUid, stepCount: t.stepCount, version: t.version, updatedAt: t.updatedAt, preview: previewOf(t.content) };
 }
 
-export const toTactic = (t: TacticDoc): Tactic => ({ ...toSummary(t), content: t.content });
+export const toTactic = (t: TacticDoc): Tactic => ({
+  id: t.id, teamId: t.teamId, title: t.title, tags: [...t.tags], visibility: t.visibility, authorUid: t.authorUid, stepCount: t.stepCount, version: t.version, updatedAt: t.updatedAt, content: t.content,
+});
 
 export const toComment = (c: CommentDoc): TacticComment => ({ id: c.id, tacticId: c.tacticId, authorUid: c.authorUid, body: c.body, createdAt: c.createdAt });

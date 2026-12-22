@@ -4,7 +4,7 @@ import type { Access } from '@/core/nav';
 import { clampToView } from '@/core/pieces';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
 import { presetById, type PresetId } from '@/core/presets';
-import { positionsAfter } from '@/core/recording';
+import { positionsAfter, recFingerprint } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
 import type { LabelMode, PieceId, Spot, ThemeKey } from '@/core/types';
 import { drawnLayout } from '@/render/scene/possession';
@@ -220,7 +220,13 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
 
   // Leaving with an unsaved recording asks first (STORY-030).
   // A recording that was saved to a team is no longer "unsaved": the same recording (by content) does not ask before leaving.
-  const savedAlready = useMemo(() => save?.saved != null && session.rec !== null && JSON.stringify(session.rec) === save.saved, [save?.saved, session.rec]);
+  const savedAlready = useMemo(() => save?.saved != null && session.rec !== null && recFingerprint(session.rec) === save.saved, [save?.saved, session.rec]);
+  // The mark belongs to one recording: a reset or a new recording (no steps yet) ends it.
+  const forget = save?.forget;
+  const hasMark = save?.saved != null;
+  useEffect(() => {
+    if (hasMark && forget && (session.rec === null || steps.length === 0)) forget();
+  }, [hasMark, forget, session.rec, steps.length]);
   const unsaved = (session.mode === 'recording' || session.mode === 'review' || session.mode === 'playing') && steps.length > 0 && !savedAlready;
   useEffect(() => {
     if (!unsaved) return;
@@ -429,7 +435,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
             <>
               <button type="button" className="btn primary" onClick={() => dispatch({ type: 'play' })} data-testid="play">{t('play.play')}</button>
               <button type="button" className="btn" onClick={() => setConfirm('discard')} data-testid="discard">{t('rec.discard')}</button>
-              {save ? <button type="button" className="btn primary" onClick={save.onSave} data-testid="save-button">{save.label}</button> : null}
+              {save ? <button type="button" className="btn primary" onClick={save.onSave} data-testid="save-button" data-saved={savedAlready}>{savedAlready ? save.savedLabel : save.label}</button> : null}
             </>
           ) : null}
           {!recording && !playing ? gifButton : null}

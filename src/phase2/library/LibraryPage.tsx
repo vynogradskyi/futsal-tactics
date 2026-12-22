@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
-import type { Member, Session, Tactic, TacticSummary } from '@/core/ports';
+import type { Member, Session, TacticSummary } from '@/core/ports';
 import { useServices, useWatch } from '../session';
 import { useActiveTeam } from '../data';
 import { tp } from '@/i18n/phase2';
@@ -14,9 +14,6 @@ import { Thumb } from './Thumb';
 type Scope = 'mine' | 'team';
 type Filter = 'all' | 'draft' | 'team';
 const PAGE = 12;
-
-/** The content of the tactics the cards draw, fetched once per version and dropped with the page (nothing is kept after logout). */
-type Cache = Map<string, Promise<Tactic | null>>;
 
 /**
  * My tactics (STORY-058: the person's own drafts and shared tactics in the active team, newest first) and Team tactics (STORY-059: what the
@@ -59,7 +56,6 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
   const { settings } = usePrefs();
   const list = useWatch<readonly TacticSummary[]>(`tactics:${teamId}:${scope}`, (d, e) => tactics.watchTactics(teamId, scope === 'team' ? { visibility: 'team' } : {}, d, e));
   const people = useWatch<readonly Member[]>(`members:${teamId}`, (d, e) => teams.watchMembers(teamId, d, e));
-  const cache = useRef<Cache>(new Map());
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
@@ -119,7 +115,7 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
             <ul className="p2-grid" data-testid="library-list">
               {rows.slice(0, shown).map((t) => (
                 <li key={t.id}>
-                  <Card summary={t} scope={scope} teamId={teamId} theme={settings.theme} cache={cache} members={people.data} />
+                  <Card summary={t} scope={scope} theme={settings.theme} members={people.data} />
                 </li>
               ))}
             </ul>
@@ -131,41 +127,22 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
   );
 }
 
-function useContent(teamId: string, summary: TacticSummary, cache: { readonly current: Cache }): Tactic | null | undefined {
-  const { tactics } = useServices();
-  const [got, setGot] = useState<{ key: string; value: Tactic | null } | undefined>();
-  const key = `${summary.id}:${summary.version}`;
-  useEffect(() => {
-    let alive = true;
-    const hit = cache.current.get(key) ?? tactics.getTactic(teamId, summary.id).then((r) => (r.ok ? r.value : null));
-    cache.current.set(key, hit);
-    void hit.then((value) => alive && setGot({ key, value }));
-    return () => {
-      alive = false;
-    };
-  }, [tactics, teamId, summary.id, key, cache]);
-  return got?.key === key ? got.value : undefined;
-}
-
-function Card({ summary, scope, teamId, theme, cache, members }: {
+function Card({ summary, scope, theme, members }: {
   readonly summary: TacticSummary;
   readonly scope: Scope;
-  readonly teamId: string;
   readonly theme: ThemeKey;
-  readonly cache: { readonly current: Cache };
   readonly members: readonly Member[] | undefined;
 }) {
-  const full = useContent(teamId, summary, cache);
   return (
     <Link href={`/tactics/${summary.id}`} className="p2-tile" data-testid={`tactic-${summary.id}`} data-visibility={summary.visibility}>
       <span className="p2-thumb-box">
-        {full ? <Thumb content={full.content} theme={theme} label={tp('lib.thumb.alt', { title: summary.title })} /> : <span className="p2-thumb-wait" aria-hidden="true" />}
+        <Thumb content={summary.preview} theme={theme} />
       </span>
       <strong className="p2-tile-title">{summary.title}</strong>
       <span className="p2-sub">
         <span className="p2-badge" data-testid="tile-visibility">{tp(summary.visibility === 'private' ? 'lib.vis.private' : 'lib.vis.team')}</span>{' '}
         {tp('lib.card.steps', { count: summary.stepCount })}
-        {full ? ` · ${tp(full.content.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}` : ''}
+        {` · ${tp(summary.preview.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}`}
       </span>
       {scope === 'team' ? <span className="p2-sub" data-testid="tile-author">{tp('lib.card.by', { name: authorName(summary.authorUid, members) })}</span> : null}
       <span className="p2-sub">{tp('lib.card.updated', { date: fmtDate(summary.updatedAt) })}</span>

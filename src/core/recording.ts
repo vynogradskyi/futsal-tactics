@@ -1,4 +1,5 @@
 import { config } from './config';
+import { PIECE_IDS } from './pieces';
 import { cleanMultiline, cleanText, truncateGraphemes } from './text';
 import type { Layout, PieceId, Spot, ViewKind } from './types';
 
@@ -210,4 +211,18 @@ export function compact(rec: Recording): Recording {
     }
   });
   return { ...rec, ops };
+}
+
+/**
+ * What a recording IS, as a string that does not depend on how the log was written: the court, the initial layout and the folded steps.
+ * Two logs that fold to the same steps (a reload may store the compact form) have the same fingerprint. Used to remember which recording
+ * was saved to a team, so the board stops warning about leaving with it.
+ */
+export function recFingerprint(rec: Recording): string {
+  const spot = (p: Spot): string => `${p.x},${p.y}${p.hold ? `,${p.hold.by},${p.hold.angle}` : ''}`;
+  return JSON.stringify([
+    rec.view,
+    PIECE_IDS.map((id) => spot(rec.initial[id])),
+    foldSteps(rec).map((s) => [s.autoTitle === true, s.autoTitle ? '' : s.title, s.description, s.actions.map((a) => [a.pieceId, spot(a.to)])]),
+  ]);
 }

@@ -2,8 +2,8 @@ import type { Member, UserId } from '@/core/ports';
 import { appLocale } from '@/i18n';
 import { tp } from '@/i18n/phase2';
 
-const DATE = new Intl.DateTimeFormat(appLocale(), { day: 'numeric', month: 'short' });
-export const fmtDate = (ms: number): string => DATE.format(new Date(ms));
+/** Day and month in the interface locale, read at the time of the call. */
+export const fmtDate = (ms: number): string => new Intl.DateTimeFormat(appLocale(), { day: 'numeric', month: 'short' }).format(new Date(ms));
 /** Date and time of a comment or an audit line, in the interface locale. */
 export const fmtDateTime = (ms: number): string => new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
 

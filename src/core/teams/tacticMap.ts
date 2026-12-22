@@ -6,7 +6,7 @@ import { foldSteps, replay, type Op, type Step } from '@/core/recording';
 import { initialSession, type SessionState } from '@/core/session';
 import type { Layout, PieceId, PieceInfo, Spot, ViewKind } from '@/core/types';
 import type { LookColors } from '@/core/palette';
-import type { TacticContent, TacticPiece, TacticSpot } from '@/core/ports';
+import type { TacticContent, TacticPiece, TacticPreview, TacticSpot } from '@/core/ports';
 
 /**
  * The mapping between the board and a saved tactic (STORY-057, docs/01 5.1, decision 22).
@@ -68,8 +68,11 @@ const pieceId = (v: string): PieceId | null => PIECE_IDS.find((id) => id === v) 
 
 const spotFrom = (s: TacticSpot): Spot => ({ x: s.x, y: s.y, ...(s.hold && pieceId(s.hold.by) ? { hold: { by: pieceId(s.hold.by)!, angle: s.hold.angle } } : {}) });
 
+/** The part of a tactic a list card draws: the first position only (court, side colours, pieces' numbers, initial layout). */
+export const previewOf = (c: TacticContent): TacticPreview => ({ courtType: c.courtType, sideColors: c.sideColors, pieces: c.pieces, initial: c.initial });
+
 /** The initial layout; a piece the content does not place stands on the court's default slot. */
-export function layoutOf(c: TacticContent): Layout {
+export function layoutOf(c: TacticPreview): Layout {
   const out = {} as Record<PieceId, Spot>;
   const view: ViewKind = c.courtType;
   for (const id of PIECE_IDS) {
@@ -93,7 +96,7 @@ export function stepsOf(c: TacticContent): readonly Step[] {
 }
 
 /** Piece identities for drawing: the stored number, or the piece's default number when none was stored; never a name. */
-export function piecesOf(c: TacticContent): readonly PieceInfo[] {
+export function piecesOf(c: TacticPreview): readonly PieceInfo[] {
   return PIECES.map((d) => {
     const stored = c.pieces.find((p) => p.id === d.id);
     if (!stored || d.kind === 'ball') return d;
@@ -101,7 +104,7 @@ export function piecesOf(c: TacticContent): readonly PieceInfo[] {
   });
 }
 
-export const colorsOf = (c: TacticContent): LookColors => ({ ...DEFAULT_COLORS, side1: c.sideColors.s1, side2: c.sideColors.s2, gk: null });
+export const colorsOf = (c: TacticPreview): LookColors => ({ ...DEFAULT_COLORS, side1: c.sideColors.s1, side2: c.sideColors.s2, gk: null });
 
 /** The operations that fold to exactly these steps (one `newStep` move, `addToStep` moves, then the texts). */
 function opsOf(steps: readonly Step[]): Op[] {
