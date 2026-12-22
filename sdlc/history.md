@@ -73,3 +73,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 devops: live deploy of STORY-134, ball sticks to a player (version 0a7bf195, was c4e18c67)
 2026-12-22 fix: Corner taker to (4110,-110), Start defence pivots to 1700/2280 so no preset ball overlaps; DS 8.17 synced
 2026-12-22 devops: live deploy of the Corner/Start defence preset fix (version f2dad899, was 0a7bf195)
+2026-12-22 feat: phase 2 foundation: ports, contract, VITE_PHASE2 flag, emulator spike (STORY-094)

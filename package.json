@@ -16,7 +16,8 @@
     "size": "size-limit",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run size",
     "verify": "npm ci && npm run check && npm run test:e2e && npm run test:goldens && node tools/build-public.mjs",
-    "contract:export": "node tools/contract-export.mjs"
+    "contract:export": "node tools/contract-export.mjs",
+    "test:emu": "node tools/run-emu.mjs"
   },
   "repository": {
     "type": "git",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@playwright/test": "^1.66.1",
     "@size-limit/file": "^14.3.0",
     "@types/node": "^26.6.12",
@@ -42,6 +44,9 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^5.0.1",
+    "firebase": "13.5.1",
+    "firebase-admin": "14.7.0",
+    "firebase-tools": "15.40.0",
     "globals": "^17.15.1",
     "omggif": "^1.0.10",
     "size-limit": "^14.3.0",

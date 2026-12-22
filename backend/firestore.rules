@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Phase 2 rules (staging copy, nothing is deployed from this repository: docs/08).
+// Slice 1: deny everything. Slice 4 adds the read rules of docs/04 6.4; all writes stay API-only (`allow write: if false`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
