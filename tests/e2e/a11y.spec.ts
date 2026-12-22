@@ -105,6 +105,9 @@ test('AC-S084-1 the GIF dialog gives the focus back to its button', async ({ pag
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   await expect(dialog.first()).toBeVisible();
+  // Let the export finish first: an Escape while the Worker is still fetching the caption font cancels that request, and the guard reports a cancelled request as failed
+  // (a flake seen on the unchanged tree). Escape during an export is covered by AC-S037-6 in qaGif.spec.ts.
+  await expect(page.getByTestId('gif-save')).toBeVisible({ timeout: 30_000 });
   // The dialog's key listener attaches right after it paints; on a loaded machine the first Escape can come earlier, so press until it closes.
   await expect(async () => {
     await page.keyboard.press('Escape');
