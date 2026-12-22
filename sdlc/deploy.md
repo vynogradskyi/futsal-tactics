@@ -123,6 +123,14 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301, no analytics strings, smoke spec against the live domain passed (temporary config with the live baseURL, deleted).
 - Rollback: console Hosting, Release history, previous release (version `68c4391d881e`), Rollback; or check out `b94657a`, build, deploy.
 
+## Release 2026-12-22 (fourth): ball sticks to a player (STORY-134)
+
+- Commit 617602b (the ball sticks to a player and moves with them, docs/02 4.4.1). Same procedure; deployed by hand on the owner's request, Hosting only, no cost. `version.json` changed from `c4e18c6791f4` to `0a7bf1958435` and matches the local build.
+- Local check: Hosting emulator on loopback 4199 with a temporary untracked config (deleted); smoke, offline, GIF, preset and possession specs in Chromium and WebKit: 137 passed, 1 skipped.
+- Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200, `/` with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301, smoke and possession specs against the live domain: 12 passed.
+- Not done: the manual pass on the iPhone and iPad (release gate 3) for the new ball gestures.
+- Rollback: console Hosting, Release history, previous release (version `c4e18c6791f4`), Rollback; or check out `979dc20`, build, deploy.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.

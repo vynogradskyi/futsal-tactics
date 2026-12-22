@@ -70,3 +70,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 devops: live deploy of the Corner preset fix (version 68c4391d, was c2afe8cf); smoke and e2e green
 2026-12-22 fix: Out taker to (2850,-60) and Start attack ball to (440,1000) so no disc overlaps the ball; DS 8.17 synced
 2026-12-22 devops: live deploy of the Out/Start attack preset fix (version c4e18c67, was 68c4391d); smoke and e2e green
+2026-12-22 devops: live deploy of STORY-134, ball sticks to a player (version 0a7bf195, was c4e18c67)
