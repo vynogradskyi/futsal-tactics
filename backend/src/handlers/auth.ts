@@ -3,7 +3,7 @@ import type { Result } from '@/core/ports';
 import type { Ctx, Req, UserCtx } from '../ctx';
 import { toSession } from '../dto';
 import { invitationValidIn, peekInvitation, redeemInvitation } from '../invites';
-import type { ProfileDoc, UserDoc } from '../model';
+import type { AccessDoc, ProfileDoc, UserDoc } from '../model';
 import { paths } from '../paths';
 import { verify } from '../telegram';
 import { findOrCreateUser } from '../users';
@@ -13,7 +13,8 @@ import { findOrCreateUser } from '../users';
  * - a returning user (an account exists) logs in; a token he sends is ignored (login does not consume an invitation);
  * - a new user is created ONLY through a currently valid invitation. Without a token: `invitation_required`; with an
  *   invalid one: `invitation_unavailable`. In both cases nothing at all is written (no account, index entry or profile);
- * - a disabled account is `forbidden` (the platform caches the flag about 30 s: a note, not code here).
+ * - a disabled account (`users/{uid}.disabled`, or `access/{uid}` missing, disabled or without the futsal app) is `forbidden`;
+ *   a token already issued is refused by the platform within about 30 s (its ACL cache).
  * Every failure of the proof itself is the same `invalid`. The session token comes from the injected `TokenMinter`.
  */
 export async function authTelegram(ctx: Ctx, req: Req): Promise<Result<unknown>> {
@@ -31,6 +32,9 @@ export async function authTelegram(ctx: Ctx, req: Req): Promise<Result<unknown>>
   const user = (await ctx.store.get(paths.user(login.uid))) as UserDoc | null;
   const profile = (await ctx.store.get(paths.profile(login.uid))) as ProfileDoc | null;
   if (!user || !profile || user.disabled === true) return err('forbidden');
+  // The platform's ACL record is the kill switch (docs/04 N11): a missing or disabled one, or one without the futsal app, gets no token.
+  const access = (await ctx.store.get(paths.access(login.uid))) as AccessDoc | null;
+  if (!access || access.enabled !== true || !['viewer', 'editor'].includes(access.apps?.futsal ?? '')) return err('forbidden');
   const customToken = await ctx.minter.mint(login.uid, { futsal: true });
   return ok({ customToken, session: toSession(user, profile) });
 }

@@ -27,6 +27,18 @@ export interface ProfileDoc {
   readonly createdAt: number;
 }
 
+/**
+ * The platform's ACL document of a futsal account (`access/{uid}`, docs/04 6.1): no e-mail (`''`), no Telegram id. `apps.futsal` is
+ * `viewer` for everybody and `editor` for the platform Admin (only the owner's tooling sets that). `globalRole` is never `admin` for
+ * a futsal account and no futsal rule reads it (N4).
+ */
+export interface AccessDoc {
+  readonly enabled: boolean;
+  readonly globalRole: 'user' | 'admin';
+  readonly email: string;
+  readonly apps: { readonly futsal?: 'viewer' | 'editor' };
+}
+
 /** Mirror for the UI, server-written, own read only. */
 export interface UserDoc {
   readonly uid: UserId;

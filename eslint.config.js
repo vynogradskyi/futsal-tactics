@@ -133,13 +133,13 @@ export default tseslint.config(
     files: ['backend/src/**/*.ts'],
     rules: {
       ...forbid(['core', 'contract'], [
-        { group: ['react', 'react-dom', 'react-dom/*', 'react/*', 'wouter', 'firebase', 'firebase/*', '@firebase/*', 'firebase-admin', 'firebase-admin/*'], message: 'The backend imports only core and contract (firebase-admin only in store/firestore.ts).' },
+        { group: ['react', 'react-dom', 'react-dom/*', 'react/*', 'wouter', 'firebase', 'firebase/*', '@firebase/*', 'firebase-admin', 'firebase-admin/*'], message: 'The backend imports only core and contract (firebase-admin only in store/firestore.ts and store/emulator.ts).' },
       ]),
       ...noAmbient,
     },
   },
   {
-    files: ['backend/src/store/firestore.ts'],
+    files: ['backend/src/store/firestore.ts', 'backend/src/store/emulator.ts'],
     rules: forbid(['core', 'contract'], [{ group: ['react', 'react-dom', 'react-dom/*', 'react/*', 'wouter', 'firebase', 'firebase/*', '@firebase/*'], message: 'Only firebase-admin here.' }]),
   },
   // features may import core, render, gif (public entry), adapters (ports), i18n

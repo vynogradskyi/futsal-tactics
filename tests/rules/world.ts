@@ -5,7 +5,7 @@ import { deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 import type { UserId } from '@/core/ports';
 import { paths } from '../../backend/src/paths';
-import type { FirestoreStore } from '../../backend/src/store/firestore';
+import type { EmulatorStore } from '../../backend/src/store/emulator';
 import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../support/api';
 import type { Api } from '../support/api';
 import { EMU_PROJECT, firestoreFactory } from '../support/emu';
@@ -27,7 +27,7 @@ if (!/^u_[a-z0-9]{20}$/.test(OUTSIDER)) throw new Error('OUTSIDER is not a valid
 
 export interface World {
   readonly api: Api;
-  readonly store: FirestoreStore;
+  readonly store: EmulatorStore;
   admin: UserId;
   /** Admin AND player of T1. */
   adminMember: UserId;
@@ -56,7 +56,7 @@ type Saved = { value: { id: string } };
 
 export async function buildWorld(): Promise<World> {
   const api = await makeApi(firestoreFactory);
-  const store = api.store as FirestoreStore;
+  const store = api.store as EmulatorStore;
   const call = async <T>(uid: UserId, id: string, params: Record<string, string>, body: unknown = {}): Promise<T> => {
     const r = await api.call(uid, id, { params, body });
     if (!r.ok) throw new Error(`${id} failed: ${r.error.code}`);
@@ -116,7 +116,8 @@ export async function buildWorld(): Promise<World> {
   await access(admin, true, 'editor');
   await access(adminMember, true, 'editor');
   await access(disabled, false, 'viewer');
-  // `noAccess` and NOACCESS get no document at all
+  // `noAccess` gets no document at all: the handlers write one at account creation now (docs/08 delta), so it is removed here
+  await store.delete(`access/${noAccess}`);
 
   const invites = await store.query(paths.invites(t1c.teamId));
   return {

@@ -5,6 +5,8 @@
 const ROOT = 'apps/futsal';
 
 export const paths = {
+  /** The platform's ACL document (root collection `access`, docs/04 6.1). Written together with the account at its creation (docs/08 port deltas). */
+  access: (uid: string) => `access/${uid}`,
   telegramIndex: (telegramId: number | string) => `${ROOT}/telegramIndex/${telegramId}`,
   profile: (uid: string) => `${ROOT}/profiles/${uid}`,
   user: (uid: string) => `${ROOT}/users/${uid}`,

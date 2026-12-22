@@ -67,6 +67,7 @@ describe('ESLint module boundaries', () => {
     }
     expect((await messages("import { getFirestore } from 'firebase-admin/firestore';\nexport const y = getFirestore;", 'backend/src/handlers.ts')).join()).toMatch(/no-restricted-imports/);
     expect(await messages("import { getFirestore } from 'firebase-admin/firestore';\nexport const y = getFirestore;", 'backend/src/store/firestore.ts')).toEqual([]);
+    expect(await messages("import { getFirestore } from 'firebase-admin/firestore';\nexport const y = getFirestore;", 'backend/src/store/emulator.ts')).toEqual([]);
     expect((await messages('export const y = Math.random();', 'backend/src/a.ts')).join()).toMatch(/no-restricted-properties/);
   });
 

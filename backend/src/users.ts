@@ -3,7 +3,7 @@ import { newUserId } from '@/core/teams';
 import type { UserId } from '@/core/ports';
 import type { Env } from './env';
 import { toDoc } from './model';
-import type { ProfileDoc, TelegramIndexDoc, UserDoc } from './model';
+import type { AccessDoc, ProfileDoc, TelegramIndexDoc, UserDoc } from './model';
 import { paths } from './paths';
 import { sanitizeLine } from './sanitize';
 import type { Transaction } from './store/Store';
@@ -65,6 +65,8 @@ export async function findOrCreateUser(env: Env, tg: TelegramUser, opts: { reado
     const user: UserDoc = { uid, isAdmin: false, teamIds: [] };
     await tx.set(paths.telegramIndex(tg.id), toDoc({ uid } satisfies TelegramIndexDoc));
     await tx.set(paths.profile(uid), toDoc(profile));
+    // The platform's ACL record (docs/04 6.1) is written in the same transaction: an account without it could not pass the Rules gate.
+    await tx.set(paths.access(uid), toDoc({ enabled: true, globalRole: 'user', email: '', apps: { futsal: 'viewer' } } satisfies AccessDoc));
     await tx.set(paths.user(uid), toDoc(user));
     return { uid, created: true };
   });

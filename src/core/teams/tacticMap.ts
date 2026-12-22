@@ -69,7 +69,7 @@ const pieceId = (v: string): PieceId | null => PIECE_IDS.find((id) => id === v) 
 const spotFrom = (s: TacticSpot): Spot => ({ x: s.x, y: s.y, ...(s.hold && pieceId(s.hold.by) ? { hold: { by: pieceId(s.hold.by)!, angle: s.hold.angle } } : {}) });
 
 /** The part of a tactic a list card draws: the first position only (court, side colours, pieces' numbers, initial layout). */
-export const previewOf = (c: TacticContent): TacticPreview => ({ courtType: c.courtType, sideColors: c.sideColors, pieces: c.pieces, initial: c.initial });
+export { previewOf } from './preview';
 
 /** The initial layout; a piece the content does not place stands on the court's default slot. */
 export function layoutOf(c: TacticPreview): Layout {

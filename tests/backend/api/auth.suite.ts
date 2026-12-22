@@ -56,6 +56,39 @@ export function describeAuthApi(name: string, factory: StoreFactory): void {
         expect((await a.store.query('apps/futsal/telegramIndex')).length).toBe(0);
       });
 
+      it('a created account gets the platform ACL record in the same step; login without an invitation writes no access record (docs/08 delta)', async () => {
+        const a = await make();
+        expect((await a.store.query('access')).length).toBe(0);
+        await a.login(810_000_062, 'Nobody');
+        expect((await a.store.query('access')).length).toBe(0);
+        const admin = await bootstrapAdmin(a);
+        const team = await a.call<{ id: string }>(admin, 'teams.create', { body: { name: 'Falcons' } });
+        const inv = await a.call<{ token: string }>(admin, 'invitations.create', { params: { teamId: (team as { value: { id: string } }).value.id }, body: { role: 'teamAdmin' } });
+        const r = await a.login(810_000_063, 'Mia', (inv as { value: { token: string } }).value.token);
+        expect(r.ok).toBe(true);
+        if (!r.ok) return;
+        const doc = await a.store.get(`access/${r.value.session.uid}`);
+        expect(doc).toEqual({ enabled: true, globalRole: 'user', email: '', apps: { futsal: 'viewer' } });
+        expect(JSON.stringify(doc)).not.toContain('810000063');
+      });
+
+      it('N11 the ACL record is the kill switch: a disabled, missing or futsal-less record gets no token on login', async () => {
+        const a = await make();
+        const admin = await bootstrapAdmin(a);
+        const { coach } = await buildTeam(a, admin, 'Falcons', 810_000_071);
+        const uid = coach;
+        const original = await a.store.get(`access/${uid}`);
+        expect(original).not.toBeNull();
+        for (const bad of [{ ...original!, enabled: false }, { ...original!, apps: {} }, { ...original!, apps: { futsal: 'owner' } }]) {
+          await a.store.set(`access/${uid}`, bad as never);
+          expect(await a.login(810_000_071, 'Coach')).toEqual({ ok: false, error: { code: 'forbidden' } });
+        }
+        await a.store.delete(`access/${uid}`);
+        expect(await a.login(810_000_071, 'Coach')).toEqual({ ok: false, error: { code: 'forbidden' } });
+        await a.store.set(`access/${uid}`, original!);
+        expect((await a.login(810_000_071, 'Coach')).ok).toBe(true);
+      });
+
       it('N38 login with a bad invitation: invitation_unavailable, nothing created', async () => {
         const a = await make();
         for (const t of ['x'.repeat(48), 'not-a-token-at-all-not-a-token', 'f'.repeat(48)]) expect(await a.login(810_000_061, 'Nobody', t)).toEqual({ ok: false, error: { code: 'invitation_unavailable' } });

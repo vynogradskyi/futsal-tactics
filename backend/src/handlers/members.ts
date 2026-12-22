@@ -141,6 +141,8 @@ export async function auditList(ctx: UserCtx, req: Req): Promise<Result<unknown>
   const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
   if (f.team === null) return err('not_found');
   if (!can(coreActor(ctx.actor), 'audit.read', teamContext(f))) return denyContent(f, true); // an open-team member who is no team admin: forbidden; everyone else: not_found
-  const docs = await ctx.store.query(paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }], orderBy: { field: 'at' } });
-  return ok(docs.map((d) => toAudit(d.data as never)));
+  const docs = await ctx.store.query(paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }] });
+  // Sorted here, not by the query: equality plus an order on another field needs a composite index in the live Firestore (the emulator does not enforce it).
+  const records = docs.map((d) => toAudit(d.data as never)).sort((a, b) => a.at - b.at);
+  return ok(records);
 }

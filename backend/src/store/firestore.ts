@@ -1,64 +1,31 @@
-import { deleteApp, initializeApp } from 'firebase-admin/app';
-import type { App } from 'firebase-admin/app';
-import { FieldPath, getFirestore } from 'firebase-admin/firestore';
+import { FieldPath } from 'firebase-admin/firestore';
 import type { CollectionReference, DocumentReference, Firestore, Query, Transaction as AdminTransaction } from 'firebase-admin/firestore';
 import { checkedDoc, collectionPath, docPath, segments } from './check';
 import { StoreError } from './Store';
 import type { DocData, QueryDoc, QueryOptions, Store, Transaction } from './Store';
 
 /**
- * `Store` over Firestore through the Admin SDK, for the LOCAL EMULATOR ONLY (staging, docs/08). It cannot be pointed at a
- * live project by accident:
- * - the project id must start with `demo-` (the emulator's convention for projects that never exist in the cloud);
- * - `FIRESTORE_EMULATOR_HOST` must be set and name a loopback host (`127.0.0.1`, `localhost`, `[::1]`);
- * - no credentials are read or passed (the Admin SDK talks plain gRPC/REST to the emulator when the variable is set).
- * Moving to the platform's real store is a separate change that needs the owner's gate PP-1.
+ * `Store` over Firestore through the Admin SDK. It is handed an already initialised `Firestore` instance and never creates an
+ * app, reads credentials or decides which project it talks to:
+ * - in the platform (docs/08, phase 3) the instance is the one of `platform-api`;
+ * - in the tests of this repository `EmulatorStore` (`./emulator`) builds the instance, and ONLY that class guards against a
+ *   live project (the project id must start with `demo-`, the emulator host must be loopback, no credentials).
  */
 export interface FirestoreStoreOptions {
-  /** Must start with `demo-`. */
-  readonly projectId: string;
-  /** `host:port`; default `process.env.FIRESTORE_EMULATOR_HOST`. */
-  readonly emulatorHost?: string;
   /** Transaction attempts before `contention`; default 10 (the SDK default is 5). */
   readonly maxAttempts?: number;
 }
 
-const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/;
 /** Documents per batched write (the Firestore limit). */
 export const BATCH_SIZE = 500;
 
-let appCounter = 0;
-
 export class FirestoreStore implements Store {
-  private readonly app: App;
-  private readonly db: Firestore;
+  protected readonly db: Firestore;
   private readonly maxAttempts: number;
-  readonly emulatorHost: string;
-  readonly projectId: string;
 
-  constructor(opts: FirestoreStoreOptions) {
-    const host = opts.emulatorHost ?? process.env['FIRESTORE_EMULATOR_HOST'];
-    if (!opts.projectId.startsWith('demo-')) throw new Error(`FirestoreStore works on the emulator only: the project id must start with "demo-" (got "${opts.projectId}")`);
-    if (host === undefined || !LOOPBACK.test(host)) throw new Error('FirestoreStore works on the emulator only: set FIRESTORE_EMULATOR_HOST to a loopback host:port');
-    // The SDK reads the variable itself; setting it here guarantees the emulator even if the caller passed the host as an option.
-    process.env['FIRESTORE_EMULATOR_HOST'] = host;
-    this.emulatorHost = host;
-    this.projectId = opts.projectId;
+  constructor(db: Firestore, opts: FirestoreStoreOptions = {}) {
+    this.db = db;
     this.maxAttempts = opts.maxAttempts ?? 10;
-    this.app = initializeApp({ projectId: opts.projectId }, `futsal-store-${++appCounter}`);
-    this.db = getFirestore(this.app);
-  }
-
-  /** Releases the connection. */
-  async close(): Promise<void> {
-    await this.db.terminate();
-    await deleteApp(this.app);
-  }
-
-  /** Deletes every document of the emulator project (the emulator's own REST call; refused for a non-loopback host by the constructor). */
-  async clearAll(): Promise<void> {
-    const res = await fetch(`http://${this.emulatorHost}/emulator/v1/projects/${this.projectId}/databases/(default)/documents`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(`emulator clear failed: ${res.status}`);
   }
 
   private doc(path: string): DocumentReference {
