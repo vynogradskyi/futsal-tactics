@@ -5,6 +5,7 @@ import { mirrorLayout, PRESETS, presetById, presetLayout } from '@/core/presets'
 import type { PieceId, ViewKind } from '@/core/types';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 
+const PINNED_HASH = 124230479;
 const PLAYERS = PIECE_IDS.filter((id) => id !== 'ball');
 
 /** Drawn board areas of the two reference widths (AC-S110-2): a phone at 360 px and a desktop at 1280 px wide. */
@@ -80,6 +81,16 @@ describe('preset data (AC-S110-1)', () => {
   it('AC-S110-4 Attack 5 with GK and Defence against 5 are two separate presets', () => {
     expect(presetById('attack5').view).not.toBe(presetById('defence5').view);
     expect(presetById('attack5').layout).not.toEqual(presetById('defence5').layout);
+  });
+});
+
+describe('approved drawings (AC-S110-5)', () => {
+  it('pins the layouts the owner approved: a change here needs a new approval, never a quiet edit', () => {
+    // Update this table only together with the owner's approval of new drawings (decision 21) and the designer's DS 8.17 table.
+    const flat = PRESETS.map((p) => `${p.id}:${PIECE_IDS.map((id) => `${p.layout[id].x},${p.layout[id].y}`).join(';')}`).join('\n');
+    let h = 0;
+    for (const ch of flat) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+    expect(h).toBe(PINNED_HASH);
   });
 });
 
