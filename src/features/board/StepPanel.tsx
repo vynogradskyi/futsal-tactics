@@ -45,6 +45,19 @@ function editKeys(initial: { current: string }, restore: (v: string) => void, on
   };
 }
 
+/**
+ * A merge or a split moves the active step, and the button that was pressed is then often disabled (the merged step is the first one,
+ * a split part has a single action). A control that is disabled or gone cannot keep the focus, so it goes to the active step row:
+ * a keyboard or screen-reader user stays inside the step list instead of falling back to the top of the page.
+ */
+export function focusActiveStepRow(root: ParentNode | null): void {
+  requestAnimationFrame(() => {
+    const el = document.activeElement as HTMLElement | null;
+    const lost = !el || el === document.body || (el as HTMLButtonElement).disabled === true || !el.isConnected;
+    if (lost) root?.querySelector<HTMLElement>('.step-row[aria-current="step"]')?.focus();
+  });
+}
+
 /** Step list (STORY-023) with title and description editing (STORY-028), merge and split (STORY-025, 026). */
 export function StepPanel({ steps, pieces, active, editable, onSelect, onText, onMerge, onSplit, sheetOpen, onSheet }: Props) {
   const cur = steps[active];
@@ -110,8 +123,8 @@ export function StepPanel({ steps, pieces, active, editable, onSelect, onText, o
             <small>{t('step.counter', { used: graphemeCount(cur.description), max: config.recording.descriptionMax })}</small>
           </label>
           <div className="row">
-            <button type="button" className="btn" disabled={active < 1} onClick={() => onMerge(active)}>{t('step.merge')}</button>
-            <button type="button" className="btn" disabled={cur.actions.length < 2} onClick={() => onSplit(active)}>{t('step.split')}</button>
+            <button type="button" className="btn" disabled={active < 1} onClick={() => { onMerge(active); focusActiveStepRow(ref.current); }}>{t('step.merge')}</button>
+            <button type="button" className="btn" disabled={cur.actions.length < 2} onClick={() => { onSplit(active); focusActiveStepRow(ref.current); }}>{t('step.split')}</button>
           </div>
         </div>
       ) : null}

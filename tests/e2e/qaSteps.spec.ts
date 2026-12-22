@@ -103,7 +103,7 @@ test('AC-S025/S026/S027-3 merge, refusal for the same piece, split and Undo of b
   await expect(rows(page).nth(2)).toContainText('2 moves');
   await page.getByTestId('step-title').fill('Second');
   await page.getByRole('button', { name: 'Merge with previous' }).click(); // step 2 holds s1-1 too, and step 1 moves s1-1: refused
-  await expect(page.getByTestId('toast')).toContainText(/Cannot merge: Side 1 player \d+ moves in both steps/);
+  await expect(page.getByTestId('toast')).toContainText(/Cannot merge: \u2068Side 1 player \d+\u2069 moves in both steps/);
   await expect(count(page)).toHaveText('2 steps');
   await expect(rows(page).nth(2)).toContainText('2 moves');
   await page.getByRole('button', { name: 'Split into single moves' }).click();

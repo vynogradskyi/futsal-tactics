@@ -19,7 +19,7 @@ test('AC-S025-2 a merge shows an Undo that names the dropped title and descripti
   await page.getByTestId('step-description').fill('Cover the far post.');
   await page.getByRole('button', { name: 'Merge with previous' }).click();
   const bar = page.getByTestId('merge-snackbar');
-  await expect(bar).toContainText('Steps merged. Dropped title: "Late run". Dropped description: "Cover the far post."');
+  await expect(bar).toContainText('Steps merged. Dropped title: "\u2068Late run\u2069". Dropped description: "\u2068Cover the far post.\u2069"');
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await page.getByTestId('merge-undo').click();
   await expect(page.getByTestId('step-count')).toHaveText('2 steps');
@@ -42,7 +42,7 @@ test('AC-S025-3 the refusal names the piece that moves in both steps and changes
   await dragBy(page, 's1-1', 90, 20);
   await dragBy(page, 's1-1', 0, 60);
   await page.getByRole('button', { name: 'Merge with previous' }).click();
-  await expect(page.getByTestId('toast')).toHaveText(/^Cannot merge: Side 1 player \d+ moves in both steps, and the middle position would be lost\./);
+  await expect(page.getByTestId('toast')).toHaveText(/^Cannot merge: \u2068Side 1 player \d+\u2069 moves in both steps, and the middle position would be lost\./);
   await expect(page.getByTestId('step-count')).toHaveText('2 steps');
   await expect(page.getByTestId('merge-snackbar')).toHaveCount(0);
 });

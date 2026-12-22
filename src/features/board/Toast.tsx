@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import type { Notice } from '@/core/session';
 import { config } from '@/core/config';
 import type { PieceInfo } from '@/core/types';
+import { isolate } from '@/core/text';
 import { pieceTitleName } from './stepTitle';
 
 export function noticeText(n: Notice, pieces?: readonly PieceInfo[]): string {
@@ -24,7 +25,7 @@ export function noticeText(n: Notice, pieces?: readonly PieceInfo[]): string {
         case 'stepCap': return t('notice.stepCap', { max: config.recording.maxSteps });
         case 'actionCap': return t('notice.actionCap', { max: config.recording.maxActionsPerStep });
         case 'mergeSharedPiece': {
-          const names = (n.pieces ?? []).map((id) => pieceTitleName(pieces, id));
+          const names = (n.pieces ?? []).map((id) => isolate(pieceTitleName(pieces, id)));
           return t(names.length === 1 ? 'notice.mergeShared.one' : 'notice.mergeShared.many', { pieces: names.join(', ') });
         }
         case 'noPrevious': return t('notice.noPrevious');

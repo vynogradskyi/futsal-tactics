@@ -1,17 +1,18 @@
 import { useEffect } from 'react';
 import { config } from '@/core/config';
 import type { UndoOffer } from '@/core/session';
-import { truncateGraphemes } from '@/core/text';
+import { isolate, truncateGraphemes } from '@/core/text';
 import { t } from '@/i18n';
+import { focusActiveStepRow } from './StepPanel';
 
 const quote = (s: string): string => {
   const cut = truncateGraphemes(s, config.undo.droppedQuoteMax);
-  return cut === s ? s : `${cut.trimEnd()}\u2026`;
+  return isolate(cut === s ? s : `${cut.trimEnd()}\u2026`);
 };
 
 /** What a merge dropped, named so nothing disappears silently (AC-S025-2). */
 function mergeText(offer: Extract<UndoOffer, { kind: 'merge' }>): string {
-  const [title, description] = [quote(offer.title), quote(offer.description)];
+  const [title, description] = [offer.title === '' ? '' : quote(offer.title), offer.description === '' ? '' : quote(offer.description)];
   if (title !== '' && description !== '') return t('merge.dropped.both', { title, description });
   if (title !== '') return t('merge.dropped.title', { title });
   return description !== '' ? t('merge.dropped.description', { description }) : t('merge.done');
@@ -37,7 +38,11 @@ export function UndoSnackbar({ offer, onUndo, onDone }: { offer: UndoOffer | nul
       {offer ? (
         <div className="snackbar" data-testid={`${offer.kind}-snackbar`}>
           <span>{text}</span>
-          <button type="button" className="btn" aria-label={label} onClick={onUndo} data-testid={`${offer.kind}-undo`}>
+          <button type="button" className="btn" aria-label={label} onClick={() => {
+              onUndo();
+              // The Undo button goes away with the message: a merge Undo hands the focus to the restored step, not to the top of the page.
+              if (offer.kind === 'merge') focusActiveStepRow(document.querySelector('[data-testid="step-panel"]'));
+            }} data-testid={`${offer.kind}-undo`}>
             {t('presets.undo')}
           </button>
         </div>

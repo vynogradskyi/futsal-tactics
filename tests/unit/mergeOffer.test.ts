@@ -21,7 +21,7 @@ describe('AC-S025-3 the merge refusal names the piece', () => {
   it('names a piece by its name when it has one', () => {
     const named = PIECES.map((p) => (p.id === 's1-1' ? { ...p, name: 'Alex' } : p));
     const s = run(rec(), mv('s1-1', 900), mv('s1-1', 1000), { type: 'merge', index: 1 });
-    expect(noticeText(s.notice!, named)).toBe('Cannot merge: Alex moves in both steps, and the middle position would be lost. Move on or split first.');
+    expect(noticeText(s.notice!, named)).toBe('Cannot merge: \u2068Alex\u2069 moves in both steps, and the middle position would be lost. Move on or split first.');
   });
 });
 

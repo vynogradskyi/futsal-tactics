@@ -29,3 +29,10 @@ export function cleanMultiline(s: string): string {
   // eslint-disable-next-line no-control-regex
   return s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '');
 }
+
+/**
+ * Wrap user text that is quoted inside a sentence in a bidirectional isolate (FSI ... PDI): the text takes its own direction from its first
+ * strong character, the punctuation around it stays where the sentence puts it, and an unterminated override or embedding typed by the user
+ * cannot reorder the rest of the message (STORY-025, STORY-028). Used for messages only, never for text that is drawn into a GIF.
+ */
+export const isolate = (s: string): string => `\u2068${s}\u2069`;
