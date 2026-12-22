@@ -10,7 +10,7 @@ import { initialSession, reduce } from '../../src/core/session';
 import { positionsAt } from '../../src/core/timeline';
 import { createViewport } from '../../src/core/viewport';
 import type { PieceId } from '../../src/core/types';
-import { dragBy, expect, test } from './fixtures';
+import { dragBy, expect, startGif, test } from './fixtures';
 
 /** QA pass 2 over STORY-034..037: the GIF checked as a file, plus Cancel, Escape and a Worker that never starts. */
 
@@ -34,7 +34,7 @@ test('AC-S035-11 the longest allowed GIF (39 steps, 59.0 s): frame count, delays
   await expect(page.getByTestId('gif-length')).toContainText(String(totalSeconds(n)));
   await expect(page.getByTestId('gif-button')).toBeEnabled();
   const t0 = Date.now();
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 150_000 })]);
   const seconds = (Date.now() - t0) / 1000;
   const path = info.outputPath('longest.gif');
@@ -77,7 +77,7 @@ test('AC-S037-1 Cancel stops the encoding within a second: the Worker is gone, n
   page.on('download', () => downloads++);
   await record(page, config.gif.maxSteps);
   const steps = await page.getByTestId('step-count').innerText();
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   await expect(page.getByTestId('gif-cancel')).toBeVisible();
   await expect.poll(() => workers.length).toBeGreaterThan(0);
   // Frames are being made (so the caption font has loaded; cancelling its request would be reported as a failed request by the guard).
@@ -99,7 +99,7 @@ test('AC-S037-6 Escape cancels the export; focus returns to the button; the prog
   test.setTimeout(120_000);
   await record(page, config.gif.maxSteps);
   await page.getByTestId('gif-button').focus(); // a click does not focus a button in Safari, so focus it the way a keyboard user does
-  await page.keyboard.press('Enter');
+  await startGif(page, 'enter');
   const bar = page.getByTestId('gif-dialog').getByRole('progressbar');
   await expect(bar).toBeVisible();
   expect(await bar.getAttribute('max')).not.toBeNull();
@@ -131,7 +131,7 @@ test.describe('a Worker that never says ready', () => {
     await page.route('**/assets/worker-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '// a stuck worker: it never posts ready\n' }));
     await record(page, 5);
     const t0 = Date.now();
-    await page.getByTestId('gif-button').click();
+    await startGif(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 100_000 })]);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(config.gif.workerStartupMs - 200); // it waited for the Worker first
     const path = info.outputPath('fallback.gif');
@@ -147,11 +147,11 @@ test.describe('a Worker that never says ready', () => {
     let stuck = true;
     await page.route('**/assets/worker-*.js', (r) => (stuck ? r.fulfill({ contentType: 'text/javascript', body: '// stuck\n' }) : r.continue()));
     await record(page, 3);
-    await page.getByTestId('gif-button').click();
+    await startGif(page);
     await page.getByTestId('gif-cancel').click();
     await expect(page.getByTestId('gif-dialog')).toHaveCount(0);
     stuck = false;
-    await page.getByTestId('gif-button').click();
+    await startGif(page);
     await expect(page.getByTestId('gif-save')).toBeVisible({ timeout: 60_000 });
   });
 });
@@ -168,7 +168,7 @@ test('AC-S035-3/4/5 decoded frames: the first and last frame show the recorded p
   await expect(page.getByTestId('step-list')).toContainText('8 moves');
   const rec = await page.evaluate(() => (JSON.parse(localStorage.getItem('futsal.board')!) as { session: { rec: unknown } }).session.rec) as Recording;
   const steps = foldSteps(rec);
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 60_000 })]);
   const path = info.outputPath('parallel.gif');
   await download.saveAs(path);
@@ -248,7 +248,7 @@ for (const theme of ['wood', 'blue'] as const) {
     await expect(page.getByTestId('step-count')).toHaveText('39 steps');
     await expect(page.getByTestId('step-list')).toContainText('11 moves');
     const t0 = Date.now();
-    await page.getByTestId('gif-button').click();
+    await startGif(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 200_000 })]);
     const seconds = (Date.now() - t0) / 1000;
     const path = info.outputPath(`worst-${theme}.gif`);
@@ -272,7 +272,7 @@ test.describe('a Worker stub (service worker blocked, so the route sees the Work
         : r.continue(),
     );
     await record(page, 3);
-    await page.getByTestId('gif-button').click();
+    await startGif(page);
     const alert = page.getByTestId('gif-dialog').getByRole('alert');
     await expect(alert).toContainText('larger than 8.0 MB');
     await expect(alert).toContainText('Shorten the recording');
@@ -294,7 +294,7 @@ test('AC-S034-3 benchmark B2: 30 steps with 4 pieces moving at once, on Blue, st
   await expect(page.getByTestId('step-count')).toHaveText('30 steps');
   await expect(page.getByTestId('step-list')).toContainText('4 moves');
   const t0 = Date.now();
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 200_000 })]);
   const seconds = (Date.now() - t0) / 1000;
   const path = info.outputPath('b2.gif');
@@ -303,4 +303,41 @@ test('AC-S034-3 benchmark B2: 30 steps with 4 pieces moving at once, on Blue, st
   info.annotations.push({ type: 'gif-b2', description: `${seconds.toFixed(1)} s, ${(bytes.length / 1024).toFixed(0)} KB, desktop ${info.project.name}` });
   expect(bytes.length).toBeLessThan(config.gif.targetBytes);
   expect(seconds).toBeLessThan(20);
+});
+
+test('AC-S037-2 a recording at the threshold does not ask', async ({ page }) => {
+  test.setTimeout(120_000);
+  await record(page, config.gif.largeSteps);
+  await page.getByTestId('gif-button').click();
+  await expect(page.getByTestId('gif-dialog')).toBeVisible(); // 30 steps: not large, no question
+  await page.getByTestId('gif-dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByTestId('gif-dialog')).toHaveCount(0);
+});
+
+test('AC-S037-2 a recording over the threshold asks before it starts, says the quality stays the same, and Cancel starts nothing', async ({ page }) => {
+  test.setTimeout(120_000);
+  await record(page, config.gif.largeSteps + 1);
+  await page.getByTestId('gif-button').focus(); // a click does not focus a button in Safari, so focus it the way a keyboard user does
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('This is a large GIF');
+  await expect(ask).toContainText('31 steps');
+  await expect(ask).toContainText('about 6 MB');
+  await expect(ask).toContainText('The quality stays the same');
+  await expect(page.getByTestId('gif-dialog')).toHaveCount(0); // nothing started
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByTestId('gif-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('gif-button')).toBeFocused();
+  await expect(page.getByTestId('step-count')).toHaveText('31 steps'); // the recording is untouched
+
+  // Escape is Cancel too; Create GIF starts the normal full-quality export.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gif-dialog')).toHaveCount(0);
+  await page.getByTestId('gif-button').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Create GIF' }).click();
+  await expect(page.getByTestId('gif-dialog')).toBeVisible();
+  await page.getByTestId('gif-dialog').getByRole('button', { name: 'Cancel' }).click();
 });

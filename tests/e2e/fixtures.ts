@@ -126,3 +126,14 @@ export async function pointerDrag(
   if (opts.release !== false) await send('pointerup', c.x + dx, c.y + dy, null);
   return { start: c, end: { x: c.x + dx, y: c.y + dy } };
 }
+
+/**
+ * Press Download GIF (or Enter on it, as a keyboard user does). A recording over `config.gif.largeSteps` steps asks first (AC-S037-2),
+ * so this also answers that question with Create GIF.
+ */
+export async function startGif(page: Page, how: 'click' | 'enter' = 'click'): Promise<void> {
+  const steps = Number((await page.getByTestId('step-count').textContent())?.match(/\d+/)?.[0] ?? 0);
+  if (how === 'click') await page.getByTestId('gif-button').click();
+  else await page.keyboard.press('Enter');
+  if (steps > 30) await page.getByRole('alertdialog').getByRole('button', { name: 'Create GIF' }).click();
+}

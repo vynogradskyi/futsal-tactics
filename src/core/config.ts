@@ -172,6 +172,12 @@ export const config = {
     /** Goal for a 30-step recording and the hard cap (STORY-034). */
     targetBytes: 3 * 1024 * 1024,
     hardCapBytes: 8 * 1024 * 1024,
+    /**
+     * Soft warning before a large job (AC-S037-2): above this many steps the user is told before the GIF starts. The quality is never reduced.
+     * 30 steps is the size the 3 MB goal is set for; the estimate is an upper bound from the worst case measured in QA pass 2 (39 steps with every piece moving: 6.5 MB).
+     */
+    largeSteps: 30,
+    worstBytesPerStep: Math.ceil((6.5 * 1024 * 1024) / 39),
     /** Palette: exact most-frequent colours kept as they are, the rest median-cut. */
     paletteExact: 64,
     paletteSize: 255,

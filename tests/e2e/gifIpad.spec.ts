@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { GifReader } from 'omggif';
-import { dragBy, expect, test } from './fixtures';
+import { dragBy, expect, startGif, test } from './fixtures';
 
 /**
  * STORY-119 (GIF on iPad Safari): everything that can be checked in WebKit and Chromium emulation on a desktop.
@@ -24,7 +24,7 @@ async function record(page: Page, n: number) {
 
 const exportOnce = async (page: Page): Promise<number> => {
   const t0 = Date.now();
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   await expect(page.getByTestId('gif-save')).toBeVisible({ timeout: 60_000 });
   return (Date.now() - t0) / 1000;
 };
@@ -111,7 +111,7 @@ test('AC-S119-4 where file sharing exists (iPadOS) the dialog offers Share with 
   });
   await page.reload();
   await record(page, 2);
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   const save = page.getByTestId('gif-save');
   await expect(save).toBeVisible({ timeout: 60_000 });
   // The anchor path (Save to Files): a blob URL and a generic file name.
@@ -139,7 +139,7 @@ test('AC-S119-5 without file sharing (desktop) only the Save link is offered', a
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }));
   await page.reload();
   await record(page, 2);
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   await expect(page.getByTestId('gif-save')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Share or save to Photos' })).toHaveCount(0);
 });
@@ -171,7 +171,7 @@ test('AC-S119-7 a failed export shows a clear message and a retry, and the board
     r.fulfill({ status: 200, contentType: 'text/javascript', body: "postMessage({type:'ready'}); onmessage = () => postMessage({type:'failed', reason:'error'});" }),
   );
   await record(page, 2);
-  await page.getByTestId('gif-button').click();
+  await startGif(page);
   await expect(page.getByTestId('gif-dialog').getByRole('alert')).toHaveText('Could not create the GIF on this device. Try a shorter recording.');
   await page.getByTestId('gif-dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByTestId('gif-dialog')).toHaveCount(0);

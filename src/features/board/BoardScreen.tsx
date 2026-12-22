@@ -54,8 +54,10 @@ export function BoardScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Phone step sheet: collapsed to its peek unless opened. It sits in the page flow under the board, so the board shrinks above it and a piece is never hidden (STORY-133).
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | null>(null);
+  const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | 'gifLarge' | null>(null);
   const [gifJob, setGifJob] = useState<GifJob | null>(null);
+  /** The control that asked for a large GIF: the question closes before the progress dialog opens, so the focus is handed over by name. */
+  const gifOpener = useRef<HTMLElement | null>(null);
   const sw = useServiceWorker();
   useKeyboardInset();
 
@@ -263,12 +265,18 @@ export function BoardScreen() {
   const gifSeconds = totalSeconds(steps.length);
   const gifTooLong = steps.length > config.gif.maxSteps;
   const gifReason = steps.length === 0 ? t('gif.reason.noSteps') : gifTooLong ? t('gif.reason.tooLong', { total: gifSeconds, max: config.gif.maxSeconds, steps: config.gif.maxSteps }) : null;
-  const startGif = () => {
+  const startGif = (confirmed = false) => {
     if (!session.rec || gifReason) return;
+    // A large job says so before it starts (AC-S037-2); the quality is never lowered to make it smaller.
+    if (!confirmed && steps.length > config.gif.largeSteps) {
+      gifOpener.current = document.activeElement as HTMLElement | null;
+      setConfirm('gifLarge');
+      return;
+    }
     setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps: steps.map((st) => ({ ...st, title: effectiveTitle(st, session.board.look.pieces) })), gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, colors: session.board.look.colors, labels });
   };
   const gifButton = hasRec ? (
-    <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={startGif} data-testid="gif-button">
+    <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={() => startGif()} data-testid="gif-button">
       {t('gif.download')}
     </button>
   ) : null;
@@ -460,9 +468,21 @@ export function BoardScreen() {
       <Toast notice={session.notice} pieces={session.board.look.pieces} onDone={dismiss} />
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
-      {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}
+      {gifJob ? <GifDialog job={gifJob} returnTo={gifOpener.current} onClose={() => { gifOpener.current = null; setGifJob(null); }} /> : null}
       {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} onColor={(which, hex) => dispatch({ type: 'setColor', which, hex })} onColorBlocked={(why) => dispatch({ type: 'colorRefused', why })} colorsLocked={recording} labels={labels} onLabels={setLabels} pieceStyle={settings.pieceStyle} onClose={() => setSettingsOpen(false)} /> : null}
-      {confirm ? (
+      {confirm === 'gifLarge' ? (
+        <ConfirmDialog
+          title={t('gif.large.title')}
+          body={t('gif.large.body', { steps: steps.length, seconds: gifSeconds, mb: Math.ceil((steps.length * config.gif.worstBytesPerStep) / (1024 * 1024)) })}
+          confirmLabel={t('gif.large.yes')} danger={false}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            setConfirm(null);
+            startGif(true);
+          }}
+        />
+      ) : null}
+      {confirm && confirm !== 'gifLarge' ? (
         <ConfirmDialog
           title={confirm === 'reset' ? t('reset.confirm.title') : t('confirm.discard.title')}
           body={confirm === 'reset' ? t('reset.confirm.body', { count: steps.length }) : t('confirm.discard.body', { count: steps.length })}

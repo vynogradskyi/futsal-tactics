@@ -13,11 +13,13 @@ const mb = (n: number): string => `${(n / (1024 * 1024)).toFixed(1)} MB`;
 
 interface Props {
   readonly job: GifJob;
+  /** Where the focus goes back to: the control that started it, when a question came in between (AC-S037-2). Default: what was focused. */
+  readonly returnTo?: HTMLElement | null;
   readonly onClose: () => void;
 }
 
 /** Progress, Cancel, result and Download for one GIF export (STORY-036, 037). */
-export function GifDialog({ job, onClose }: Props) {
+export function GifDialog({ job, returnTo, onClose }: Props) {
   const [state, setState] = useState<State>({ kind: 'working', done: 0, total: 1 });
   const [attempt, setAttempt] = useState(0);
   const [shareFailed, setShareFailed] = useState(false);
@@ -48,8 +50,9 @@ export function GifDialog({ job, onClose }: Props) {
   }, [job, attempt]);
 
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
+    const prev = returnTo ?? (document.activeElement as HTMLElement | null);
     return () => focusBack(prev); // the trigger, captured once when the dialog opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     dialogRef.current?.querySelector<HTMLElement>('button, a')?.focus();
