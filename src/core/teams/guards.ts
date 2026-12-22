@@ -1,4 +1,4 @@
-import { config } from '@/core/config';
+import { teamsConfig } from './config';
 import type { TeamRole, UserId } from '@/core/ports';
 
 /** The part of a member record the guards need. `active` = not revoked. */
@@ -22,5 +22,5 @@ export function wouldLeaveNoTeamAdmin(members: readonly MemberFact[], uid: UserI
 
 /** Cap of teams per user (N13b, N40): true when one more membership is allowed. A removal frees a slot. */
 export function canJoinAnotherTeam(activeTeamCount: number): boolean {
-  return activeTeamCount < config.teams.maxTeamsPerUser;
+  return activeTeamCount < teamsConfig.maxTeamsPerUser;
 }

@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { err } from '@/core/ports';
-import { config } from '@/core/config';
+import { loginVerifyConfig } from '@/core/teams/config';
 import { constantTimeEqualHex, dataCheckString, verify } from '../../backend/src/telegram';
 import { SYNTHETIC_BOT_TOKEN, signTelegramPayload } from '../../backend/src/telegramSign';
 
@@ -121,7 +121,7 @@ describe('Telegram verifier (T1 to T16, N49)', () => {
   });
 
   it('T13 a huge id is refused: the maximum is accepted, one more is not', async () => {
-    const max = config.loginVerify.maxUserId;
+    const max = loginVerifyConfig.maxUserId;
     expect((await check(await signed({ id: String(max) }))).ok).toBe(true);
     for (const id of [String(max + 1), '9007199254740993', '99999999999999999', '1'.repeat(40)]) expect(await check(await signed({ id }))).toEqual(GENERIC);
   });
@@ -143,8 +143,8 @@ describe('Telegram verifier (T1 to T16, N49)', () => {
     const name = 'Ёжик 🦔 Zoë 名前';
     const r = await check(await signed({ first_name: name }));
     expect(r.ok && r.value.firstName).toBe(name);
-    expect((await check(await signed({ first_name: 'x'.repeat(config.loginVerify.maxFieldChars) }))).ok).toBe(true);
-    expect(await check(await signed({ first_name: 'x'.repeat(config.loginVerify.maxFieldChars + 1) }))).toEqual(GENERIC);
+    expect((await check(await signed({ first_name: 'x'.repeat(loginVerifyConfig.maxFieldChars) }))).ok).toBe(true);
+    expect(await check(await signed({ first_name: 'x'.repeat(loginVerifyConfig.maxFieldChars + 1) }))).toEqual(GENERIC);
   });
 
   it('T16 malformed payloads of any shape are refused, never thrown', async () => {

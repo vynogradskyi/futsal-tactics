@@ -2,7 +2,7 @@ import { err, ok } from '@/core/ports';
 import type { Result } from '@/core/ports';
 import type { Ctx, Req, UserCtx } from '../ctx';
 import { toSession } from '../dto';
-import { hasValidInvitation, peekInvitation, redeemInvitation } from '../invites';
+import { invitationValidIn, peekInvitation, redeemInvitation } from '../invites';
 import type { ProfileDoc, UserDoc } from '../model';
 import { paths } from '../paths';
 import { verify } from '../telegram';
@@ -21,8 +21,11 @@ export async function authTelegram(ctx: Ctx, req: Req): Promise<Result<unknown>>
   const proof = await verify(body.fields, { botToken: ctx.botToken, now: ctx.clock.now() });
   if (!proof.ok) return err('invalid');
 
-  const withInvitation = body.inviteToken !== undefined && (await hasValidInvitation(ctx, body.inviteToken));
-  const login = await findOrCreateUser(ctx, proof.value, { allowCreate: withInvitation });
+  // The invitation is checked INSIDE the transaction that may create the account (one atomic step: valid and created, or nothing).
+  // Residual risk, by design: the invitation can still be used up or revoked between this login and the following
+  // `invitations.accept`; the account then exists without a team (an empty account is harmless and can accept a new link).
+  const token = body.inviteToken;
+  const login = await findOrCreateUser(ctx, proof.value, { allowCreate: token === undefined ? false : (tx) => invitationValidIn(tx, ctx, token) });
   if (!login) return err(body.inviteToken === undefined ? 'invitation_required' : 'invitation_unavailable');
 
   const user = (await ctx.store.get(paths.user(login.uid))) as UserDoc | null;

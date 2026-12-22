@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { allRoutes } from '@/contract/routes';
 import { paths } from '../../../backend/src/paths';
 import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
+import { FlakyStore } from '../../support/flaky';
 import { T0 } from '../../support/world';
 
 const FORBIDDEN = { ok: false, error: { code: 'forbidden' } };
@@ -16,8 +17,8 @@ type T = { id: string; title: string; version: number; visibility: string; autho
 export function describeTacticsApi(name: string, factory: StoreFactory): void {
   describe(`Tactics: ${name}`, () => {
     const open: Api[] = [];
-    const make = async (): Promise<Api> => {
-      const a = await makeApi(factory);
+    const make = async (f: StoreFactory = factory): Promise<Api> => {
+      const a = await makeApi(f);
       open.push(a);
       return a;
     };
@@ -199,11 +200,47 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
     it('quotas: per author and per team refuse with quota and change nothing (rate limits aside)', async () => {
       const a = await make();
       const { teamId, pat, sam } = await setup(a);
-      for (let i = 0; i < config.teams.maxTacticsPerAuthor; i++) await a.store.set(paths.tactic(teamId, `tac_fill${i}`), { id: `tac_fill${i}`, authorUid: pat, visibility: 'private' });
+      for (let i = 0; i < teamsConfig.maxTacticsPerAuthor; i++) await a.store.set(paths.tactic(teamId, `tac_fill${i}`), { id: `tac_fill${i}`, authorUid: pat, visibility: 'private' });
       expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('one too many') })).toEqual({ ok: false, error: { code: 'quota' } });
       expect((await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('fine') })).ok).toBe(true);
-      for (let i = config.teams.maxTacticsPerAuthor; i < config.teams.maxTacticsPerTeam - 1; i++) await a.store.set(paths.tactic(teamId, `tac_fill${i}`), { id: `tac_fill${i}`, authorUid: null, visibility: 'team' });
+      // the 100 drafts above do not count for the team; 199 shared ones, with sam's own fill it
+      for (let i = 0; i < teamsConfig.maxTacticsPerTeam - 1; i++) await a.store.set(paths.tactic(teamId, `tac_sh${i}`), { id: `tac_sh${i}`, authorUid: null, visibility: 'team' });
       expect(await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('team is full') })).toEqual({ ok: false, error: { code: 'quota' } });
+    });
+
+    it('delete order: comments go first and the tactic last, so a failure leaves a tactic that can be deleted again (no orphan comments)', async () => {
+      let flaky: FlakyStore | undefined;
+      const a = await make(async () => {
+        const h = await factory();
+        flaky = new FlakyStore(h.store);
+        return { store: flaky, cleanup: h.cleanup };
+      });
+      const { teamId, pat, sam } = await setup(a);
+      const t = await save(a, pat, teamId, 'Plan', 'team');
+      await a.call(sam, 'comments.add', { params: { teamId, tacticId: t.id }, body: { body: 'one' } });
+      await a.call(sam, 'comments.add', { params: { teamId, tacticId: t.id }, body: { body: 'two' } });
+      flaky!.failOn('recursiveDelete', 1);
+      await expect(a.call(pat, 'tactics.delete', { params: { teamId, tacticId: t.id } })).rejects.toThrow(/injected failure/);
+      // the tactic is still there (it goes last), so nobody can be left with comments of a missing tactic
+      expect(await a.store.get(paths.tactic(teamId, t.id))).not.toBeNull();
+      flaky!.heal();
+      expect(await a.call(pat, 'tactics.delete', { params: { teamId, tacticId: t.id } })).toEqual({ ok: true, value: {} });
+      expect(await a.store.get(paths.tactic(teamId, t.id))).toBeNull();
+      expect(await a.store.query(paths.comments(teamId, t.id))).toEqual([]);
+    });
+
+    it('team quota counts shared tactics only: other people\'s drafts never fill it (no quota leak), and a draft promoted to the team obeys it', async () => {
+      const a = await make();
+      const { teamId, pat, sam } = await setup(a);
+      for (let i = 0; i < teamsConfig.maxTacticsPerTeam; i++) await a.store.set(paths.tactic(teamId, `tac_d${i}`), { id: `tac_d${i}`, authorUid: pat, visibility: 'private' });
+      // pat's own cap is reached by drafts; sam still saves, shared and private
+      expect((await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('shared', 'team') })).ok).toBe(true);
+      expect((await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('draft', 'private') })).ok).toBe(true);
+      // fill the shared side to the cap
+      for (let i = 1; i < teamsConfig.maxTacticsPerTeam; i++) await a.store.set(paths.tactic(teamId, `tac_s${i}`), { id: `tac_s${i}`, authorUid: null, visibility: 'team' });
+      expect(await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('over', 'team') })).toEqual({ ok: false, error: { code: 'quota' } });
+      const d = await save(a, sam, teamId, 'my draft 2', 'private'); // drafts do not meet the team cap
+      expect(await a.call(sam, 'tactics.update', { params: { teamId, tacticId: d.id }, body: { input: tacticInput('my draft 2', 'team'), expectedVersion: 1 } })).toEqual({ ok: false, error: { code: 'quota' } });
     });
 
     it('a removed member writes with `revoked`, not a stale success (N9)', async () => {

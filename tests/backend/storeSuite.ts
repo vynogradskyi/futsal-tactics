@@ -300,6 +300,15 @@ export function describeStore(name: string, factory: () => Promise<StoreHarness>
         expect(await s.recursiveDelete(`${BASE}/t1`)).toBe(1);
         expect(await s.get(`${BASE}/t1/members/u_a`)).toBeNull();
       });
+
+      it('a collection delete also reaches subcollections of documents that do not exist (orphans of a half-done delete)', async () => {
+        const s = await make();
+        await s.set(`${BASE}/t1/tactics/k1`, { r: 1 });
+        await s.set(`${BASE}/t1/tactics/ghost/comments/c1`, { r: 1 }); // no document `ghost`, only its comment
+        expect(await s.recursiveDelete(`${BASE}/t1/tactics`)).toBe(2);
+        expect(await s.get(`${BASE}/t1/tactics/ghost/comments/c1`)).toBeNull();
+        expect(await s.query(`${BASE}/t1/tactics`)).toEqual([]);
+      });
     });
   });
 }

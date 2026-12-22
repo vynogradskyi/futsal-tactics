@@ -229,6 +229,16 @@ describe('can(): properties', () => {
     );
   });
 
+  it('audit.read: a team admin of an open team only; never a player, the Admin, a former admin or a closed team', () => {
+    expect(can(coach, 'audit.read', ctx(asAdmin))).toBe(true);
+    expect(can(player, 'audit.read', ctx(asPlayer))).toBe(false);
+    expect(can(admin, 'audit.read', ctx(undefined))).toBe(false);
+    expect(can(coach, 'audit.read', ctx({ role: 'teamAdmin', active: false }))).toBe(false);
+    expect(can(coach, 'audit.read', { team: closed, membership: asAdmin })).toBe(false);
+    expect(can(coach, 'audit.read', { team: open })).toBe(false);
+    expect(can(coach, 'audit.read')).toBe(false);
+  });
+
   it('the action list has no duplicates and every action is known', () => {
     expect(new Set(ACTIONS).size).toBe(ACTIONS.length);
     for (const a of ACTIONS) expect(isAction(a)).toBe(true);

@@ -1,4 +1,4 @@
-import { config } from '@/core/config';
+import { loginVerifyConfig } from '@/core/teams/config';
 import { err, ok } from '@/core/ports';
 import type { Result } from '@/core/ports';
 
@@ -59,7 +59,7 @@ function entriesOf(payload: unknown): Array<[string, string]> | null {
   for (const [k, v] of raw) {
     if (typeof k !== 'string' || typeof v !== 'string') return null;
     if (!ALLOWED.has(k) || seen.has(k)) return null; // unknown key (also a wrong-case key), duplicate
-    if (v === '' || v.length > config.loginVerify.maxFieldChars) return null;
+    if (v === '' || v.length > loginVerifyConfig.maxFieldChars) return null;
     seen.add(k);
     out.push([k, v]);
   }
@@ -107,11 +107,11 @@ export async function verify(payload: unknown, opts: VerifyOptions): Promise<Res
     const dateText = f.get('auth_date')!;
     if (!ID_RE.test(idText) || !DATE_RE.test(dateText)) return fail;
     const id = Number(idText);
-    if (!Number.isSafeInteger(id) || id > config.loginVerify.maxUserId) return fail;
+    if (!Number.isSafeInteger(id) || id > loginVerifyConfig.maxUserId) return fail;
     const authDate = Number(dateText);
 
-    const maxAgeSec = opts.maxAgeSec ?? config.loginVerify.maxAgeSec;
-    const skewSec = opts.skewSec ?? config.loginVerify.skewSec;
+    const maxAgeSec = opts.maxAgeSec ?? loginVerifyConfig.maxAgeSec;
+    const skewSec = opts.skewSec ?? loginVerifyConfig.skewSec;
     const ageMs = opts.now - authDate * 1000;
     if (ageMs > maxAgeSec * 1000) return fail; // exactly maxAgeSec old is still accepted
     if (-ageMs > skewSec * 1000) return fail;

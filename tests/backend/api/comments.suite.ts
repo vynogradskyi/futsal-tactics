@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { defaultServerConfig } from '../../../backend/src/config';
 import { paths } from '../../../backend/src/paths';
 import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../../support/api';
@@ -107,7 +107,7 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
     it('quota: comments per tactic; rate limit: 20 a minute per user, the window slides', async () => {
       const a = await make();
       const { teamId, pat, tactic } = await setup(a);
-      for (let i = 0; i < config.teams.maxCommentsPerTactic; i++) await a.store.set(paths.comment(teamId, tactic, `com_f${i}`), { id: `com_f${i}`, authorUid: pat, body: 'x', createdAt: T0 + i });
+      for (let i = 0; i < teamsConfig.maxCommentsPerTactic; i++) await a.store.set(paths.comment(teamId, tactic, `com_f${i}`), { id: `com_f${i}`, authorUid: pat, body: 'x', createdAt: T0 + i });
       expect(await add(a, pat, teamId, tactic, 'one more')).toEqual({ ok: false, error: { code: 'quota' } });
 
       const b = await make({ config: defaultServerConfig });

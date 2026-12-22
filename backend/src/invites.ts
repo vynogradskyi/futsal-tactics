@@ -74,8 +74,11 @@ export async function peekInvitation(env: Env, token: unknown): Promise<Result<{
   return evaluatePeek(invitation, team, now).kind === 'valid' ? ok({ teamName: team!.name }) : err('invitation_unavailable');
 }
 
-/** Used by login: is there a currently valid invitation (so a first-time user may be created)? Same neutral refusal. */
-export const hasValidInvitation = async (env: Env, token: unknown): Promise<boolean> => (await peekInvitation(env, token)).ok;
+/** Used by login INSIDE the transaction that may create the account: is there a currently valid invitation? Same neutral refusal. */
+export async function invitationValidIn(tx: Transaction, env: Env, token: unknown): Promise<boolean> {
+  const { invitation, team } = await find(tx, env.hasher, token);
+  return evaluatePeek(invitation, team, env.clock.now()).kind === 'valid';
+}
 
 /**
  * Accepts an invitation as `uid` in ONE transaction (docs/04 6.6 item 3): state machine, then member document, invite

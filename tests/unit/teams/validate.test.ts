@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { USER_ID_RE, cleanLine, newEntityId, newUserId, normalizeTags, randomChars, validateComment, validateInvitationLabel, validateTactic, validateTacticContent, validateTeamName } from '@/core/teams';
 import * as s from '@/contract/schemas';
 import * as f from '@/contract/fixtures';
@@ -21,9 +22,9 @@ describe('validateTactic', () => {
   });
   it('refuses empty and over-long names, bad tags and visibility, unknown keys', () => {
     expect(validateTactic(input({ title: '   ' })).ok).toBe(false);
-    expect(validateTactic(input({ title: 'x'.repeat(config.teams.tacticTitleMax + 1) })).ok).toBe(false);
-    expect(validateTactic(input({ tags: Array.from({ length: config.teams.tagsMax + 1 }, (_, i) => `t${i}`) })).ok).toBe(false);
-    expect(validateTactic(input({ tags: ['x'.repeat(config.teams.tagMax + 1)] })).ok).toBe(false);
+    expect(validateTactic(input({ title: 'x'.repeat(teamsConfig.tacticTitleMax + 1) })).ok).toBe(false);
+    expect(validateTactic(input({ tags: Array.from({ length: teamsConfig.tagsMax + 1 }, (_, i) => `t${i}`) })).ok).toBe(false);
+    expect(validateTactic(input({ tags: ['x'.repeat(teamsConfig.tagMax + 1)] })).ok).toBe(false);
     expect(validateTactic(input({ visibility: 'public' })).ok).toBe(false);
     expect(validateTactic(input({ authorUid: 'u_x' })).ok).toBe(false);
     expect(validateTactic(null).ok).toBe(false);
@@ -43,6 +44,37 @@ describe('validateTactic', () => {
     expect(validateTacticContent(content({ steps: [step({ actions: [{ pieceId: 'ghost', to: { x: 1, y: 1 } }] })] })).length).toBeGreaterThan(0);
     expect(validateTacticContent(content({ steps: Array.from({ length: config.recording.maxSteps + 1 }, () => step()) })).length).toBeGreaterThan(0);
     expect(validateTacticContent(content({ steps: Array.from({ length: config.recording.maxSteps }, () => step()) }))).toEqual([]);
+  });
+
+  it('identifiers and the shirt number are strict, in the validator and in the contract alike', () => {
+    const base = (): Record<string, any> => structuredClone(f.tacticContent) as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const cases: Array<[string, (t: Record<string, any>) => void]> = [ // eslint-disable-line @typescript-eslint/no-explicit-any
+      ['piece id with a slash', (t) => { t['pieces'][0].id = 'a/b'; t['initial']['a/b'] = t['initial']['s1-1']; delete t['initial']['s1-1']; t['steps'][0].actions[0].pieceId = 'ball'; }],
+      ['piece id with a bidi mark', (t) => { t['pieces'][0].id = 'a\u202Eb'; t['initial']['a\u202Eb'] = t['initial']['s1-1']; delete t['initial']['s1-1']; }],
+      ['piece id with a space', (t) => { t['pieces'][0].id = 'a b'; t['initial']['a b'] = t['initial']['s1-1']; delete t['initial']['s1-1']; }],
+      ['number with a letter', (t) => { t['pieces'][0].number = '7a'; }],
+      ['number with markup', (t) => { t['pieces'][0].number = '<b>'; }],
+      ['number with a zero-width space', (t) => { t['pieces'][0].number = '7\u200B'; }],
+      ['rosterId with a slash', (t) => { t['pieces'][0].rosterId = 'ros/1'; }],
+      ['stickerId with a space', (t) => { t['pieces'][0].stickerId = 'stk 1'; }],
+      ['empty rosterId', (t) => { t['pieces'][0].rosterId = ''; }],
+      ['hold.by unsafe', (t) => { t['initial']['ball'].hold = { by: 'x/y', angle: 0 }; }],
+      ['hold.by names no piece', (t) => { t['initial']['ball'].hold = { by: 'ghost', angle: 0 }; }],
+      ['hold.by in a step names no piece', (t) => { t['steps'][0].actions[0].to.hold = { by: 'ghost', angle: 10 }; }],
+    ];
+    for (const [label, mutate] of cases) {
+      const t = base();
+      mutate(t);
+      expect(validateTacticContent(t).length, label).toBeGreaterThan(0);
+      expect(s.tacticContent.safeParse(t).success, `${label} (contract)`).toBe(false);
+    }
+    const good = base();
+    good['pieces'][0].number = '10';
+    good['pieces'][0].rosterId = 'ros_1';
+    good['pieces'][0].stickerId = 'stk-1';
+    good['initial']['ball'].hold = { by: 's1-1', angle: 90 };
+    expect(validateTacticContent(good)).toEqual([]);
+    expect(s.tacticContent.safeParse(good).success).toBe(true);
   });
 
   // The hand-written validator and the contract's zod schema must agree on content: mutate a good tactic and compare.

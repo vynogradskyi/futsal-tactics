@@ -1,4 +1,5 @@
 import { config } from '@/core/config';
+import { teamsConfig } from './config';
 import type { TacticInput } from '@/core/ports';
 
 /**
@@ -13,6 +14,10 @@ type Rec = Readonly<Record<string, unknown>>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const isStr = (v: unknown, min: number, max: number): v is string => typeof v === 'string' && v.length >= min && v.length <= max;
+/** Identifiers inside a tactic (piece ids, roster and sticker ids) are plain ASCII tokens: no slash, space, bidi or invisible character can get in. Mirrors the contract. */
+export const SAFE_ID_RE = /^[A-Za-z0-9_-]+$/;
+export const SHIRT_NUMBER_RE = /^[0-9]*$/;
+const isSafeId = (v: unknown, max: number): v is string => isStr(v, 1, max) && SAFE_ID_RE.test(v);
 
 function onlyKeys(r: Rec, allowed: readonly string[], path: string, issues: string[]): void {
   for (const k of Object.keys(r)) if (!allowed.includes(k)) issues.push(`${path}: unknown key`);
@@ -24,7 +29,7 @@ export const cleanLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
 export function validateTeamName(name: unknown): Validated<string> {
   if (typeof name !== 'string') return { ok: false, issues: ['name'] };
   const v = cleanLine(name);
-  return v.length >= config.teams.teamNameMin && v.length <= config.teams.teamNameMax ? { ok: true, value: v } : { ok: false, issues: ['name'] };
+  return v.length >= teamsConfig.teamNameMin && v.length <= teamsConfig.teamNameMax ? { ok: true, value: v } : { ok: false, issues: ['name'] };
 }
 
 export function validateComment(body: unknown): Validated<string> {
@@ -33,14 +38,14 @@ export function validateComment(body: unknown): Validated<string> {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u0009\u000B-\u001F\u007F]/.test(body)) return { ok: false, issues: ['body'] };
   const v = body.trim();
-  return v.length >= 1 && v.length <= config.teams.commentMax ? { ok: true, value: v } : { ok: false, issues: ['body'] };
+  return v.length >= 1 && v.length <= teamsConfig.commentMax ? { ok: true, value: v } : { ok: false, issues: ['body'] };
 }
 
 export function validateInvitationLabel(label: unknown): Validated<string | undefined> {
   if (label === undefined) return { ok: true, value: undefined };
   if (typeof label !== 'string') return { ok: false, issues: ['label'] };
   const v = cleanLine(label);
-  return v.length <= config.teams.invitationLabelMax ? { ok: true, value: v === '' ? undefined : v } : { ok: false, issues: ['label'] };
+  return v.length <= teamsConfig.invitationLabelMax ? { ok: true, value: v === '' ? undefined : v } : { ok: false, issues: ['label'] };
 }
 
 /** Tags are trimmed, lower-cased and de-duplicated (OQ-24: case-insensitive, trimmed). */
@@ -48,7 +53,7 @@ export const normalizeTags = (tags: readonly string[]): string[] => [...new Set(
 
 const SPOT_KEYS = ['x', 'y', 'hold'];
 
-function checkSpot(v: unknown, path: string, issues: string[]): void {
+function checkSpot(v: unknown, path: string, issues: string[], pieceIds: ReadonlySet<string>): void {
   if (!isRec(v)) return void issues.push(`${path}: not an object`);
   onlyKeys(v, SPOT_KEYS, path, issues);
   const { court } = config;
@@ -58,7 +63,8 @@ function checkSpot(v: unknown, path: string, issues: string[]): void {
   if (hold !== undefined) {
     if (!isRec(hold)) return void issues.push(`${path}.hold`);
     onlyKeys(hold, ['by', 'angle'], `${path}.hold`, issues);
-    if (!isStr(hold['by'], 1, 32)) issues.push(`${path}.hold.by`);
+    if (!isSafeId(hold['by'], 32)) issues.push(`${path}.hold.by`);
+    else if (!pieceIds.has(hold['by'])) issues.push(`${path}.hold.by: unknown piece`);
     if (!isInt(hold['angle']) || hold['angle'] < 0 || hold['angle'] > 359) issues.push(`${path}.hold.angle`);
   }
 }
@@ -79,19 +85,19 @@ export function validateTacticContent(c: unknown): readonly string[] {
 
   const ids = new Set<string>();
   const pieces = c['pieces'];
-  if (!Array.isArray(pieces) || pieces.length < 1 || pieces.length > config.teams.maxPieces) issues.push('content.pieces');
+  if (!Array.isArray(pieces) || pieces.length < 1 || pieces.length > teamsConfig.maxPieces) issues.push('content.pieces');
   else {
     pieces.forEach((p: unknown, i) => {
       const at = `content.pieces[${i}]`;
       if (!isRec(p)) return void issues.push(`${at}: not an object`);
       onlyKeys(p, ['id', 'side', 'kind', 'number', 'rosterId', 'stickerId'], at, issues);
-      if (!isStr(p['id'], 1, 32)) issues.push(`${at}.id`);
+      if (!isSafeId(p['id'], 32)) issues.push(`${at}.id`);
       else if (ids.has(p['id'])) issues.push(`${at}.id: duplicate`);
       else ids.add(p['id']);
       if (p['side'] !== 1 && p['side'] !== 2) issues.push(`${at}.side`);
       if (p['kind'] !== 'player' && p['kind'] !== 'gk' && p['kind'] !== 'ball') issues.push(`${at}.kind`);
-      if (p['number'] !== undefined && !isStr(p['number'], 0, config.text.pieceNumberMax)) issues.push(`${at}.number`);
-      for (const k of ['rosterId', 'stickerId']) if (p[k] !== undefined && !isStr(p[k], 1, 64)) issues.push(`${at}.${k}`);
+      if (p['number'] !== undefined && !(isStr(p['number'], 0, config.text.pieceNumberMax) && SHIRT_NUMBER_RE.test(p['number']))) issues.push(`${at}.number`);
+      for (const k of ['rosterId', 'stickerId']) if (p[k] !== undefined && !isSafeId(p[k], 64)) issues.push(`${at}.${k}`);
     });
   }
 
@@ -100,7 +106,7 @@ export function validateTacticContent(c: unknown): readonly string[] {
   else {
     for (const [k, v] of Object.entries(initial)) {
       if (!ids.has(k)) issues.push(`content.initial.${k}: unknown piece`);
-      checkSpot(v, `content.initial.${k}`, issues);
+      checkSpot(v, `content.initial.${k}`, issues, ids);
     }
     for (const id of ids) if (!(id in initial)) issues.push(`content.initial.${id}: missing`);
   }
@@ -121,11 +127,11 @@ export function validateTacticContent(c: unknown): readonly string[] {
         const aa = `${at}.actions[${j}]`;
         if (!isRec(a)) return void issues.push(`${aa}: not an object`);
         onlyKeys(a, ['pieceId', 'to'], aa, issues);
-        if (!isStr(a['pieceId'], 1, 32)) return void issues.push(`${aa}.pieceId`);
+        if (!isSafeId(a['pieceId'], 32)) return void issues.push(`${aa}.pieceId`);
         if (!ids.has(a['pieceId'])) issues.push(`${aa}.pieceId: unknown piece`);
         if (seen.has(a['pieceId'])) issues.push(`${aa}.pieceId: one action per piece per step`);
         seen.add(a['pieceId']);
-        checkSpot(a['to'], `${aa}.to`, issues);
+        checkSpot(a['to'], `${aa}.to`, issues, ids);
       });
     });
   }
@@ -138,10 +144,10 @@ export function validateTactic(input: unknown): Validated<TacticInput> {
   const issues: string[] = [];
   onlyKeys(input, ['title', 'tags', 'visibility', 'content'], 'input', issues);
   const title = typeof input['title'] === 'string' ? cleanLine(input['title']) : '';
-  if (title.length < 1 || title.length > config.teams.tacticTitleMax) issues.push('title');
+  if (title.length < 1 || title.length > teamsConfig.tacticTitleMax) issues.push('title');
   const rawTags = input['tags'];
   let tags: string[] = [];
-  if (!Array.isArray(rawTags) || rawTags.length > config.teams.tagsMax || rawTags.some((t) => !isStr(t, 1, config.teams.tagMax))) issues.push('tags');
+  if (!Array.isArray(rawTags) || rawTags.length > teamsConfig.tagsMax || rawTags.some((t) => !isStr(t, 1, teamsConfig.tagMax))) issues.push('tags');
   else tags = normalizeTags(rawTags as string[]);
   if (input['visibility'] !== 'private' && input['visibility'] !== 'team') issues.push('visibility');
   issues.push(...validateTacticContent(input['content']));

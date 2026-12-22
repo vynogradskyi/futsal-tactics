@@ -23,6 +23,8 @@ const { court, recording } = config;
 export const userId = z.templateLiteral(['u_', z.string().regex(/^[a-z0-9]{8,40}$/)]);
 const id = z.string().min(1).max(64);
 const millis = z.number().int().nonnegative();
+/** Identifiers inside a tactic: plain ASCII tokens (kept equal to `SAFE_ID_RE` of core/teams/validate.ts by a property test). */
+const tokenId = (max: number) => z.string().min(1).max(max).regex(/^[A-Za-z0-9_-]+$/);
 
 /** Integer centimetres; centres may stand in the out-of-play margin around the court (board bounds, `boundsOf`). */
 const coordX = z.number().int().min(-court.margin).max(court.width + court.margin);
@@ -31,16 +33,16 @@ const coordY = z.number().int().min(-court.margin).max(court.height + court.marg
 export const spot = z.strictObject({
   x: coordX,
   y: coordY,
-  hold: z.strictObject({ by: z.string().min(1).max(32), angle: z.number().int().min(0).max(359) }).optional(),
+  hold: z.strictObject({ by: tokenId(32), angle: z.number().int().min(0).max(359) }).optional(),
 });
 
 export const tacticPiece = z.strictObject({
-  id: z.string().min(1).max(32),
+  id: tokenId(32),
   side: z.union([z.literal(1), z.literal(2)]),
   kind: z.enum(['player', 'gk', 'ball']),
-  number: z.string().max(3).optional(),
-  rosterId: id.optional(),
-  stickerId: id.optional(),
+  number: z.string().max(3).regex(/^[0-9]*$/).optional(),
+  rosterId: tokenId(64).optional(),
+  stickerId: tokenId(64).optional(),
 });
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
@@ -62,7 +64,7 @@ export const tacticContent = z
           title: z.string().max(recording.titleMax),
           description: z.string().max(recording.descriptionMax),
           actions: z
-            .array(z.strictObject({ pieceId: z.string().min(1).max(32), to: spot }))
+            .array(z.strictObject({ pieceId: tokenId(32), to: spot }))
             .min(1)
             .max(recording.maxActionsPerStep),
         }),
@@ -74,12 +76,14 @@ export const tacticContent = z
     if (ids.size !== t.pieces.length) ctx.addIssue({ code: 'custom', message: 'duplicate piece id', path: ['pieces'] });
     for (const key of Object.keys(t.initial)) if (!ids.has(key)) ctx.addIssue({ code: 'custom', message: 'unknown piece', path: ['initial', key] });
     for (const p of ids) if (!(p in t.initial)) ctx.addIssue({ code: 'custom', message: 'piece without a position', path: ['initial', p] });
+    for (const [key, sp] of Object.entries(t.initial)) if (sp.hold && !ids.has(sp.hold.by)) ctx.addIssue({ code: 'custom', message: 'unknown piece', path: ['initial', key, 'hold', 'by'] });
     t.steps.forEach((s, i) => {
       const seen = new Set<string>();
       s.actions.forEach((a, j) => {
         if (!ids.has(a.pieceId)) ctx.addIssue({ code: 'custom', message: 'unknown piece', path: ['steps', i, 'actions', j, 'pieceId'] });
         if (seen.has(a.pieceId)) ctx.addIssue({ code: 'custom', message: 'one action per piece per step', path: ['steps', i, 'actions', j, 'pieceId'] });
         seen.add(a.pieceId);
+        if (a.to.hold && !ids.has(a.to.hold.by)) ctx.addIssue({ code: 'custom', message: 'unknown piece', path: ['steps', i, 'actions', j, 'to', 'hold', 'by'] });
       });
     });
   });

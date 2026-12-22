@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import {
   UNAVAILABLE,
   canJoinAnotherTeam,
@@ -86,8 +86,8 @@ describe('redeem outcomes (N17, N18, N35, N39, N40)', () => {
     expect(evaluateRedeem(facts({ invitation: used, actorIsActiveMember: false }))).toBe(UNAVAILABLE);
   });
   it('the cap of 5 teams refuses the sixth without consuming; a removal frees a slot', () => {
-    expect(evaluateRedeem(facts({ actorTeamCount: config.teams.maxTeamsPerUser - 1 })).kind).toBe('join');
-    expect(evaluateRedeem(facts({ actorTeamCount: config.teams.maxTeamsPerUser }))).toEqual({ kind: 'quota' });
+    expect(evaluateRedeem(facts({ actorTeamCount: teamsConfig.maxTeamsPerUser - 1 })).kind).toBe('join');
+    expect(evaluateRedeem(facts({ actorTeamCount: teamsConfig.maxTeamsPerUser }))).toEqual({ kind: 'quota' });
     expect(canJoinAnotherTeam(5)).toBe(false);
     expect(canJoinAnotherTeam(4)).toBe(true);
   });
@@ -141,7 +141,7 @@ describe('redeem outcomes (N17, N18, N35, N39, N40)', () => {
 describe('tokens', () => {
   it('has at least 128 bits, is lowercase hex, comes from the injected source only', () => {
     const t = generateToken(seededRand(1));
-    expect(config.teams.invitationTokenBytes * 8).toBeGreaterThanOrEqual(128);
+    expect(teamsConfig.invitationTokenBytes * 8).toBeGreaterThanOrEqual(128);
     expect(t).toMatch(/^[0-9a-f]{48}$/);
     expect(isWellFormedToken(t)).toBe(true);
     expect(generateToken(seededRand(1))).toBe(t); // deterministic for the same source

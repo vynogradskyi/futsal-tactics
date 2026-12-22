@@ -18,6 +18,8 @@ function plainContent(input: { title: string; tags: readonly string[]; content: 
   return isPlainText(input.title) && input.tags.every((t) => isPlainText(t)) && input.content.steps.every((s) => isPlainText(s.title) && isPlainText(s.description, true));
 }
 
+const MAX_DELETE_ROUNDS = 5;
+
 async function readTactic(r: Reader, teamId: string, id: string): Promise<TacticDoc | null> {
   return (await r.get(paths.tactic(teamId, id))) as TacticDoc | null;
 }
@@ -37,7 +39,9 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
     if (!can(coreActor(ctx.actor), 'tactic.create', teamContext(f))) return err('not_found');
     const all = await tx.query(paths.tactics(teamId));
-    if (!withinQuota('tacticsPerTeam', all.length)) return err('quota');
+    // The team cap counts SHARED tactics only: other people's drafts are private, so they must not show through a quota error.
+    // Drafts count against their author's own cap (below). A shared save meets the team cap; a draft does not.
+    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', all.filter((d) => d.data['visibility'] === 'team').length)) return err('quota');
     if (!withinQuota('tacticsPerAuthor', all.filter((d) => d.data['authorUid'] === ctx.uid).length)) return err('quota');
     const now = ctx.clock.now();
     const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content };
@@ -61,6 +65,11 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     if (!can(coreActor(ctx.actor), 'tactic.read', rc)) return err('not_found');
     if (!can(coreActor(ctx.actor), 'tactic.update', rc)) return denyContent(f, true);
     if (cur!.version !== body.expectedVersion) return err('invalid');
+    // A draft shared with the team now meets the team cap (shared tactics only, as in save).
+    if (cur!.visibility !== 'team' && input.visibility === 'team') {
+      const all = await tx.query(paths.tactics(teamId));
+      if (!withinQuota('tacticsPerTeam', all.filter((d) => d.data['visibility'] === 'team').length)) return err('quota');
+    }
     const doc: TacticDoc = { ...cur!, title: input.title, tags: input.tags, visibility: input.visibility, stepCount: input.content.steps.length, version: cur!.version + 1, updatedAt: ctx.clock.now(), content: input.content };
     await tx.set(paths.tactic(teamId, cur!.id), toDoc(doc));
     return ok(toTactic(doc));
@@ -70,6 +79,10 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
 /**
  * DELETE: the author; a team admin of THIS team may delete (never edit) a former member's tactic (N8, N50). The comments go
  * with the tactic. An unreadable tactic (someone else's draft, another team's) is `not_found`.
+ *
+ * Order (review fix): check the right, delete the comments, delete the tactic LAST (in a transaction that also checks no
+ * comment arrived meanwhile). A failure at any step leaves the tactic in place, so repeating the call finishes the job and
+ * no comment is ever left under a missing tactic (which the team delete cascade could not find on Firestore).
  */
 export async function tacticsDelete(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
   const teamId = req.params['teamId']!;
@@ -80,11 +93,19 @@ export async function tacticsDelete(ctx: UserCtx, req: Req): Promise<Result<unkn
     const rc = readCtx(f, cur);
     const canDelete = can(coreActor(ctx.actor), 'tactic.delete', rc);
     if (!canDelete) return can(coreActor(ctx.actor), 'tactic.read', rc) ? err('forbidden') : err('not_found');
-    await tx.delete(paths.tactic(teamId, id));
     return ok({});
   });
-  if (verdict.ok) await ctx.store.recursiveDelete(paths.comments(teamId, id));
-  return verdict;
+  if (!verdict.ok) return verdict;
+  for (let round = 0; round < MAX_DELETE_ROUNDS; round++) {
+    await ctx.store.recursiveDelete(paths.comments(teamId, id));
+    const gone = await ctx.store.runTransaction(async (tx) => {
+      if ((await tx.query(paths.comments(teamId, id), { limit: 1 })).length > 0) return false; // a comment arrived meanwhile
+      await tx.delete(paths.tactic(teamId, id));
+      return true;
+    });
+    if (gone) return ok({});
+  }
+  throw new Error('tactic delete did not settle'); // the router answers 503; the tactic is still there, so a repeat finishes it
 }
 
 export async function tacticsGet(ctx: UserCtx, req: Req): Promise<Result<unknown>> {

@@ -1,4 +1,4 @@
-import { config } from '@/core/config';
+import { teamsConfig } from './config';
 import type { Hasher, InvitationId, Rand, TeamId, TeamRole, TeamStatus, UserId } from '@/core/ports';
 import { canJoinAnotherTeam } from './guards';
 
@@ -31,7 +31,7 @@ export function invitationStatus(inv: InvitationRecord, now: number): Invitation
   return now >= inv.expiresAt ? 'expired' : 'pending';
 }
 
-export const expiryOf = (createdAt: number): number => createdAt + config.teams.invitationTtlMs;
+export const expiryOf = (createdAt: number): number => createdAt + teamsConfig.invitationTtlMs;
 
 /**
  * The one neutral refusal for used, expired, revoked, malformed, unknown and deleted-team tokens (QA C-08, N37). A single
@@ -89,14 +89,14 @@ const HEX = '0123456789abcdef';
 
 /** A high-entropy token from the injected random source: `invitationTokenBytes` bytes (192 bits) as lowercase hex. */
 export function generateToken(rand: Rand): string {
-  const bytes = rand.bytes(config.teams.invitationTokenBytes);
-  if (bytes.length !== config.teams.invitationTokenBytes) throw new Error('rand returned the wrong number of bytes');
+  const bytes = rand.bytes(teamsConfig.invitationTokenBytes);
+  if (bytes.length !== teamsConfig.invitationTokenBytes) throw new Error('rand returned the wrong number of bytes');
   let out = '';
   for (const b of bytes) out += HEX[b >> 4]! + HEX[b & 15]!;
   return out;
 }
 
-const TOKEN_RE = new RegExp(`^[0-9a-f]{${config.teams.invitationTokenBytes * 2}}$`);
+const TOKEN_RE = new RegExp(`^[0-9a-f]{${teamsConfig.invitationTokenBytes * 2}}$`);
 /** Cheap shape check before any lookup: a malformed token never reaches the store and gets the same neutral refusal. */
 export const isWellFormedToken = (token: unknown): token is string => typeof token === 'string' && TOKEN_RE.test(token);
 

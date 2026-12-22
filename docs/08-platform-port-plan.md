@@ -98,6 +98,12 @@ All are build-time (`VITE_*`, public by nature: they end up in the bundle). Valu
 
 Test and tooling variables (not `VITE_*`): `FUTSAL_EMU_PORT`, `FUTSAL_EMU_ARGS`, `FUTSAL_EMU_ALLOW_DOWNLOAD`, `JAVA_HOME`, `FIREBASE_EMULATORS_PATH` (section 4), `PW_PORT` (Playwright). The bot token exists only on the server (Secret Manager in the platform, PP-1); tests use the synthetic `000000:SYNTHETIC_TEST_TOKEN`.
 
+### 6a. What the platform must supply for the staged backend (review fixes, 22.12.2026)
+
+- **Client key for rate limits.** `createRouter({ clientKey })` takes the trusted hop. Everything left of the last `x-forwarded-for` entry is client-controlled; the default (last entry) is correct only behind exactly one trusted proxy. Behind several, or behind a platform that sets its own header, the platform passes a resolver for that header. Without a header all callers share one key (limited together, never free).
+- **Limiter state** is per process (bounded: expired keys dropped, 50 000 keys at most). Several instances need a shared counter (PP-1).
+- **Login and invitation.** The invitation is checked inside the account-creating transaction. It can still be used up or revoked between `auth.telegram` and `invitations.accept`; the person is left with an account with no team, which is harmless and can accept a new link.
+
 ## 7. PP-3 switch: what changes if the write path is decided the other way
 
 The staging code follows the neutral design: reads through Firestore listeners behind the ports, **all writes through API endpoints** behind the ports. Rules are written API-only (`allow write: if false`); the client-write clauses are kept as a commented `PP-3-alt` block at the end of `backend/firestore.rules` (written in slice 4, not active).

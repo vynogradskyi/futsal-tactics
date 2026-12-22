@@ -1,4 +1,4 @@
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { err, ok } from '@/core/ports';
 import type { Result } from '@/core/ports';
 import type { UserCtx, Req } from '../ctx';
@@ -23,7 +23,7 @@ export async function profileUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
   let displayName: string | undefined;
   if (body.displayName !== undefined) {
     const clean = sanitizeLine(body.displayName);
-    if (clean === null || codePoints(clean) < 1 || codePoints(clean) > config.teams.displayNameMax) return err('invalid');
+    if (clean === null || codePoints(clean) < 1 || codePoints(clean) > teamsConfig.displayNameMax) return err('invalid');
     displayName = clean;
   }
   return ctx.store.runTransaction(async (tx) => {

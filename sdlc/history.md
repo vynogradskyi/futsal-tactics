@@ -77,3 +77,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 feat: phase 2 slice 2: teams domain, Store, MemoryStore, Telegram verifier, invitations (STORY-091, 093, 123)
 2026-12-22 feat: phase 2 slice 3: API handlers, HTTP router, delete cascade (STORY-045..065)
 2026-12-22 feat: phase 2 slice 4: Firestore rules, FirestoreStore, emulator tests (STORY-090)
+2026-12-22 fix: phase 2 review fixes, 10 defects in backend and core/teams (STORY-090, 093)

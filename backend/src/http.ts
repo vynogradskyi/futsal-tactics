@@ -21,6 +21,13 @@ export interface RouterDeps {
   authenticate(token: string): Promise<UserId | null>;
   /** Path prefix of the API, default `/v1/futsal`. */
   readonly basePath?: string;
+  /**
+   * The rate-limit key of the caller. The platform MUST supply the trusted hop here (the address its own load balancer saw, or
+   * the entry its proxy appended), because everything before it in `x-forwarded-for` is client-controlled. The default takes
+   * the LAST `x-forwarded-for` entry (the one the nearest proxy appended), which is only right behind exactly one trusted proxy
+   * (docs/08); with no header every caller shares the one key `unknown`, so a missing header is never a free pass.
+   */
+  clientKey?(request: Request): string;
 }
 
 const STATUS: Readonly<Record<ApiErrorCode, number>> = {
@@ -53,9 +60,13 @@ const compile = (route: Route): Compiled => {
   return { route, names, re: new RegExp(`^${pattern}$`) };
 };
 
+/** Default client key: the last forwarded entry (appended by the nearest proxy, not by the client). */
+export const lastForwardedKey = (req: Request): string => (req.headers.get('x-forwarded-for') ?? '').split(',').pop()?.trim() || 'unknown';
+
 export function createRouter(deps: RouterDeps): (req: Request) => Promise<Response> {
   const base = deps.basePath ?? '/v1/futsal';
   const table = allRoutes.map(compile);
+  const keyOf = deps.clientKey ?? lastForwardedKey;
 
   return async (req) => {
     try {
@@ -68,7 +79,11 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
         const m = c.re.exec(path);
         if (!m) continue;
         const params: Record<string, string> = {};
-        c.names.forEach((n, i) => (params[n] = decodeURIComponent(m[i + 1]!)));
+        try {
+          c.names.forEach((n, i) => (params[n] = decodeURIComponent(m[i + 1]!)));
+        } catch {
+          return errorResponse('not_found'); // malformed percent-encoding names nothing we have
+        }
         hit = { c, params };
         break;
       }
@@ -94,7 +109,7 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
         const m = /^Bearer (\S+)$/.exec(auth);
         uid = m ? await deps.authenticate(m[1]!) : null;
       }
-      const clientKey = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+      const clientKey = keyOf(req);
       const result: Result<unknown> = await dispatch(deps.ctxFor(uid, clientKey), hit.c.route.id, { params: hit.params, body });
       if (!result.ok) return errorResponse(result.error.code);
       const checked = hit.c.route.res.safeParse(result.value);

@@ -8,7 +8,8 @@ import { build } from 'vite';
  * Guard for the guest board (metric M4): the production build, VITE_PHASE2=off, contains no phase 2 code at all.
  * The test builds into a temporary folder itself (about a second), so it does not depend on `dist/`.
  */
-const FORBIDDEN = ['phase2', 'firebase', 'telegram', 'fake', 'memorystore', 'zod'];
+// The last group are property names of the phase 2 constants (src/core/teams/config.ts): they must not sit in the guest bundle.
+const FORBIDDEN = ['phase2', 'firebase', 'telegram', 'fake', 'memorystore', 'zod', 'invitationttlms', 'maxteamsperuser', 'maxtacticsperteam', 'maxuserid', 'maxfieldchars', 'teamnamemin', 'invitationtokenbytes'];
 const out: string[] = [];
 
 async function buildWith(flag: 'off' | 'fake'): Promise<string> {

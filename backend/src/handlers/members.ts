@@ -8,7 +8,7 @@ import { toAudit, toMember } from '../dto';
 import type { MemberDoc, TeamDoc, UserDoc } from '../model';
 import { paths } from '../paths';
 import type { Reader, Transaction } from '../store/Store';
-import { coreActor, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
+import { coreActor, denyContent, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
 
 const factsOf = (members: readonly MemberDoc[]): MemberFact[] => members.map((m) => ({ uid: m.uid, role: m.role, active: m.revokedAt === null }));
 
@@ -120,7 +120,7 @@ async function setRole(ctx: UserCtx, req: Req, to: TeamRole): Promise<Result<unk
     const updated: MemberDoc = { ...current, role: to };
     await tx.update(paths.member(teamId, targetUid), { role: to });
     await tx.update(paths.team(teamId), { teamAdmins: teamAdminsOf(members, { uid: targetUid, role: to }) });
-    await writeAudit(tx, ctx, { op, teamId, targetUid, byUid: ctx.uid, selfPromotion: isSelfPromotion(coreActor(ctx.actor), pc) });
+    await writeAudit(tx, ctx, { op, teamId, targetUid, byUid: ctx.uid, ...(op === 'promote' ? { selfPromotion: isSelfPromotion(coreActor(ctx.actor), pc) } : {}) });
     return ok(toMember(updated));
   });
 }
@@ -134,8 +134,7 @@ export async function auditList(ctx: UserCtx, req: Req): Promise<Result<unknown>
   const teamId = req.params['teamId']!;
   const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
   if (f.team === null) return err('not_found');
-  if (f.team.status !== 'active' || f.member === null || f.member.revokedAt !== null) return err('not_found');
-  if (f.member.role !== 'teamAdmin') return err('forbidden');
+  if (!can(coreActor(ctx.actor), 'audit.read', teamContext(f))) return denyContent(f, true); // an open-team member who is no team admin: forbidden; everyone else: not_found
   const docs = await ctx.store.query(paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }], orderBy: { field: 'at' } });
   return ok(docs.map((d) => toAudit(d.data as never)));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { createInvitation, peekInvitation, redeemInvitation, revokeInvitation } from '../../backend/src/invites';
 import { findOrCreateUser } from '../../backend/src/users';
 import { paths } from '../../backend/src/paths';
@@ -63,7 +63,7 @@ describe('createInvitation', () => {
     expect(await createInvitation(w, { teamId: 'team_a', role: 'player', createdBy: coach })).toEqual({ ok: false, error: { code: 'not_found' } });
     await w.store.update(paths.team('team_a'), { status: 'active' });
     expect(await createInvitation(w, { teamId: 'team_a', role: 'player', createdBy: coach, label: 'x'.repeat(31) })).toEqual({ ok: false, error: { code: 'invalid' } });
-    for (let i = 0; i < config.teams.maxPendingInvitationsPerTeam; i++) await mint(w, coach);
+    for (let i = 0; i < teamsConfig.maxPendingInvitationsPerTeam; i++) await mint(w, coach);
     expect(await createInvitation(w, { teamId: 'team_a', role: 'player', createdBy: coach })).toEqual({ ok: false, error: { code: 'quota' } });
   });
 });
@@ -219,7 +219,7 @@ describe('redeem', () => {
   it('quota of members per team refuses a join without consuming', async () => {
     const { w, coach, p1 } = await setup();
     const { token, invitation } = await mint(w, coach);
-    for (let i = 0; i < config.teams.maxMembersPerTeam - 1; i++) {
+    for (let i = 0; i < teamsConfig.maxMembersPerTeam - 1; i++) {
       await w.store.set(paths.member('team_a', `u_filler${String(i).padStart(10, '0')}`), { uid: `u_filler${i}`, role: 'player', displayName: 'F', joinedAt: T0, revokedAt: null });
     }
     expect(await redeemInvitation(w, token, p1)).toEqual({ ok: false, error: { code: 'quota' } });

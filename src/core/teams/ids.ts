@@ -1,4 +1,4 @@
-import { config } from '@/core/config';
+import { teamsConfig } from './config';
 import type { Rand, UserId } from '@/core/ports';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -17,9 +17,9 @@ export function randomChars(rand: Rand, n: number): string {
 }
 
 /** Opaque user id (docs/04 5.1, STORY-123): `u_` plus 20 random characters; nothing of the Telegram id is encoded in it. */
-export const newUserId = (rand: Rand): UserId => `u_${randomChars(rand, config.teams.userIdChars)}`;
+export const newUserId = (rand: Rand): UserId => `u_${randomChars(rand, teamsConfig.userIdChars)}`;
 
 /** Opaque id of a team, invitation, tactic, comment or audit record: a short prefix plus random characters. */
-export const newEntityId = (prefix: 'team' | 'inv' | 'tac' | 'com' | 'aud', rand: Rand): string => `${prefix}_${randomChars(rand, config.teams.idChars)}`;
+export const newEntityId = (prefix: 'team' | 'inv' | 'tac' | 'com' | 'aud', rand: Rand): string => `${prefix}_${randomChars(rand, teamsConfig.idChars)}`;
 
-export const USER_ID_RE = new RegExp(`^u_[a-z0-9]{${config.teams.userIdChars}}$`);
+export const USER_ID_RE = new RegExp(`^u_[a-z0-9]{${teamsConfig.userIdChars}}$`);

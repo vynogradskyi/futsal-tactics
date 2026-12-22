@@ -45,7 +45,8 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 32
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9_-]+$"
               },
               "side": {
                 "anyOf": [
@@ -69,17 +70,20 @@
               },
               "number": {
                 "type": "string",
-                "maxLength": 3
+                "maxLength": 3,
+                "pattern": "^[0-9]*$"
               },
               "rosterId": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$"
               },
               "stickerId": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 64
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$"
               }
             },
             "required": [
@@ -114,7 +118,8 @@
                   "by": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   },
                   "angle": {
                     "type": "integer",
@@ -160,7 +165,8 @@
                     "pieceId": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 32
+                      "maxLength": 32,
+                      "pattern": "^[A-Za-z0-9_-]+$"
                     },
                     "to": {
                       "type": "object",
@@ -181,7 +187,8 @@
                             "by": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 32
+                              "maxLength": 32,
+                              "pattern": "^[A-Za-z0-9_-]+$"
                             },
                             "angle": {
                               "type": "integer",
@@ -330,7 +337,8 @@
                   "id": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   },
                   "side": {
                     "anyOf": [
@@ -354,17 +362,20 @@
                   },
                   "number": {
                     "type": "string",
-                    "maxLength": 3
+                    "maxLength": 3,
+                    "pattern": "^[0-9]*$"
                   },
                   "rosterId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   },
                   "stickerId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   }
                 },
                 "required": [
@@ -399,7 +410,8 @@
                       "by": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 32
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9_-]+$"
                       },
                       "angle": {
                         "type": "integer",
@@ -445,7 +457,8 @@
                         "pieceId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z0-9_-]+$"
                         },
                         "to": {
                           "type": "object",
@@ -466,7 +479,8 @@
                                 "by": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 32
+                                  "maxLength": 32,
+                                  "pattern": "^[A-Za-z0-9_-]+$"
                                 },
                                 "angle": {
                                   "type": "integer",
@@ -597,7 +611,8 @@
                   "id": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 32
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   },
                   "side": {
                     "anyOf": [
@@ -621,17 +636,20 @@
                   },
                   "number": {
                     "type": "string",
-                    "maxLength": 3
+                    "maxLength": 3,
+                    "pattern": "^[0-9]*$"
                   },
                   "rosterId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   },
                   "stickerId": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 64
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9_-]+$"
                   }
                 },
                 "required": [
@@ -666,7 +684,8 @@
                       "by": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 32
+                        "maxLength": 32,
+                        "pattern": "^[A-Za-z0-9_-]+$"
                       },
                       "angle": {
                         "type": "integer",
@@ -712,7 +731,8 @@
                         "pieceId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z0-9_-]+$"
                         },
                         "to": {
                           "type": "object",
@@ -733,7 +753,8 @@
                                 "by": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 32
+                                  "maxLength": 32,
+                                  "pattern": "^[A-Za-z0-9_-]+$"
                                 },
                                 "angle": {
                                   "type": "integer",
@@ -1940,7 +1961,8 @@
                         "id": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 32
+                          "maxLength": 32,
+                          "pattern": "^[A-Za-z0-9_-]+$"
                         },
                         "side": {
                           "anyOf": [
@@ -1964,17 +1986,20 @@
                         },
                         "number": {
                           "type": "string",
-                          "maxLength": 3
+                          "maxLength": 3,
+                          "pattern": "^[0-9]*$"
                         },
                         "rosterId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9_-]+$"
                         },
                         "stickerId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9_-]+$"
                         }
                       },
                       "required": [
@@ -2009,7 +2034,8 @@
                             "by": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 32
+                              "maxLength": 32,
+                              "pattern": "^[A-Za-z0-9_-]+$"
                             },
                             "angle": {
                               "type": "integer",
@@ -2055,7 +2081,8 @@
                               "pieceId": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 32
+                                "maxLength": 32,
+                                "pattern": "^[A-Za-z0-9_-]+$"
                               },
                               "to": {
                                 "type": "object",
@@ -2076,7 +2103,8 @@
                                       "by": {
                                         "type": "string",
                                         "minLength": 1,
-                                        "maxLength": 32
+                                        "maxLength": 32,
+                                        "pattern": "^[A-Za-z0-9_-]+$"
                                       },
                                       "angle": {
                                         "type": "integer",

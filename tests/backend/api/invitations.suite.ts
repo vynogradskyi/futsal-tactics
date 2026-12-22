@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { config } from '@/core/config';
+import { teamsConfig } from '@/core/teams/config';
 import { paths } from '../../../backend/src/paths';
 import { DAY, addPlayer, bootstrapAdmin, buildTeam, makeApi } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
@@ -160,11 +160,11 @@ export function describeInvitationsApi(name: string, factory: StoreFactory): voi
       const a = await make();
       const admin = await bootstrapAdmin(a);
       const teams: Array<{ teamId: string; coach: Uid }> = [];
-      for (let i = 0; i < config.teams.maxTeamsPerUser + 1; i++) teams.push(await buildTeam(a, admin, `Team number ${i}`, 860_000_100 + i, `C${i}`));
+      for (let i = 0; i < teamsConfig.maxTeamsPerUser + 1; i++) teams.push(await buildTeam(a, admin, `Team number ${i}`, 860_000_100 + i, `C${i}`));
       const target = teams[0]!;
       const traveller = await addPlayer(a, target.teamId, target.coach, 860_000_200, 'Trav');
-      for (let i = 1; i < config.teams.maxTeamsPerUser; i++) await addPlayerExisting(a, teams[i]!, traveller);
-      const sixth = teams[config.teams.maxTeamsPerUser]!;
+      for (let i = 1; i < teamsConfig.maxTeamsPerUser; i++) await addPlayerExisting(a, teams[i]!, traveller);
+      const sixth = teams[teamsConfig.maxTeamsPerUser]!;
       const inv = await create(a, sixth.coach, sixth.teamId);
       expect(await a.call(traveller, 'invitations.accept', { body: { token: inv.token } })).toEqual({ ok: false, error: { code: 'quota' } });
       expect((await a.call<unknown[]>(sixth.coach, 'invitations.list', { params: { teamId: sixth.teamId } }))).toMatchObject({ ok: true });
@@ -190,7 +190,7 @@ export function describeInvitationsApi(name: string, factory: StoreFactory): voi
       const a = await make();
       const { teamId, coach } = await setup(a);
       for (const label of ['x'.repeat(31), 'a\u200Bb', 'a\u202Eb']) expect(await a.call(coach, 'invitations.create', { params: { teamId }, body: { role: 'player', label } }), label).toEqual({ ok: false, error: { code: 'invalid' } });
-      for (let i = 0; i < config.teams.maxPendingInvitationsPerTeam; i++) await create(a, coach, teamId);
+      for (let i = 0; i < teamsConfig.maxPendingInvitationsPerTeam; i++) await create(a, coach, teamId);
       expect(await a.call(coach, 'invitations.create', { params: { teamId }, body: { role: 'player' } })).toEqual({ ok: false, error: { code: 'quota' } });
     });
 

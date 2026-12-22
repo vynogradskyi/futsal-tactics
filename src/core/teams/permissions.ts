@@ -44,6 +44,7 @@ export const STRUCTURE_ACTIONS = [
   'member.leave',
   'member.promote',
   'member.demote',
+  'audit.read',
 ] as const;
 
 export const ACTIONS = [...STRUCTURE_ACTIONS, ...CONTENT_ACTIONS] as const;
@@ -103,6 +104,9 @@ export function can(actor: Actor, action: string, ctx: PermissionContext = {}): 
       // The Admin only; the target must be an ACTIVE member of that team. An Admin who is a Player of the team may promote
       // himself (owner decision 21.12.2026, audited); an Admin who is not a member has no target to promote himself to.
       return actor.isAdmin && teamIsOpen(ctx.team) && isActiveMember(ctx.target?.membership);
+    case 'audit.read':
+      // The team's own audit trail: team admins of an open team. Not the Admin (admin blindness), not players.
+      return teamAdmin;
     case 'tactic.read':
       return member && ctx.tactic !== undefined && (sharedTactic || (ctx.tactic.authorUid !== null && ctx.tactic.authorUid === actor.uid));
     case 'tactic.create':

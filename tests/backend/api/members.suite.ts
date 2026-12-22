@@ -209,6 +209,22 @@ export function describeMembersApi(name: string, factory: StoreFactory): void {
         expect(await a.call((await buildTeam(a, admin, 'Eagles2', 870_000_051, 'Z')).coach, 'audit.list', { params: { teamId } })).toEqual(NOT_FOUND);
       });
 
+      it('the selfPromotion flag belongs to promotions only: a demotion record never carries it, even when the Admin demotes himself', async () => {
+        const a = await make();
+        const { admin, teamId, coach, pat } = await setup(a);
+        const inv = await a.call<{ token: string }>(coach, 'invitations.create', { params: { teamId }, body: { role: 'player' } });
+        await a.call(admin, 'invitations.accept', { body: { token: (inv as { value: { token: string } }).value.token } });
+        await a.call(admin, 'members.promote', { params: { teamId, uid: admin } });
+        await a.call(admin, 'members.promote', { params: { teamId, uid: pat } });
+        expect((await a.call(admin, 'members.demote', { params: { teamId, uid: admin } })).ok).toBe(true);
+        expect((await a.call(admin, 'members.demote', { params: { teamId, uid: pat } })).ok).toBe(true);
+        const demotes = (await a.store.query(paths.auditAll)).map((d) => d.data).filter((d) => d['op'] === 'demote');
+        expect(demotes).toHaveLength(2);
+        for (const d of demotes) expect('selfPromotion' in d).toBe(false);
+        const promotes = (await a.store.query(paths.auditAll)).map((d) => d.data).filter((d) => d['op'] === 'promote');
+        expect(promotes.map((d) => d['selfPromotion']).sort()).toEqual([false, true]);
+      });
+
       it('promote and demote of a team in deleting are refused', async () => {
         const a = await make();
         const { admin, teamId, pat } = await setup(a);
