@@ -2,10 +2,8 @@ import type { Page } from '@playwright/test';
 import { dragBy, expect, freshLinkPath, menuGo, openLinkAs, openTeam, signIn as loginAs, logout, test } from './fixtures';
 
 /**
- * Phase 2 QA pass (22.12.2026): OPEN DEFECTS. Each test states the expected behaviour from the acceptance criterion and is marked
- * `test.fixme` with the defect id, so the suite stays green and the failing expectation is kept ready. Nothing here is quarantined
- * silently: the defect list with severity is in `docs/03-qa-review.md`, "Phase 2 QA pass (22.12.2026)". When a defect is fixed,
- * remove the `fixme` (the test then runs as a regression test) and move it to the spec of its story.
+ * Phase 2 QA pass (22.12.2026): the defects found then, now FIXED (22.12.2026) and kept as regression tests under their defect ids
+ * (QA-D1..D8; D7 is in `tests/backend/qaOpenDefects.test.ts`). The list with severity is in `docs/03-qa-review.md`, "Phase 2 QA pass".
  */
 
 const FALCONS = 'Synthetic Falcons';
@@ -30,7 +28,7 @@ async function newTactic(page: Page, name: string, visibility: 'private' | 'team
   return (await page.getByTestId('save-view').getAttribute('href'))!.replace('/tactics/', '');
 }
 
-test.fixme('QA-D1 (Major, AC-S053-2) a link to a tactic of another own team switches the active team to it', async ({ page }) => {
+test('QA-D1 (Major, AC-S053-2) a link to a tactic of another own team switches the active team to it', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
   const inFalcons = await newTactic(page, 'Falcons corner', 'team');
@@ -50,7 +48,7 @@ test.fixme('QA-D1 (Major, AC-S053-2) a link to a tactic of another own team swit
   await expect(page.getByTestId('team-chip')).toHaveAttribute('aria-label', `Active team: ${FALCONS}. Change team`);
 });
 
-test.fixme('QA-D2 (Minor, AC-S115-3 spirit) the join page, the Teams page and the Profile have no horizontal scroll at 360 px with a 40-character team name without spaces', async ({ page }) => {
+test('QA-D2 (Minor, AC-S115-3 spirit) the join page, the Teams page and the Profile have no horizontal scroll at 360 px with a 40-character team name without spaces', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
   await loginAs(page, 'admin');
@@ -75,17 +73,18 @@ test.fixme('QA-D2 (Minor, AC-S115-3 spirit) the join page, the Teams page and th
   }
 });
 
-test.fixme('QA-D3 (Minor, AC-S046-1) pressing Create team twice quickly makes one team and shows no error', async ({ page }) => {
+test('QA-D3 (Minor, AC-S046-1) pressing Create team twice quickly makes one team and shows no error', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'admin');
   await menuGo(page, 'Admin');
   await page.getByTestId('create-name-input').fill('Double Press FC');
   await page.getByTestId('create-team-submit').dblclick();
   await expect(page.locator('[data-team-name="Double Press FC"]')).toHaveCount(1); // holds: one team
-  await expect(page.getByTestId('create-team-error')).toHaveCount(0); // actual: "A team with this name already exists." after a success
+  await expect(page.getByTestId('create-team-error')).toHaveText(''); // was: "A team with this name already exists." after a success
+  await expect(page.getByTestId('admin-note')).toHaveText('Team Double Press FC was created.');
 });
 
-test.fixme('QA-D4 (Minor, AC-S061-6, known: backlog STORY-061) Escape or Cancel in the edit dialog with changed text warns before dropping it', async ({ page }) => {
+test('QA-D4 (Minor, AC-S061-6, known: backlog STORY-061) Escape or Cancel in the edit dialog with changed text warns before dropping it', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
   const id = await newTactic(page, 'Warn me', 'team');
@@ -93,11 +92,23 @@ test.fixme('QA-D4 (Minor, AC-S061-6, known: backlog STORY-061) Escape or Cancel 
   await page.getByTestId('tactic-edit').click();
   await page.getByTestId('edit-name').fill('Changed but not saved');
   await page.keyboard.press('Escape');
-  // Expected: a question ("Discard changes?") or the dialog stays. Actual: the dialog closes and the text is lost with no warning.
-  await expect(page.getByRole('alertdialog').or(page.getByTestId('edit-name'))).toBeVisible();
+  // A question comes first; "Keep editing" returns to the text, "Discard changes" closes the dialog and the saved name stays.
+  const ask = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(page.getByTestId('edit-name')).toHaveValue('Changed but not saved');
+  await expect(page.getByTestId('edit-name')).toBeFocused();
+  await page.getByTestId('edit-cancel').click();
+  await page.getByRole('dialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByTestId('edit-dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Warn me' })).toBeVisible();
+  // Nothing changed: Escape closes at once, with no question.
+  await page.getByTestId('tactic-edit').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('edit-dialog')).toHaveCount(0);
 });
 
-test.fixme('QA-D5 (Major, AC-S052-4 / decision 14) the leave and the remove dialogs say that the leaver\'s drafts are deleted at once', async ({ page }) => {
+test('QA-D5 (Major, AC-S052-4 / decision 14) the leave and the remove dialogs say that the leaver\'s drafts are deleted at once', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
   await newTactic(page, 'My private draft', 'private');
@@ -106,11 +117,13 @@ test.fixme('QA-D5 (Major, AC-S052-4 / decision 14) the leave and the remove dial
   const dialog = page.getByRole('dialog', { name: `Leave ${FALCONS}?` });
   // Actual text: "You will lose access to the tactics shared with this team. You can join again only with a new invitation." Drafts are not named,
   // although the server deletes every draft of the leaver (immediately, irreversibly), and the shared ones stay as "Former member".
-  await expect(dialog).toContainText(/draft/i);
+  await expect(dialog).toContainText(/drafts in this team are deleted immediately and permanently/i);
+  await expect(dialog).toContainText('Former member');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await menuGo(page, 'Teams');
 });
 
-test.fixme('QA-D8 (Minor, AC-S057-4 spirit) pressing Create link twice quickly makes exactly one link', async ({ page }) => {
+test('QA-D8 (Minor, AC-S057-4 spirit) pressing Create link twice quickly makes exactly one link', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
   await openTeam(page, FALCONS);
@@ -119,4 +132,17 @@ test.fixme('QA-D8 (Minor, AC-S057-4 spirit) pressing Create link twice quickly m
   await expect(page.getByTestId('invitation-row')).toHaveCount(1);
   await page.waitForTimeout(500);
   await expect(page.getByTestId('invitation-row')).toHaveCount(1);
+});
+
+test('QA-D6 (Minor, AC-S064-4) a double press on Send stores one comment and clears the field (no server dedupe, by decision)', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'coachA');
+  const id = await newTactic(page, 'Talk about it', 'team');
+  await page.goto(`/tactics/${id}`);
+  await page.getByTestId('comment-input').fill('Same words');
+  await page.getByTestId('comment-send').dblclick();
+  await expect(page.getByTestId('comment-input')).toHaveValue('');
+  await expect(page.getByTestId('comment')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('comment')).toHaveCount(1);
 });

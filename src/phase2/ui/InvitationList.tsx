@@ -14,7 +14,7 @@ export function InvitationList({ items, now, onRevoke, testId, busy }: { readonl
             <span className="p2-sub">{tp('team.invite.expires', { days: daysLeft(i.expiresAt, now) })}</span>
           </span>
           <span className="p2-member-actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => onRevoke(i)} data-testid="invitation-revoke" aria-label={tp('team.invite.revoke', { tail: idTail(i.id) })}>
+            <button type="button" className="btn danger-outline" disabled={busy} onClick={() => onRevoke(i)} data-testid="invitation-revoke" aria-label={tp('team.invite.revoke', { tail: idTail(i.id) })}>
               {tp('team.invite.revokeShort')}
             </button>
           </span>

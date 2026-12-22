@@ -27,7 +27,7 @@ createRoot(root).render(
         <AccountGate
           renderBoard={(renderAccount, save) => <BoardScreen renderAccount={renderAccount} save={save} />}
           load={() => import('@/phase2/boot').then((m) => m.loadShell())}
-          labels={{ login: tp('account.login'), loading: tp('account.loading'), failed: tp('account.loadFailed'), retry: tp('account.retry'), save: tp('save.button'), saved: tp('save.saved') }}
+          labels={{ login: tp('account.login'), loading: tp('account.loading'), failed: tp('account.loadFailed'), retry: tp('account.retry'), save: tp('save.button'), saved: tp('save.saved'), testTag: __PHASE2__ === 'fake' ? tp('dev.tag') : null }}
         />
       )}
     </ErrorBoundary>

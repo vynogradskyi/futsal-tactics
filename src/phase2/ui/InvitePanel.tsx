@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Invitation, TeamId, TeamRole } from '@/core/ports';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useNow } from '../data';
@@ -23,22 +23,30 @@ export function InvitePanel({ teamId, role, online }: { readonly teamId: TeamId;
   const [fresh, setFresh] = useState<Fresh | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const admin = role === 'teamAdmin';
   const open = list.data?.filter((i) => i.role === role);
   const now = useNow();
 
   const create = async (): Promise<void> => {
+    // A double press must make one link: the state is only read on the next render, the ref at once.
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setNote('');
     const r = await teams.createInvitation(teamId, { role });
+    inFlight.current = false;
     setBusy(false);
     if (r.ok) setFresh({ id: r.value.invitation.id, url: `${window.location.origin}/join#${r.value.token}` });
     else setNote(r.error.code === 'quota' ? tp('team.invite.limit') : tp(errorKey(r.error.code)));
   };
   const revoke = async (i: Invitation): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setNote('');
     const r = await teams.revokeInvitation(teamId, i.id);
+    inFlight.current = false;
     setBusy(false);
     if (r.ok) {
       if (fresh?.id === i.id) setFresh(null);

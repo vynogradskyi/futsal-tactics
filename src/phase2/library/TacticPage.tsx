@@ -30,6 +30,7 @@ import { NotFound } from '../screens/pages';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { PageFrame } from '../ui/PageFrame';
+import { VisibilityPill } from '../ui/VisibilityPill';
 import { CommentsSection } from './Comments';
 import { authorName, fmtDate } from './format';
 import { lookupTactic } from './lookup';
@@ -47,7 +48,7 @@ type Found = { readonly tactic: Tactic; readonly team: Team };
  */
 export function TacticPage({ session, id }: { readonly session: Session; readonly id: string }) {
   const { tactics } = useServices();
-  const { teams, active } = useActiveTeam(session);
+  const { teams, active, setActive } = useActiveTeam(session);
   const [found, setFound] = useState<Found | 'missing' | 'error' | undefined>(undefined);
   const [reload, setReload] = useState(0);
   const key = teams?.map((x) => x.id).join(',');
@@ -65,6 +66,14 @@ export function TacticPage({ session, id }: { readonly session: Session; readonl
     // `key` stands for the list of teams; the array itself changes identity on every live update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, id, reload, tactics]);
+
+  // A link to a tactic of another own team makes that team the active one (AC-S053-2): the chip, "Team tactics" and Save follow the tactic.
+  const foundTeam = found && found !== 'missing' && found !== 'error' ? found.team.id : null;
+  useEffect(() => {
+    if (foundTeam !== null) setActive(foundTeam);
+    // Only when the tactic found is in another team; a later switch by hand on this page is the person's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foundTeam]);
 
   if (teams && teams.length === 0 && session.isAdmin) return <NoAccessAdmin />;
   if (found === 'missing') return <NotFound />;
@@ -173,7 +182,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
         <Link href="/tactics/team" className="btn" data-testid="tactic-back-team">{tp('tactic.back.team')}</Link>
       </nav>
       <p className="p2-sub" data-testid="tactic-meta">
-        <span className="p2-badge" data-testid="tactic-visibility">{tp(tactic.visibility === 'private' ? 'lib.vis.private' : 'lib.vis.team')}</span>{' '}
+        <VisibilityPill visibility={tactic.visibility} testId="tactic-visibility" />{' '}
         {tactic.visibility === 'private' ? tp('tactic.meta.draft') : tp('tactic.meta.team', { team: team.name })} ·{' '}
         <span data-testid="tactic-author">{tp('tactic.meta.by', { name: author })}</span> · {tp('tactic.meta.updated', { date: fmtDate(tactic.updatedAt) })} ·{' '}
         {tp('lib.card.steps', { count: tactic.stepCount })} · {tp(content.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}
@@ -198,7 +207,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
         </button>
         <button type="button" className="btn" onClick={onCopy} data-testid="tactic-copy">{tp('tactic.copy')}</button>
         {canEdit ? <button type="button" className="btn" disabled={!online} onClick={() => setDialog('edit')} data-testid="tactic-edit">{tp('tactic.edit')}</button> : null}
-        {canDelete ? <button type="button" className="btn danger" disabled={!online} onClick={() => setDialog('delete')} data-testid="tactic-delete">{tp('tactic.delete')}</button> : null}
+        {canDelete ? <button type="button" className="btn danger-outline" disabled={!online} onClick={() => setDialog('delete')} data-testid="tactic-delete">{tp('tactic.delete')}</button> : null}
       </div>
       {gifReason && steps.length > 0 ? <p className="warn" id="tactic-gif-reason" role="status">{gifReason}</p> : null}
       {note ? <p role="alert" className="p2-warn" data-testid="tactic-note">{tp(note)}</p> : null}
@@ -294,6 +303,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Phase2Key | null>(null);
   const inFlight = useRef(false);
+  const [asking, setAsking] = useState(false);
   const title = cleanLine(name);
   const valid = title.length >= 1 && title.length <= teamsConfig.tacticTitleMax;
   const stepsView = stepsOf(tactic.content);
@@ -312,6 +322,12 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   const plain = isPlainText(title) && content.steps.every((s) => isPlainText(s.title) && isPlainText(s.description, true));
   const shownError: Phase2Key | null = plain ? error : 'edit.badText';
 
+  // Escape, a press outside, Cancel: with changed text they ask first (AC-S061-6); with nothing changed they just close.
+  const dirty =
+    name !== tactic.title || visibility !== tactic.visibility ||
+    stepTitles.some((v, i) => v !== (tactic.content.steps[i]?.title ?? '')) || stepDescs.some((v, i) => v !== (tactic.content.steps[i]?.description ?? ''));
+  const requestClose = (): void => (dirty ? setAsking(true) : onClose());
+
   const submit = async (): Promise<void> => {
     if (!valid || !plain || inFlight.current) return;
     inFlight.current = true;
@@ -329,7 +345,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   };
 
   return (
-    <Modal titleId={ids.title} onClose={busy ? () => undefined : onClose} testId="edit-dialog">
+    <Modal titleId={ids.title} onClose={busy ? () => undefined : requestClose} testId="edit-dialog">
       <h2 id={ids.title}>{tp('edit.title')}</h2>
       <form className="p2-form" noValidate onSubmit={(e) => (e.preventDefault(), void submit())}>
         <div className="p2-field">
@@ -371,10 +387,23 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
         <p className="p2-sub">{tp('edit.court')}</p>
         <p role="alert" className="p2-warn" data-testid="edit-error">{shownError ? tp(shownError) : ''}</p>
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose} disabled={busy} data-testid="edit-cancel">{tp('dialog.cancel')}</button>
+          <button type="button" className="btn" onClick={requestClose} disabled={busy} data-testid="edit-cancel">{tp('dialog.cancel')}</button>
           <button type="submit" className="btn primary" disabled={busy || !valid || !plain} data-testid="edit-save">{busy ? tp('dialog.working') : tp('edit.save')}</button>
         </div>
       </form>
+      {asking ? (
+        <ConfirmDialog
+          testId="edit-discard" title={tp('edit.discard.title')} confirmLabel={tp('edit.discard.yes')} cancelLabel={tp('edit.discard.keep')} danger
+          returnFocus={() => document.querySelector<HTMLElement>('[data-testid="edit-name"]')}
+          onClose={() => setAsking(false)}
+          onConfirm={async () => {
+            onClose();
+            return null;
+          }}
+        >
+          <p>{tp('edit.discard.body')}</p>
+        </ConfirmDialog>
+      ) : null}
     </Modal>
   );
 }

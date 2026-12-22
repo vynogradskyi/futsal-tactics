@@ -31,6 +31,8 @@ export const enPhase2 = {
   'invite.unavailable.body': 'The link may have been used, may have expired or may not be right. Ask a team admin for a new one.',
 
   // local test login (fake builds only)
+  'dev.badge': 'Test build only',
+  'dev.tag': 'Test build',
   'dev.title': 'Local test login',
   'dev.note': 'For local testing only. These are invented people; nothing here is real.',
   'dev.persona': '{name}, {kind, select, admin {Admin} teamAdmin {team admin} player {player} former {former member} other {no invitation}}',
@@ -45,6 +47,8 @@ export const enPhase2 = {
 
   // join (DS 8.10)
   'join.title': 'Join a team',
+  'join.invited': "You're invited to join a team",
+  'join.invitedLead': 'Log in to see the team and accept. Your board stays as it is.',
   'join.checking': 'Checking the invitation…',
   'join.lead': 'You are invited to join {team}.',
   'join.login': 'Log in to join',
@@ -119,12 +123,13 @@ export const enPhase2 = {
   'team.member.role.player': 'Player',
   'team.member.remove': 'Remove {name}',
   'team.member.removeTitle': 'Remove {name} from {team}?',
-  'team.member.removeBody': 'They will lose access to this team and its tactics. They can join again only with a new invitation.',
+  'team.member.removeBody': 'They will lose access to this team and its tactics. Their drafts in this team are deleted at once and cannot be restored. Tactics they shared stay, shown as "Former member". They can join again only with a new invitation.',
   'team.member.removeConfirm': 'Remove',
   'team.member.removed': '{name} was removed.',
   'team.leave': 'Leave team',
   'team.leave.title': 'Leave {team}?',
-  'team.leave.body': 'You will lose access to the tactics shared with this team. You can join again only with a new invitation.',
+  'team.leave.body': 'You will lose access to the tactics shared with this team. Your drafts in this team are deleted immediately and permanently, and cannot be restored. Tactics you shared stay for the team, shown as "Former member". You can join again only with a new invitation.',
+  'team.leave.links': 'The invitation links you made stop working.',
   'team.leave.confirm': 'Leave team',
   'team.lastAdmin': 'You are the only team admin. The last team admin cannot leave or be removed, not even by the Admin. Ask the Admin to appoint another team admin first.',
   'team.lastAdmin.refused': 'The last team admin cannot leave or be removed, not even by the Admin.',
@@ -269,7 +274,7 @@ export const enPhase2 = {
   'lib.card.by': 'By {name}',
   'lib.card.updated': 'Updated {date}',
   'lib.vis.private': 'Draft',
-  'lib.vis.team': 'Team',
+  'lib.vis.team': 'Shared',
   'lib.author.former': 'Former member',
   'lib.thumb.alt': 'First position of {title}',
   'lib.error': 'The list could not be loaded.',
@@ -309,6 +314,10 @@ export const enPhase2 = {
   'edit.save': 'Save changes',
   'edit.titleHint': 'An empty title shows the title generated from the moves. A saved step always has a caption.',
   'edit.badText': 'Some text has characters that cannot be saved (invisible or direction marks). Remove them and try again.',
+  'edit.discard.title': 'Discard your changes?',
+  'edit.discard.body': 'The changes you made to this tactic have not been saved. If you close now they are lost.',
+  'edit.discard.keep': 'Keep editing',
+  'edit.discard.yes': 'Discard changes',
   'edit.conflict': 'This tactic was changed somewhere else. Open it again to see the new version.',
 
   'delete.title': 'Delete "{title}"?',

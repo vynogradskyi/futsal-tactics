@@ -9,6 +9,7 @@ import { errorKey, useMyTeams } from '../data';
 import { useServices, useWatch } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { InvitePanel } from '../ui/InvitePanel';
+import { Icon } from '../ui/Icon';
 import { MemberList } from '../ui/Members';
 import { PageFrame } from '../ui/PageFrame';
 import { NoAccessAdmin } from './NoAccessAdmin';
@@ -55,6 +56,8 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
   const [note, setNote] = useState('');
   const soleAdmin = isAdmin && team.teamAdmins.length <= 1;
   const membersId = useId();
+  const leaveNote = useId();
+  const offlineNote = useId();
 
   return (
     <PageFrame title={team.name} testId="team-page">
@@ -69,7 +72,7 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
 
       <section aria-labelledby={membersId} className="p2-section">
         <h2 id={membersId}>{tp('team.members.title', { count: members.data?.length ?? team.memberCount })}</h2>
-        {!isAdmin ? <p className="note" data-testid="read-only"><span aria-hidden="true">🔒 </span>{tp('team.readOnly')}</p> : null}
+        {!isAdmin ? <p className="note" data-testid="read-only"><Icon name="lock" /> {tp('team.readOnly')}</p> : null}
         {members.error ? (
           <p role="alert">{tp('team.members.error')}</p>
         ) : !members.data ? (
@@ -81,7 +84,7 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
             testId="members"
             actions={(m) =>
               isAdmin && m.role === 'player' && m.uid !== session.uid ? (
-                <button type="button" className="btn" disabled={!online} onClick={() => setRemoving(m)} aria-label={tp('team.member.remove', { name: m.displayName })} data-testid="member-remove">
+                <button type="button" className="btn danger-outline" disabled={!online} onClick={() => setRemoving(m)} aria-label={tp('team.member.remove', { name: m.displayName })} data-testid="member-remove">
                   {tp('team.member.removeConfirm')}
                 </button>
               ) : null
@@ -96,8 +99,9 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
       <section className="p2-section">
         <button
           type="button"
-          className="btn"
+          className="btn danger-outline"
           aria-disabled={soleAdmin || !online}
+          aria-describedby={soleAdmin ? leaveNote : !online ? offlineNote : undefined}
           data-testid="leave-team"
           onClick={() => {
             if (soleAdmin) setNote(tp('team.lastAdmin.refused'));
@@ -106,8 +110,8 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
         >
           {tp('team.leave')}
         </button>
-        {soleAdmin ? <p className="note" data-testid="last-admin-note"><span aria-hidden="true">🔒 </span>{tp('team.lastAdmin')}</p> : null}
-        {!online ? <p className="note">{tp('err.offline')}</p> : null}
+        {soleAdmin ? <p className="note" id={leaveNote} data-testid="last-admin-note"><Icon name="lock" /> {tp('team.lastAdmin')}</p> : null}
+        {!online ? <p className="note" id={offlineNote}>{tp('err.offline')}</p> : null}
       </section>
 
       {removing ? (
@@ -142,7 +146,8 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
             return null;
           }}
         >
-          <p>{tp('team.leave.body')}</p>
+          <p data-testid="leave-body">{tp('team.leave.body')}</p>
+          {isAdmin ? <p>{tp('team.leave.links')}</p> : null}
         </ConfirmDialog>
       ) : null}
     </PageFrame>

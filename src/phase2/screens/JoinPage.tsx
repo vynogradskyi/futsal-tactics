@@ -49,9 +49,12 @@ export function JoinPage() {
     navigate(`/teams/${r.value.teamId}`, { replace: true });
   };
 
+  // A guest with a live invitation has one way to log in here (the button that keeps the invitation); the header's Log in would drop it.
+  // With no invitation to keep (none given, or not available) the header control is the normal one.
+  const showAccount = state.status === 'in' || token === null || view.k === 'unavailable';
   const team = view.k === 'ready' || view.k === 'working' || view.k === 'already' || view.k === 'joinFailed' ? view.team : '';
   return (
-    <PageFrame title={tp('join.title')} testId="join-page">
+    <PageFrame title={tp('join.title')} testId="join-page" account={showAccount}>
       {token === null && view.k !== 'already' ? (
         <p data-testid="join-no-token">{tp('join.noToken')}</p>
       ) : view.k === 'checking' ? (
@@ -69,6 +72,12 @@ export function JoinPage() {
         </section>
       ) : (
         <>
+          {state.status === 'out' ? (
+            <>
+              <h2 data-testid="join-invited">{tp('join.invited')}</h2>
+              <p>{tp('join.invitedLead')}</p>
+            </>
+          ) : null}
           <p>{tp('join.lead', { team })}</p>
           {state.status === 'in' ? <p className="note">{tp('join.confirm')}</p> : null}
           {view.k === 'joinFailed' ? (
@@ -93,6 +102,7 @@ export function JoinPage() {
               {tp('join.login')}
             </button>
           ) : null}
+          {state.status !== 'in' ? <Link href="/" className="btn" data-testid="join-board-guest">{tp('join.openBoard')}</Link> : null}
         </>
       )}
     </PageFrame>

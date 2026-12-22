@@ -10,6 +10,7 @@ import { NoAccessAdmin } from '../screens/NoAccessAdmin';
 import { authorName, fmtDate } from './format';
 import { usePrefs } from './prefs';
 import { Thumb } from './Thumb';
+import { VisibilityPill } from '../ui/VisibilityPill';
 
 type Scope = 'mine' | 'team';
 type Filter = 'all' | 'draft' | 'team';
@@ -134,13 +135,13 @@ function Card({ summary, scope, theme, members }: {
   readonly members: readonly Member[] | undefined;
 }) {
   return (
-    <Link href={`/tactics/${summary.id}`} className="p2-tile" data-testid={`tactic-${summary.id}`} data-visibility={summary.visibility}>
+    <Link href={`/tactics/${summary.id}`} className="p2-tile" title={summary.title} data-testid={`tactic-${summary.id}`} data-visibility={summary.visibility}>
       <span className="p2-thumb-box">
         <Thumb content={summary.preview} theme={theme} />
       </span>
       <strong className="p2-tile-title">{summary.title}</strong>
       <span className="p2-sub">
-        <span className="p2-badge" data-testid="tile-visibility">{tp(summary.visibility === 'private' ? 'lib.vis.private' : 'lib.vis.team')}</span>{' '}
+        <VisibilityPill visibility={summary.visibility} testId="tile-visibility" />{' '}
         {tp('lib.card.steps', { count: summary.stepCount })}
         {` · ${tp(summary.preview.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}`}
       </span>

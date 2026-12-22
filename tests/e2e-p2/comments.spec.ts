@@ -139,7 +139,7 @@ test('AC-S065-1, AC-S065-2 only the comment author and a team admin delete; the 
   await expect(page.getByRole('heading', { level: 2, name: 'Tactic discussion (1)' })).toBeFocused();
   await expect(page.getByTestId('comment-live')).toHaveText('Comment deleted.');
   // The tactic is untouched: same visibility, same meta line, same steps.
-  await expect(page.getByTestId('tactic-visibility')).toHaveText('Team');
+  await expect(page.getByTestId('tactic-visibility')).toHaveText('Shared');
   await expect(page.getByTestId('tactic-meta')).toHaveText(metaBefore!);
   await expect(page.getByTestId('tactic-steps').locator('li')).toHaveCount(1);
   // Gone for everyone: Fran no longer sees it.
@@ -197,7 +197,7 @@ test('AC-S064-2, AC-S065-4 a draft has no comment section; making a shared tacti
   await page.getByTestId('tactic-edit').click();
   await page.getByTestId('edit-vis-team').check();
   await page.getByTestId('edit-save').click();
-  await expect(page.getByTestId('tactic-visibility')).toHaveText('Team');
+  await expect(page.getByTestId('tactic-visibility')).toHaveText('Shared');
   await expect(page.getByTestId('comment')).toHaveCount(1);
 });
 

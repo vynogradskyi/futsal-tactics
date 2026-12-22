@@ -6,6 +6,7 @@ import { sessionPendingStore } from '@/adapters/pendingStore';
 import { tp } from '@/i18n/phase2';
 import { useMyTeams } from '../data';
 import { useAccount } from '../session';
+import { Icon } from '../ui/Icon';
 import { PageFrame } from '../ui/PageFrame';
 
 const NAME_MAX = 30;
@@ -14,7 +15,10 @@ export const ROLE_KEY = { admin: 'role.admin', teamAdmin: 'role.teamAdmin', play
 export function NotFound() {
   return (
     <PageFrame title={tp('notfound.title')} testId="not-found">
-      <p>{tp('notfound.body')}</p>
+      <section className="p2-empty">
+        <Icon name="compass" size={40} className="p2-empty-icon" />
+        <p>{tp('notfound.body')}</p>
+      </section>
     </PageFrame>
   );
 }
@@ -52,7 +56,8 @@ export function TeamsPage({ session }: { readonly session: Session }) {
       {!mine ? (
         <p role="status">{tp('page.loading')}</p>
       ) : mine.length === 0 ? (
-        <section data-testid="no-team">
+        <section data-testid="no-team" className="p2-empty">
+          <Icon name="team" size={40} className="p2-empty-icon" />
           <h2>{tp('teams.empty.title')}</h2>
           <p>{session.isAdmin ? tp('teams.empty.admin') : tp('teams.empty.body')}</p>
           {session.isAdmin ? (

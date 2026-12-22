@@ -10,7 +10,7 @@ import { build } from 'vite';
  */
 // The last group are property names of the phase 2 constants (src/core/teams/config.ts): they must not sit in the guest bundle.
 // Also the storage keys and class names of the account code (gate, session marker, pending intent, fake world): none may exist in the guest bundle.
-const FORBIDDEN = ['futsal.session', 'futsal.pending', 'futsal.fake', 'account-slot', 'phase2', 'firebase', 'telegram', 'fake', 'memorystore', 'zod', 'invitationttlms', 'maxteamsperuser', 'maxtacticsperteam', 'maxuserid', 'maxfieldchars', 'teamnamemin', 'invitationtokenbytes'];
+const FORBIDDEN = ['futsal.session', 'futsal.pending', 'futsal.fake', 'account-slot', 'phase2', 'firebase', 'telegram', 'fake', 'memorystore', 'zod', 'invitationttlms', 'maxteamsperuser', 'maxtacticsperteam', 'maxuserid', 'maxfieldchars', 'teamnamemin', 'invitationtokenbytes', 'test build', 'test-build-tag'];
 const out: string[] = [];
 
 async function buildWith(flag: 'off' | 'fake', extraEnv: Record<string, string> = {}): Promise<string> {

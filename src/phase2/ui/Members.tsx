@@ -12,10 +12,13 @@ export const RoleBadge = ({ role }: { readonly role: Member['role'] }) => (
  * Names and role words only (DS 8.14, STORY-051): never an id of any kind. `actions` adds the buttons of the screen that shows the list.
  * The row text is the display name; "(you)" marks the viewer's own row.
  */
+/** Team admins first, then players; the order the server gave is kept inside each group. */
+const adminsFirst = (members: readonly Member[]): Member[] => [...members.filter((m) => m.role === 'teamAdmin'), ...members.filter((m) => m.role !== 'teamAdmin')];
+
 export function MemberList({ members, me, actions, testId }: { readonly members: readonly Member[]; readonly me: UserId; readonly actions?: (m: Member) => ReactNode; readonly testId: string }) {
   return (
     <ul className="p2-list" data-testid={testId}>
-      {members.map((m) => (
+      {adminsFirst(members).map((m) => (
         <li key={m.uid} className="p2-member" data-testid="member-row">
           <span className="p2-avatar" aria-hidden="true">{initials(m.displayName)}</span>
           <span className="p2-member-name">

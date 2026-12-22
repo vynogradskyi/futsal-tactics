@@ -9,7 +9,7 @@
 .p2-persona-list .btn { width: 100%; justify-content: flex-start; text-align: left; }
 .p2-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
 .p2-field label { font-size: 0.9rem; font-weight: 600; }
-.p2-field input, .p2-field select { font: inherit; font-size: 1rem; min-height: 44px; height: 44px; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: var(--ink); }
+.p2-field input, .p2-field select { font: inherit; font-size: 1rem; min-height: 44px; height: 44px; padding: 8px; border: 1px solid var(--control-border); border-radius: 8px; background: #fff; color: var(--ink); }
 .p2-field small { color: var(--ink-muted); }
 .p2-field input[aria-invalid='true'] { border-color: #b3261e; }
 
@@ -23,8 +23,9 @@
 .p2-menu-item:focus-visible, .p2-card:focus-visible, a.btn:focus-visible { outline: none; box-shadow: var(--focus); }
 
 .p2-page { min-height: 100dvh; background: var(--app-bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
-.p2-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid #d9dde3; }
+.p2-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid #d9dde3; }
 .p2-head h1 { flex: 1 1 auto; margin: 0; font-size: 1.15rem; min-width: 0; overflow-wrap: anywhere; }
+.p2-head .p2-back { flex: none; }
 .p2-head h1:focus { outline: none; }
 .p2-main { max-width: 640px; margin: 0 auto; padding: 16px 12px 32px; display: flex; flex-direction: column; gap: 12px; }
 .p2-main h2 { margin: 8px 0 4px; font-size: 1.05rem; }
@@ -61,7 +62,7 @@
 .p2-badge { padding: 2px 10px; border-radius: 999px; background: #eef0f3; color: var(--ink); font-size: 0.85rem; font-weight: 600; }
 .p2-badge.teamAdmin, .p2-badge.you { background: #e7efff; color: var(--accent); }
 .p2-copy { display: flex; gap: 8px; align-items: center; width: 100%; }
-.p2-copy input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 1rem; min-height: 44px; height: 44px; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: var(--ink); }
+.p2-copy input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 1rem; min-height: 44px; height: 44px; padding: 8px; border: 1px solid var(--control-border); border-radius: 8px; background: #fff; color: var(--ink); }
 .p2-fresh { align-self: stretch; padding: 10px 12px; border: 2px solid var(--accent); border-radius: 10px; background: #f3f7ff; }
 .p2-fresh h3 { margin: 0 0 6px; }
 .p2-chip { max-width: 11rem; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 44px; }
@@ -83,7 +84,7 @@
 .p2-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .p2-tile { display: flex; flex-direction: column; gap: 4px; padding: 8px; height: 100%; box-sizing: border-box; background: var(--surface); border: 1px solid #c9ced6; border-radius: 10px; color: var(--ink); text-decoration: none; min-height: 44px; }
 .p2-tile:focus-visible { outline: none; box-shadow: var(--focus); }
-.p2-tile-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p2-tile-title { overflow-wrap: anywhere; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .p2-thumb-box { display: flex; justify-content: center; align-items: center; aspect-ratio: 16 / 9; background: #eef0f3; border-radius: 6px; overflow: hidden; }
 .p2-thumb { width: 100%; max-width: 100%; height: auto; display: block; }
 .p2-radios { border: 0; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
@@ -100,10 +101,10 @@
 .p2-steps li { padding: 4px 6px; border-radius: 8px; }
 .p2-steps li[aria-current='step'] { background: #e7efff; }
 .p2-steps li span { display: block; color: var(--ink-muted); overflow-wrap: anywhere; }
-.p2-snack { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: 12px; max-width: 480px; margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #1f2933; color: #fff; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
+.p2-snack { position: fixed; z-index: 30; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom) + var(--kb, 0px)); max-width: 480px; margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #1f2933; color: #fff; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
 .p2-snack .btn { background: #fff; }
 .p2-snack p { margin: 0; }
-.p2-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; }
+.p2-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--control-border); border-radius: 8px; }
 .p2-dialog h3 { margin: 8px 0 0; font-size: 1rem; }
 .p2-preview .p2-thumb { max-width: 260px; }
 
@@ -118,4 +119,51 @@
 .p2-comment-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 4px; }
 .p2-comment-meta time { color: #4b5563; font-size: 0.85rem; }
 .p2-comment-body { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.p2-thread textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; resize: vertical; }
+.p2-thread textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--control-border); border-radius: 8px; resize: vertical; }
+
+/* QA and design fixes (22.12.2026) ------------------------------------------------------------------------------------ */
+:root { --control-border: #6b7280; } /* 3:1 against white and the card surface (4.8:1): the edge of every text field, select and text area */
+.p2-radio input, .p2-radios input { accent-color: var(--accent); }
+
+/* One focus ring everywhere (the same --focus as buttons). */
+.p2-field input:focus-visible, .p2-field select:focus-visible, .p2-field textarea:focus-visible, .p2-copy input:focus-visible,
+.p2-dialog textarea:focus-visible, .p2-thread textarea:focus-visible, .p2-radio input:focus-visible, .p2-dev summary:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* Long names never widen a page: every text that carries a team, tactic or person name may break anywhere, and flex children may shrink. */
+.p2-main, .p2-card, .p2-card strong, .p2-card span, .p2-card-static, .p2-section, .p2-member, .p2-list > li, .p2-lock, .p2-dialog p, .p2-dialog h2, .p2-main p, .p2-main h2 { min-width: 0; overflow-wrap: anywhere; }
+.p2-list > li, .p2-grid > li { min-width: 0; }
+.p2-card { max-width: 100%; box-sizing: border-box; }
+
+/* Header: one row at 360 px (Back, title, chip, account), the title shortens with an ellipsis (its full text is the title attribute). */
+.p2-back { min-width: 44px; min-height: 44px; justify-content: center; }
+@media (max-width: 599px) {
+  .p2-head { gap: 6px; padding: 6px 8px; }
+  .p2-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .p2-back-text { display: none; }
+  .p2-back { padding: 0; }
+  .p2-head .p2-chip { max-width: 8rem; flex: none; }
+}
+
+/* Destructive buttons: outlined, the filled red button is only the final confirmation inside a dialog. */
+.btn.danger-outline { background: #fff; border-color: #b3261e; color: #b3261e; }
+@media (hover: hover) { .btn.danger-outline:hover:not(:disabled) { background: #fdf0ef; } }
+
+/* Test-only login (fake builds): unmistakable, below the real login area. */
+.p2-dev-box { margin-top: 14px; padding: 10px 12px; border: 2px dashed #b26a00; border-radius: 10px; background: #fff8e6; }
+.p2-dev-box .p2-dev { border-top: 0; margin-top: 4px; padding-top: 0; }
+.p2-dev-box .p2-dev + .p2-dev { border-top: 1px dashed #b26a00; margin-top: 8px; padding-top: 4px; }
+.p2-dev-badge { display: inline-block; margin: 0 0 4px; padding: 2px 10px; border-radius: 999px; background: #5c3b00; color: #fff; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* Icons, empty and no-access states, pills */
+.p2-icon { flex: none; vertical-align: -0.2em; }
+.p2-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px dashed var(--control-border); border-radius: 12px; background: var(--surface); }
+.p2-empty-icon { color: var(--ink-muted); }
+.p2-lock h2 { display: flex; align-items: center; gap: 6px; }
+.p2-vis { display: inline-flex; align-items: center; gap: 4px; }
+.p2-form .row-end { align-self: stretch; }
+
+/* Phones: a dialog is a bottom sheet that never grows past the screen; its buttons stay in view at the bottom. */
+@media (max-width: 599px) {
+  .settings.p2-dialog { left: 0; right: 0; top: auto; bottom: var(--kb, 0px); transform: none; width: auto; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--kb, 0px) - 8px); border-radius: 14px 14px 0 0; padding: 16px calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); box-sizing: border-box; overscroll-behavior: contain; }
+  .p2-dialog .row-end { position: sticky; bottom: calc(-16px - var(--safe-bottom)); margin: 12px calc(-16px - var(--safe-right)) calc(-16px - var(--safe-bottom)) calc(-16px - var(--safe-left)); padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(16px + var(--safe-left)); background: var(--surface); border-top: 1px solid #d9dde3; }
+}

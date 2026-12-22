@@ -56,6 +56,8 @@ export interface GateLabels {
   readonly save: string;
   /** The Save button while the recording on the board is the one that was saved. */
   readonly saved: string;
+  /** Fake builds only: the small "Test build" tag in the top bar (null in every other build). */
+  readonly testTag?: string | null;
 }
 
 interface Props {
@@ -188,9 +190,12 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
         )
       : null;
 
+  const tag = labels.testTag && slot ? createPortal(<span className="test-tag" data-testid="test-build-tag">{labels.testTag}</span>, slot) : null;
+
   return (
     <>
       {board}
+      {tag}
       {button}
       {mod ? <mod.Shell slot={showBoard ? slot : null} flush={flush} openLogin={clicked} onShowBoard={setShowBoard} saveRequest={saveRequest} getSession={getSession} onSaved={setSaved} /> : null}
     </>

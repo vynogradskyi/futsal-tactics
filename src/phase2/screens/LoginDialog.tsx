@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useState } from 'react';
 import type { ApiErrorCode, Services } from '@/core/ports';
 import { tp } from '@/i18n/phase2';
 import { inviteVault } from '../inviteVault';
+import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 import { DevInvite, DevLogin } from './DevLogin';
 
@@ -44,8 +45,7 @@ export function LoginDialog({ services, onClose }: { readonly services: Services
     return (
       <Modal key="refusal" titleId={titleId} onClose={onClose} testId={invited ? 'not-invited' : 'invite-unavailable'}>
         <h2 id={titleId}>
-          <span aria-hidden="true">🔒 </span>
-          {invited ? tp('invited.title') : tp('invite.unavailable.title')}
+          <Icon name="lock" /> {invited ? tp('invited.title') : tp('invite.unavailable.title')}
         </h2>
         <p>{invited ? tp('invited.body') : tp('invite.unavailable.body')}</p>
         {invited ? <p>{tp('invited.nothingSaved')}</p> : null}
@@ -78,9 +78,14 @@ export function LoginDialog({ services, onClose }: { readonly services: Services
       ) : (
         <p className="note">{tp('login.telegramLater')}</p>
       )}
-      {services.dev ? <DevLogin dev={services.dev} busy={busy} onPick={(id) => void loginAs(id)} /> : null}
-      {services.dev ? <DevInvite dev={services.dev} /> : null}
       <p className="note">{tp('login.telegramOnly')}</p>
+      {services.dev ? (
+        <div className="p2-dev-box" data-testid="dev-panel">
+          <p className="p2-dev-badge" data-testid="dev-badge">{tp('dev.badge')}</p>
+          <DevLogin dev={services.dev} busy={busy} onPick={(id) => void loginAs(id)} />
+          <DevInvite dev={services.dev} />
+        </div>
+      ) : null}
     </Modal>
   );
 }

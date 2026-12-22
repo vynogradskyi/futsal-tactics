@@ -127,7 +127,7 @@ function Thread({ session, team, tactic, facts, people }: {
                     <p className="p2-comment-body" dir="auto" data-testid="comment-body">{c.body}</p>
                     {mayDelete ? (
                       <button
-                        type="button" className="btn" disabled={!online} onClick={() => setRemoving(c)}
+                        type="button" className="btn danger-outline" disabled={!online} onClick={() => setRemoving(c)}
                         aria-label={tp('comments.delete.label', { name })} data-testid="comment-delete"
                       >
                         {tp('comments.delete')}

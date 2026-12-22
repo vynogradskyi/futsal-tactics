@@ -135,7 +135,7 @@ test('AC-S059-1, AC-S060-1, AC-S060-3 a shared tactic shows in Team tactics with
   await record(page);
   const id = await save(page, 'Press high', 'team');
   await menu(page, 'My tactics');
-  await expect(tile(page, 'Press high').getByTestId('tile-visibility')).toHaveText('Team');
+  await expect(tile(page, 'Press high').getByTestId('tile-visibility')).toHaveText('Shared');
   await page.getByTestId('tab-team').click();
   await expect(tile(page, 'Press high').getByTestId('tile-author')).toHaveText('By Eli Player');
   await expectNoIds(page);

@@ -13,11 +13,13 @@ interface Props {
   readonly onConfirm: () => Promise<string | null>;
   readonly onClose: () => void;
   readonly testId: string;
+  /** Replaces "Cancel" where the question is "keep going or stop" (for example "Keep editing"). */
+  readonly cancelLabel?: string;
   readonly returnFocus?: () => HTMLElement | null;
 }
 
 /** A named confirmation (DS 8.11): the object is in the title, Cancel has the focus, errors stay in the dialog with the next step. */
-export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onClose, testId, returnFocus }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onClose, testId, returnFocus, cancelLabel }: Props) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function ConfirmDialog({ title, children, confirmLabel, danger, disabled,
       {children}
       <p role="alert" data-testid={`${testId}-error`}>{error ?? ''}</p>
       <div className="row-end">
-        <button type="button" className="btn" data-autofocus data-testid={`${testId}-cancel`} onClick={onClose} disabled={busy}>{tp('dialog.cancel')}</button>
+        <button type="button" className="btn" data-autofocus data-testid={`${testId}-cancel`} onClick={onClose} disabled={busy}>{cancelLabel ?? tp('dialog.cancel')}</button>
         <button
           type="button"
           className={`btn ${danger ? 'danger' : 'primary'}`}

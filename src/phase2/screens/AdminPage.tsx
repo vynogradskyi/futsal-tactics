@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Member, Session, Team } from '@/core/ports';
 import { teamsConfig } from '@/core/teams/config';
 import { cleanLine, validateTeamName } from '@/core/teams';
@@ -7,6 +7,7 @@ import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
 import { useServices, useWatch } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Icon } from '../ui/Icon';
 import { InvitePanel } from '../ui/InvitePanel';
 import { MemberList } from '../ui/Members';
 import { PageFrame } from '../ui/PageFrame';
@@ -26,7 +27,7 @@ export function AdminPage({ session }: { readonly session: Session }) {
   return (
     <PageFrame title={tp('admin.title')} testId="admin-page">
       <section className="p2-lock" aria-labelledby="p2-admin-lock" data-testid="admin-banner">
-        <h2 id="p2-admin-lock"><span aria-hidden="true">🔒 </span>{tp('admin.banner.title')}</h2>
+        <h2 id="p2-admin-lock"><Icon name="lock" /> {tp('admin.banner.title')}</h2>
         <p>{tp('admin.banner.body')}</p>
       </section>
 
@@ -80,6 +81,7 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const valid = validateTeamName(name).ok;
   return (
     <form
@@ -88,11 +90,15 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
       data-testid="create-team"
       onSubmit={(e) => {
         e.preventDefault();
+        // A second press before the first answer (a double click) must not send a second request: it would be refused as a duplicate name.
+        if (inFlight.current) return;
         const v = validateTeamName(name);
         if (!v.ok) return setError(tp('admin.create.invalid'));
+        inFlight.current = true;
         setBusy(true);
         setError('');
         void teams.createTeam(v.value).then((r) => {
+          inFlight.current = false;
           setBusy(false);
           if (r.ok) {
             setName('');
@@ -125,19 +131,19 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
       <p className="p2-admins" data-testid="team-admins">
         <span>{tp('admin.team.admins')}: </span>
         {team.teamAdmins.length === 0 ? (
-          <span className="p2-warn" data-testid="no-team-admin"><span aria-hidden="true">⚠ </span>{tp('admin.team.noAdmin')}</span>
+          <span className="p2-warn" data-testid="no-team-admin"><Icon name="warn" /> {tp('admin.team.noAdmin')}</span>
         ) : (
           team.teamAdmins.map((a) => a.displayName).join(', ')
         )}
       </p>
       {team.teamAdmins.length === 0 ? <p className="note">{tp('admin.team.noAdminHelp')}</p> : null}
-      {closing ? <p className="p2-warn" role="status"><span aria-hidden="true">⚠ </span>{tp('admin.team.deleting')}</p> : null}
+      {closing ? <p className="p2-warn" role="status"><Icon name="warn" /> {tp('admin.team.deleting')}</p> : null}
       <div className="p2-actions">
         <button type="button" className="btn" aria-expanded={open} aria-controls={panel} aria-label={open ? tp('admin.team.hide', { name: team.name }) : tp('admin.team.manage', { name: team.name })} onClick={() => setOpen(!open)} data-testid="team-manage">
           {open ? '▾' : '▸'} {tp('admin.members.title')}
         </button>
         <button type="button" className="btn" aria-label={tp('admin.team.rename', { name: team.name })} disabled={closing || !online} onClick={() => setRenaming(true)} data-testid="team-rename">{tp('admin.team.renameShort')}</button>
-        <button type="button" className="btn danger" aria-label={tp('admin.team.delete', { name: team.name })} disabled={closing || !online} onClick={() => setDeleting(true)} data-testid="team-delete">{tp('admin.delete.short')}</button>
+        <button type="button" className="btn danger-outline" aria-label={tp('admin.team.delete', { name: team.name })} disabled={closing || !online} onClick={() => setDeleting(true)} data-testid="team-delete">{tp('admin.delete.short')}</button>
       </div>
       <div id={panel} hidden={!open}>
         {open ? <TeamPanel team={team} session={session} online={online} onNote={onNote} /> : null}
@@ -208,7 +214,7 @@ function DeleteDialog({ team, onClose, onDelete }: { readonly team: Team; readon
         return e;
       }}
     >
-      <p className="p2-warn" data-testid="delete-warning"><span aria-hidden="true">⚠ </span>{tp('admin.delete.warning')}</p>
+      <p className="p2-warn" data-testid="delete-warning"><Icon name="warn" /> {tp('admin.delete.warning')}</p>
       <div className="p2-field">
         <label htmlFor={id}>{tp('admin.delete.type')}</label>
         <input id={id} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="delete-confirm-name" />
@@ -222,6 +228,7 @@ function DeleteDialog({ team, onClose, onDelete }: { readonly team: Team; readon
 function TeamPanel({ team, session, online, onNote }: { readonly team: Team; readonly session: Session; readonly online: boolean; readonly onNote: (n: string) => void }) {
   const { teams } = useServices();
   const members = useWatch<readonly Member[]>(`admin-members:${team.id}`, (d, e) => teams.watchMembers(team.id, d, e));
+  const lastNote = useId();
   const [selfPromote, setSelfPromote] = useState(false);
   const [note, setNote] = useState('');
   const soleAdmin = team.teamAdmins.length <= 1;
@@ -265,6 +272,7 @@ function TeamPanel({ team, session, online, onNote }: { readonly team: Team; rea
                 type="button"
                 className="btn"
                 aria-disabled={soleAdmin || !online}
+                aria-describedby={soleAdmin && team.teamAdmins.length === 1 ? lastNote : undefined}
                 data-testid="member-demote"
                 aria-label={tp('admin.member.demote', { name: m.displayName })}
                 onClick={() => {
@@ -278,7 +286,7 @@ function TeamPanel({ team, session, online, onNote }: { readonly team: Team; rea
           }
         />
       )}
-      {soleAdmin && team.teamAdmins.length === 1 ? <p className="note" data-testid="last-admin-note"><span aria-hidden="true">🔒 </span>{tp('admin.lastAdmin')}</p> : null}
+      {soleAdmin && team.teamAdmins.length === 1 ? <p className="note" id={lastNote} data-testid="last-admin-note"><Icon name="lock" /> {tp('admin.lastAdmin')}</p> : null}
       <p role="alert" data-testid="panel-note">{note}</p>
       {closing ? null : <InvitePanel teamId={team.id} role="teamAdmin" online={online} />}
       {selfPromote ? (

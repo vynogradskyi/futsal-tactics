@@ -1,6 +1,7 @@
 import { useId } from 'react';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { tp } from '@/i18n/phase2';
+import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 import { PageFrame } from '../ui/PageFrame';
 
@@ -15,10 +16,18 @@ export function NoAccessAdmin() {
   const toAdmin = (): void => navigate('/admin', { replace: true });
   return (
     <PageFrame title={tp('noaccess.title')} testId="no-access-page">
+      {/* The page behind the modal says the same in place, with the two ways out as links, so it is not a dead page for anyone who closes or cannot see the modal. */}
+      <section className="p2-lock" data-testid="no-access-inline">
+        <h2><Icon name="lock" /> {tp('noaccess.title')}</h2>
+        <p>{tp('noaccess.body')}</p>
+        <div className="p2-actions">
+          <Link href="/" className="btn">{tp('noaccess.board')}</Link>
+          <Link href="/admin" className="btn primary">{tp('noaccess.admin')}</Link>
+        </div>
+      </section>
       <Modal titleId={titleId} onClose={toAdmin} testId="admin-no-access">
         <h2 id={titleId}>
-          <span aria-hidden="true">🔒 </span>
-          {tp('noaccess.title')}
+          <Icon name="lock" /> {tp('noaccess.title')}
         </h2>
         <p>{tp('noaccess.body')}</p>
         <div className="row-end">
