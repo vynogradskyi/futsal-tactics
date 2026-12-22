@@ -1,11 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'wouter';
+import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { AccountMenu } from './AccountMenu';
 
 /** The frame of a full page of the account code: a way back to the board, the heading (focused on arrival) and the account control. */
 export function PageFrame({ title, children, testId }: { readonly title: string; readonly children: ReactNode; readonly testId?: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const online = useOnline();
   useEffect(() => heading.current?.focus(), []);
   return (
     <div className="p2-page" data-testid={testId}>
@@ -16,6 +18,7 @@ export function PageFrame({ title, children, testId }: { readonly title: string;
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
         <AccountMenu flush={() => undefined} />
       </header>
+      {online ? null : <p className="p2-offline" role="status" data-testid="page-offline">{tp('page.offline')}</p>}
       <main className="p2-main">{children}</main>
     </div>
   );

@@ -6,6 +6,7 @@ import { sessionPendingStore } from '@/adapters/pendingStore';
 import { t } from '@/i18n';
 import { tp } from '@/i18n/phase2';
 import { useAccount } from '../session';
+import { TeamSwitcher } from './TeamSwitcher';
 
 const initials = (name: string): string =>
   Array.from(name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? '').join('')).join('').toUpperCase();
@@ -52,6 +53,8 @@ export function AccountMenu({ flush }: { readonly flush: () => void }) {
   const close = (): void => setOpen(false);
 
   return (
+    <>
+    <TeamSwitcher session={session} />
     <div
       className="p2-menu"
       ref={box}
@@ -101,5 +104,6 @@ export function AccountMenu({ flush }: { readonly flush: () => void }) {
         </ul>
       ) : null}
     </div>
+    </>
   );
 }
