@@ -217,3 +217,10 @@ Small judgement calls made by the qa-tester role while fixing defects; the minim
 - A drop the recording refuses (step cap) puts the piece back where the recording says it is, as a drop that is too short already did.
 - Not decided here, needs a PM or designer ruling: auto-suggested step titles (AC-S026-1, AC-S028-2/3), the dropped-text Undo toast and the piece named in the merge refusal (AC-S025-2/3), the ghost, dashed path and arrow of the active step (AC-S032-4), the soft warning before a large GIF (AC-S037-2; worst case measured at 6.5 MB for 39 steps with all pieces moving), and whether Undo of a merge or split should remap later text edits instead of dropping them.
 
+## QA pass 3 decisions (22.12.2026, "assumed, to confirm")
+
+- Phone step sheet (STORY-133): on a short phone the open sheet is 60% of the height only while the court keeps at least 150 px; otherwise it gives way (at 360x640 it is about 283 px, not 384, because the header alone is 207 px). At 402x874 it is exactly 60%. The cleaner fix, a slimmer phone header, is a designer decision (STORY-005).
+- Keyboard (STORY-118, BUG-001): with the keyboard open the sheet is 60% of what is left above it; a focused field is moved into view whenever the visual viewport changes, never on a timer.
+- Toolbar (STORY-109): the GIF length sits under the step count and keeps its room (hidden, so not read out) from the start of the recording, so the first step does not shift the court.
+- Status rule used in this pass: Done when every criterion that emulation can prove passes and what is left is a device pass that STORY-122 owns; On review when a criterion of the story itself is a device, manual or designer item (084 screen reader, 087 device targets, 089 manual matrix, 110 golden baseline and the owner's look, 116 on-device precision, 119 iPad runs, 133 deviation and designer peek).
+

@@ -68,4 +68,23 @@ Visual checks done by QA and not automated (looked at decoded GIF frames): Arabi
 
 Open (not automated, kept visible): AC-S035-7 Half-court GIF golden (needs a designer baseline), AC-S025-2/3, AC-S026-1, AC-S028-2/3, AC-S032-4 and the soft warning of AC-S037-2 (not built, PM or designer rulings), real iPhone and iPad passes (STORY-122, STORY-125), the real browser prompt on leaving, HTTPS, Firefox and Edge, Telegram in-app browsers.
 
+## 4. Phase 1 presets, tablets, touch, keyboard, shell: QA pass 3 of 22.12.2026 (STORY-084, 085, 087, 089, 101, 102, 109..112, 115..120, 133, BUG-001)
+
+Added by QA in this pass (synthetic data only; IDs are the `AC-Sxxx-n` of `docs/03-qa-review.md`):
+
+| ID | Case | Kind | File |
+|---|---|---|---|
+| AC-S118-1 (BUG-001) | A step description ends above the keyboard however late it opens (at once, 700 ms, 1.5 s after the focus) on phone, tablet portrait and tablet landscape; closing the keyboard gives back the same court and leaves nothing scrolled (defect found and fixed) | E2E | `tests/e2e/touch.spec.ts` |
+| AC-S109-8 | The court does not move or resize when the first step is recorded, at seven viewports (defect found and fixed: a second toolbar row); the first step locks an open rail without moving the court | E2E | `tests/e2e/qaPresets.spec.ts` |
+| AC-S109-1, -2, -4 | 360x640 sheet: six cards reachable, 44 px, Esc; thumbnails follow the theme; the court I came from is byte-equal in storage after a cross-court preset and after Undo; twenty presets in a row then one Undo | E2E | `tests/e2e/qaPresets.spec.ts` |
+| AC-S111-5, -6, AC-S112-1, AC-S110-3 | Numbers, names and the GK badge survive all six presets; a Half preset is not overwritten by the first-entry placement; the mirror choice resets after a reload; Attack 5 with GK keeps the badge, one GK per side | E2E | `tests/e2e/qaPresets.spec.ts` |
+| AC-S110-5 | A pinned hash of the six approved layouts: any edit fails until the owner approves new drawings | U | `tests/unit/presets.test.ts` |
+| AC-S133-1 | On a short phone (360x640, 375x667, 320x568) the open sheet leaves a court of at least 270 x 125 px (220 x 120 at 320) and a piece can be dragged (defect found and fixed: a 34 x 19 px court); exact 60% from 800 px height | E2E | `tests/e2e/layout.spec.ts` |
+| AC-S117-1, AC-S085-1 | 44 px targets and no sideways scroll with the step editor open, the preset snackbar, Positions, Settings and the GIF dialog at five sizes; +40% text in the same states at 360 and 320 px | E2E | `tests/e2e/qaTouchStates.spec.ts` |
+| AC-S115-2 | A Positions drawer open in portrait comes back as a dialog and leaves no inert page when the wide layout takes over; a phone drawer survives landscape | E2E | `tests/e2e/qaRotate.spec.ts` |
+| AC-S116-2 | A system `pointercancel` in the middle of a finger drag puts the piece back and the next drag works | E2E | `tests/e2e/qaDevice.spec.ts` |
+| AC-S120-1, AC-S102-1, AC-S011-5 | Every write failing gives one warning in the whole visit; storage that throws on read starts the default board; hostile but well-typed stored values and 100,000-character names never reach the error screen | E2E | `tests/e2e/qaDevice.spec.ts` |
+
+Open (not automated, kept visible): AC-S084-4 VoiceOver and TalkBack pass; AC-S110-2 and -5 golden frames of the six presets in three themes (need a designer-approved baseline) and the owner's look at the three nudged positions; BD-12 drop precision, real finger and Pencil, rubber band and pinch (AC-S116); the real iOS keyboard, notch and home indicator, real Split View (STORY-122); M1 p75, frame rate and memory on real phones (STORY-087); the whole manual pass of STORY-089 and the iPad and iPhone runs of STORY-119; Firefox (no project in the config); the 260 ms glide of the pieces and the tablet-portrait three-column grid (DS items, not acceptance).
+
 ## Только вручную

@@ -917,8 +917,12 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Other: `lang="en"`, `dir="auto"` on the step and label fields, reduced motion (earlier tests), 200% text at 1280x720 and 390x844 keeps all tools reachable and nothing scrolls sideways, targets of 44 px (STORY-117).
 - Axe-core was not added: it is a large dependency for little gain over these structured checks; the structured role and name audit above replaces it (the owner can add axe later). NOT verified: VoiceOver on iOS and TalkBack (AC-S084-4's manual pass), real 200% text zoom in a browser, high-contrast mode. Tests: e2e `a11y.spec.ts`, unit `contrast.test.ts`.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S084-1 (keyboard-only flow, tab order, focus return, Esc), -2 (44 px scan, contrast pairs), -3 (not by colour alone), -5 (language, `dir=auto`, reduced motion, 200% text; NEW: +40% text also in the Positions sheet, preset snackbar, step editor and GIF dialog at 360 and 320 px). No defects.
+- Open: AC-S084-4 (VoiceOver on iOS and TalkBack pass, manual only; the automated live-region checks pass), high-contrast mode, real 200% zoom. Status stays On review for that one criterion.
+
 ### STORY-085 i18n framework with English
-Phase 1. PM P1. Status On review. Depends STORY-094.
+Phase 1. PM P1. Status Done. Depends STORY-094.
 AC: Given any UI text, then it comes from a message catalogue (no hard-coded strings); English is complete; layout survives 40% longer text.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
@@ -928,6 +932,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Longer text: e2e at 360 and 320 px with letter spacing of 0.2 em (about +40% width) shows no sideways scroll and no button text spilling out. This is a stand-in for a pseudo-locale: a real pseudo-locale would need a switch in production code, which the test-hook policy forbids.
 - The page boot text in `index.html` ("Loading the board…", the no-JavaScript message) is static HTML outside the catalogue because it shows before any script runs.
 - Verified in Chromium and WebKit (e2e), Node (unit).
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S085-1 (the AST scan of `src` finds no hard-coded string; the boot text of `index.html` is the documented exception; +40% text at 360 and 320 px in idle, review, Settings and, NEW, Positions, snackbar, step editor, GIF dialog), AC-S085-2 (default titles are text). Plural forms for Russian and Ukrainian belong to STORY-086. No defects. Done.
 
 ### STORY-086 Russian and Ukrainian
 Phase 2. PM P2. Status Backlog. Depends STORY-085.
@@ -941,6 +948,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Budgets (docs/03 section 9), enforced by tests: initial JS 200 KB gzip (`npm run size`, now 87.7 KB, unchanged check); drag-ready (a real drag moves a piece, measured from navigation start) at most 1.5 s on desktop (p75 of 4 runs, Chromium and WebKit) and at most 2.5 s p75 under a phone-class profile (4x CPU slowdown, Fast 4G with 150 ms latency, cache off; Chromium only); CLS at most 0.1 and TBT at most 200 ms (Chromium); no GIF worker or lazy chunk fetched on first load; the JS cost of one pointer move median at most 8 ms and p95 at most 16 ms; Settings open and theme switch at most 100 ms, Record, Stop and Play at most 200 ms to the next frame; a 100-step recording with 11 moves per step adds, merges, splits and undoes in under 200 ms and scrubs at under 4 ms per frame (unit).
 - The CLS test found a real defect: the static loading placeholder was in the flow and its replacement moved the page by 0.11. It is now fixed-position, so nothing shifts.
 - Tests: e2e `perf.spec.ts`, unit `perf.test.ts`. Headless numbers on a desktop; they guard against regressions and are not a device measurement. NOT verified: the Tier-1 iPhone 17 Pro and the Android reference phone (M1 p75 2.5 s, QA O-1 still to be named), frame rate while dragging on a phone (AC-PERF-6), memory (AC-PERF-10), playback frame rate (AC-PERF-9). Those are device checks for the owner (STORY-122). GIF timing is STORY-034/119.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: AC-PERF-1 (desktop 1.5 s on both engines, phone profile 2.5 s p75 on Chromium), -2 (CLS and TBT), -3 (no lazy chunk on first load), -5, -7; `npm run size` 88.5 KB gzip of 200. No defects. Not claimed: the M1 p75 on the iPhone 17 Pro and the Android reference phone, frame rate while dragging (AC-PERF-6), playback frame rate (AC-PERF-9), memory (AC-PERF-10). The story's own acceptance is a device measurement, so it stays On review (STORY-122).
 
 ### STORY-088 Offline after first load (M4)
 Phase 1. PM P2. Status On review (desktop emulation verified by QA; HTTPS device proof, real Safari, Firefox and Edge open). Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
@@ -979,6 +989,9 @@ Result of implementation and verification (developer, 22.12.2026, branch `feat/p
 - What emulation cannot show (never reported as verified): real touch and Pencil, the on-screen keyboard, iOS save and share sheets, Safari storage eviction, real memory and speed, real Safari version support of `FontFace` in Workers, VoiceOver and TalkBack, high contrast mode, OS dark mode with light chrome.
 - Recommended order for the owner's device pass (checklist for QA to run with the owner): 1) open the preview URL over HTTPS on the iPad and read the device probe; 2) STORY-122 pass in portrait, landscape and Split View; 3) STORY-119 ten exports with a stopwatch; 4) the same on the iPhone 17 Pro; 5) Safari, Chrome and Firefox on the desktop; 6) record device, OS, browser version, language and notes in STORY-122.
 - Status: the matrix and evidence are written and the AC's manual passes are NOT done, so the story stays open after review; QA ticks it only when the owner has recorded the device runs.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Checked: the matrix table matches what the test files really run (Chromium and WebKit, the viewports named, reduced motion, offline, goldens); nothing is claimed for a real device. The acceptance is a manual pass on every Tier-1 browser and device, which is not done: stays On review until the owner records the device runs (STORY-122). Firefox: no project in the Playwright config, not run (a cheap addition for the owner to confirm). No defects.
 
 ---
 
@@ -1049,7 +1062,7 @@ AC: Given the findings of STORY-082, then a documented, tested restore procedure
 # EPIC-014 Shell, states, later ideas
 
 ### STORY-101 Application shell and navigation
-Req section 5 DS. Phase 1-2. PM P1. Status On review. Depends STORY-001.
+Req section 5 DS. Phase 1-2. PM P1. Status Done. Depends STORY-001.
 AC: Given phone and desktop, then the shell holds Board, My tactics, Team, Profile and the gear as in DS 5; for guests the items needing login (My tactics, Team) are HIDDEN and only a Login button is shown (BD-21).
 Design: DS 5.
 
@@ -1058,14 +1071,20 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Board is the current page, marked by text and `aria-current="page"` and it is not a link (a link to the current page would reload it). It shows as a pill from 600 px and is read-only text for assistive technology below that, to protect the phone header. The gear is in the header (it also sits in the right rail on a phone in landscape).
 - Tests: unit `shell.test.ts` (navigation rules), e2e `shell-states.spec.ts` AC-S101-1 (landmarks; no My tactics, Team, Profile, Login, Admin text or button at three sizes; nav visibility by width). The designer's bottom tab bar and avatar menu belong to the library screens of phase 2.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S101-1 (landmarks, named navigation, Board as current page; a guest sees no My tactics, Team, Profile, Login or Admin at 1280, 820 and 390 px; the 600 px boundary). No defects. Done for phase 1; the bottom tab bar and avatar menu come with phase 2.
+
 ### STORY-102 Empty, loading, error and offline states
-Phase 1-2. PM P2. Status On review.
+Phase 1-2. PM P2. Status Done.
 AC: Given each list or screen, then loading, empty, error and offline states exist with text and a next action (DS 9).
 Design: DS 9.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Phase 1 scope (no login, no backend). Loading: a static "Loading the board…" in the HTML until the app starts (and a no-JavaScript message), out of the flow so it causes no layout shift; the board itself needs no network. Empty: a recording without steps says "No steps yet. Move a piece to record the first step." (one sentence, the next action). Error: an error boundary shows "Something went wrong", that the board and recording are kept on this device, a Reload button and a two-step "Start with a fresh board" (a second press, "Delete and start fresh", with the warning), with an icon and text, never red alone. Offline: a small chip in the header, "Offline. The board still works.", shown only while the browser is offline (DS 9.2); the board, recording, playback and GIF keep working (offline after first load is STORY-088). Storage blocked or full: the toast of STORY-011 and STORY-120. GIF failure and too-big: the existing dialog states with Try again.
 - Tests: e2e `shell-states.spec.ts` AC-S102-1 (loading placeholder, empty, offline chip online and offline, blocked storage); unit `shell.test.ts` (the boundary switches to its fallback; the fallback markup says what happened, what is kept and what to do). The boundary is not triggered end to end because that would need a test-only crash path. List screens (My tactics, Team gallery) and their loading, empty and error states come with phase 2.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S102-1 for phase 1: loading placeholder, empty state with the next action, offline chip online and offline, blocked and full storage (NEW: storage that throws on READ gives the default board; hostile but well-typed stored values and 100,000-character names never reach the error screen). The error screen is covered by unit tests only (a crash path would be a test hook). No defects. List screens come with phase 2. Done.
 
 ### STORY-103 Preset formations (superseded)
 Superseded by EPIC-015 (decision 18, 2026-12-21): presets are now planned, see STORY-109..114. ID kept, not reused.
@@ -1092,7 +1111,7 @@ Req I11. Phase Later. PM P3. Status Backlog. AC not written.
 Req A8 (rewritten), A20, docs/01 section 10.1h. The set of six presets is Decided by the owner and all behaviour is Decided = default (decision 19, OQ-P1..P12). Presets are not Reset: Reset = default formation.
 
 ### STORY-109 Preset picker and apply
-Req A8, OQ-P1..P5. Phase 1. PM P1. Status On review. Depends STORY-007, STORY-008 (no longer STORY-027; decision 22).
+Req A8, OQ-P1..P5. Phase 1. PM P1. Status Done. Depends STORY-007, STORY-008 (no longer STORY-027; decision 22).
 As a user I want to choose a ready starting layout in one tap so that I do not place 11 pieces by hand.
 AC:
 - Given the board (phone and desktop, EN), when I open the preset picker, then it lists Corner, Out, Start attack, Start defence, Attack 5 with GK, Defence against 5.
@@ -1111,6 +1130,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/presetSession.test.ts` (reducer), `tests/e2e/presets.spec.ts` (Chromium and WebKit): rail at 1280 and 1100 px, iPad portrait drawer (focus, Esc, Tab trap, scrim), phone portrait bottom sheet with 44 px targets, phone landscape drawer, apply and Undo, court switch and Undo, reload persistence, keyboard, recording interplay. `npm run check` and `npm run test:e2e` green.
 - Not done: AC-S109-5 (Reset after a preset): Reset does not exist yet (STORY-008), and there is no court switch control yet (STORY-006), so today a preset is the only way to change the court; the 260 ms glide of the pieces (they jump) and the three-column grid on a tablet in portrait (two columns everywhere). Emulation only: the manual iPad (portrait, landscape, Split View) and iPhone 17 Pro pass is the owner's, not done.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S109-1 (six cards, pills, theme-following thumbnails, NEW 360x640 sheet: all six reachable, 44 px, Esc), -2 (NEW: the stored layout of the court I came from is byte-equal after a cross-court preset, and the whole board after Undo), -3, -4 (NEW: twenty presets in a row, one Undo, no dialog), -5 (Reset returns the default), -6, -7 (rail and drawers at the widths named), -8 (NEW: the first step locks the open rail and the court does not move).
+- Defect found and FIXED: the first recorded step added a second toolbar row at 1280x720 and 1180x820, so the court jumped by 12 to 25 px (AC-S109-8 "layout shift 0"). The step count and the GIF length are now stacked in one block whose room is kept from the start of the recording. Regression test at seven viewports.
+- Observation, not fixed (design, not an AC): on iPad portrait (820x1180) the court is centred between the toolbar and the step list, so it moves by about 140 px when the step editor appears. The real iPad pass stays with STORY-122. The 260 ms glide and the three-column tablet grid stay undone (DS, not acceptance). Done.
+
 ### STORY-110 Six preset layouts
 Req A8, OQ-P2, P11. Phase 1. PM P1. Status On review. Depends STORY-109. The owner approves the final drawings (no open question).
 As the owner I want the six layouts to look like real futsal situations.
@@ -1125,8 +1149,12 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - BD-10 made measurable and tested in `tests/unit/presets.test.ts`: all pieces inside the court bounds (mirrored too); no two players closer than one piece diameter on a 344 x 480 and a 960 x 560 board area (the 360 px phone and the 1280 px desktop), computed through the real viewport and `pieceDiameter`; the ball centre lies outside every disc.
 - Three positions were nudged by at most 0.2 m to satisfy that rule (Corner taker 3910,110 to 3890,130 and ball 3970,30 to 3980,20; Out taker y -90 to -110). The owner approved the drawings, so these nudges need his look (listed in `sdlc/rules.md`). Golden frames per theme are not built (no visual golden infrastructure yet); the data tests cover the measurable part.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S110-1 (data, one court each), -3 (GK keeps the badge, one GK per side; NEW e2e), -4 (two separate presets), pairwise distance and bounds at 360 and 1280 px (unit). NEW: a pinned hash of all six layouts, so a quiet edit fails (the closest to AC-S110-5 that needs no designer).
+- Open: AC-S110-2 golden frames in the three themes and AC-S110-5 (the approved set as the golden baseline) need a designer-approved baseline that does not exist; the owner has not yet looked at the three positions nudged by up to 0.2 m (Corner taker and ball, Out taker). Presets are TypeScript data, not a "schema-validated file" (AC-S110-1 wording): validated by tests. Stays On review.
+
 ### STORY-111 Presets: recording, identity, squads
-Req A8, OQ-P6, P7. Phase 1. PM P1. Status On review. Depends STORY-109, STORY-022.
+Req A8, OQ-P6, P7. Phase 1. PM P1. Status Done. Depends STORY-109, STORY-022.
 AC:
 - Given recording is off, or on with no step yet, when I apply a preset, then it applies and (if recording) becomes the starting positions of the recording (first frame = layout at the first drag); no step is created; the Undo toast works until the first step exists (BD-09).
 - Given at least one step exists, then the Positions button is disabled with the title "Presets can only be used before the first step"; undoing the first step re-enables it.
@@ -1139,14 +1167,20 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Identity: presets change positions only; piece ids, numbers, GK badge and colours are not in the state a preset touches (tested). The squad part (phase 3) does not exist yet.
 - Tests: `tests/unit/presetSession.test.ts` (AC-S111-1..6 at reducer level) and the recording test in `tests/e2e/presets.spec.ts`, including playback frame 0. Note: the story text says the button is "disabled"; it is aria-disabled so that keyboard and touch users can still reach it and hear the reason.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S111-1 (becomes frame 0 of recording and playback, no step), -2 (locked with the reason, toast on tap), -3 (Undo of the first step re-enables), -4 (review and playback), -5 (NEW e2e: number, name and GK badge survive all six presets), -6 (NEW e2e: a Half preset is not overwritten by the first-entry placement after Full and back). No defects. Done.
+
 ### STORY-112 Mirror for Corner and Out
-Req A8, OQ-P8. Phase 1. PM P2. Status On review. Depends STORY-110.
+Req A8, OQ-P8. Phase 1. PM P2. Status Done. Depends STORY-110.
 AC: Given Corner or Out (both on the Half court only, N-10), then a Left/Right option switches the mirrored version (canonical y mirrored); Side 1 attacks the top goal; the choice is kept for the session. The other presets have no option.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - `mirrorLayout` (`src/core/presets.ts`): canonical y becomes 2000 - y, x unchanged, applied only to Corner and Out. Property-style unit tests: an involution, stays inside the Half bounds (they are symmetric about y = 1000), other presets have no option. Reducer: `applyPreset` takes the flag and Undo returns the previous positions exactly.
 - UI: a Left/Right radio group at the top of the menu (arrow keys move and select, roving tab index); the thumbnails of Corner and Out update at once. The choice lives in the page session only (a reload resets it to Left), as the story says. Left is the layout as drawn in the DS (canonical y small on the screen's left).
 - Implemented together with the picker (same component); tests in `tests/e2e/presets.spec.ts`.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S112-1 (mirror of canonical y, only Corner and Out, arrows; NEW: the choice survives other presets and resets to Left after a reload), -2 (Undo restores exactly). No defects. Done.
 
 ### STORY-113 Custom team presets (v1)
 Req A20, OQ-P10. Phase v1. PM P3. Status Backlog. Depends STORY-109, STORY-051.
@@ -1163,7 +1197,7 @@ AC: Given I started a recording from a preset, then the Save dialog suggests the
 Req H7, H8, OQ-I1..I5. The owner requires good quality on iPad. These are non-functional stories: they apply to the screens built in the other epics and are checked on a recent and an older iPad (Safari), portrait and landscape.
 
 ### STORY-115 iPad layout, rotation, Split View
-Req H7, OQ-I4. Phase 1. PM P1. Status On review. Depends STORY-005, STORY-101.
+Req H7, OQ-I4. Phase 1. PM P1. Status Done. Depends STORY-005, STORY-101.
 AC:
 - Given an iPad in portrait and landscape, then the board, step list, settings and My tactics use the extra space (BD-11: the court is at least 90% of the container width at 768 and 1024 px; breakpoints from the designer's tokens); rotating keeps the court, positions, recording and open dialogs.
 - Given Split View or Slide Over down to 320 px width, then nothing is clipped and no horizontal scroll appears.
@@ -1176,6 +1210,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - The bottom sheet (STORY-133) is done in the same commit, see its result.
 - Tests: e2e `layout.spec.ts` AC-S115-1..3, unit `viewport.test.ts` (rotation rule). Verified in Chromium and WebKit with resized viewports. NOT verified: a real iPad in Safari (real Split View, rotation animation, URL bar, notch and rounded corners). Real-device checks stay open for the owner (STORY-122).
 - Assumed (rules.md): BD-11 (90% of the width) wins over DS 10.1's "vertical court" on an iPad in portrait, which cannot reach 90%.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: AC-S115-1 (court at least 90% of its container at eight iPad sizes), -2 (rotation keeps court, positions, recording, typed text, paused time; NEW: a Positions drawer open in portrait comes back as a dialog and leaves no inert page when the wide layout takes over, and a phone drawer survives landscape), -3 (320 to 678 px, no scroll, 44 px). No defects. Not claimed: a real iPad (real Split View, rotation animation, URL bar, notch; STORY-122). Done.
 
 ### STORY-133 Phone step panel as a bottom sheet
 Req H7, DS 7.2. Phase 1. PM P2. Status On review. Depends STORY-115, STORY-028. Tied to STORY-115: implement within it if feasible, otherwise right after it.
@@ -1190,6 +1227,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - On a phone in portrait (width up to 599 px) the step panel is a bottom sheet: a 112 px peek (grip handle button "Show steps", the active step row) that expands to 60% of the viewport height ("Hide steps"); `aria-expanded`, `aria-controls`, the section is named "Steps". Escape collapses it wherever focus is (also when Safari did not focus the button; a modal dialog takes Escape first). Reduced motion: no transition. No horizontal scroll at 320 px; the handle is 44 px.
 - The sheet is in the page flow under the board, not floating over it, so the board shrinks above it and no piece can be under it (checked at 390x844: board and all pieces end above the sheet top). Collapsing it on a touch of the board was tried and removed: the board jumped under the finger.
 - Tests: e2e `layout.spec.ts` AC-S133-1 at 360x640, 402x874, 390x844 (drag with the sheet open), 320x568 and under reduced motion; verified in Chromium and WebKit. The designer's peek content was not delivered; the peek shows the handle and the active step. Real-phone check stays with the owner.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S133-1 (112 px peek, handle, name, `aria-expanded`, Escape, no horizontal scroll to 320 px, 44 px handle, reduced motion, the board never under the sheet at 390x844).
+- Defect found and FIXED: at 360x640 (a viewport named in the AC) the header is 207 px tall, so a 60% sheet left a 34 x 19 px court. The open sheet now gives way (the court keeps at least 150 px of height) and scrolls inside. Tests: court at least 270 x 125 px at 360x640 and 375x667, 220 x 120 at 320x568 (the header alone is 270 px there), a piece can be dragged. This differs from the AC's "60% of the viewport height" on short phones only (402x874 still opens to exactly 60%); the existing test now expects the exact 60% from 800 px height up.
+- Open: the designer's peek content and handle (not delivered, PM-confirmed plain panel), the owner or designer to confirm the deviation on short phones or to shrink the header on a phone (a STORY-005 matter), real phone check. Stays On review.
 
 ### STORY-116 Touch and Apple Pencil dragging
 Req H7, OQ-I2. Phase 1. PM P1. Status On review. Depends STORY-003.
@@ -1206,8 +1248,12 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Palm: a touch while a Pencil is down is ignored (it neither cancels the Pencil drag nor moves another piece); a second finger during a finger drag still cancels it.
 - Tests: unit `gesture.test.ts` (thresholds, lift offset); e2e `touch.spec.ts` AC-S116-1..3 with synthetic pointer events of type touch and pen in Chromium and WebKit. NOT verified: a real finger or Pencil, iOS rubber band, pinch, double-tap zoom, edge back-swipe, the on-device drop precision (BD-12). Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation (synthetic touch and pen pointer events): AC-S116-1 (same path, 6 px start threshold, 12 px or 1.5% move threshold), -2 (`touch-action: none`, no overscroll, a drag leaving the page edge is not cancelled; NEW: a system `pointercancel` mid-drag puts the piece back and the next drag works), -3 (Pencil exact, finger lift offset 0, grab offset kept). No defects.
+- Open (device only): BD-12 drop precision on the Tier-1 iPad, a real finger and Pencil, rubber band, pinch, double-tap zoom, edge back-swipe; the finger lift offset stays 0 until the owner has tried it. Stays On review for the device part of its own acceptance (STORY-122).
+
 ### STORY-117 Touch targets, no hover, safe areas
-Req H7. Phase 1. PM P1. Status On review. Depends STORY-101, STORY-013.
+Req H7. Phase 1. PM P1. Status Done. Depends STORY-101, STORY-013.
 AC:
 - Given any control on iPad, then its touch target is at least 44 px and nothing is reachable by hover only (tooltips have a touch alternative, DS 10).
 - Given safe-area insets (rounded corners, home indicator), then no control is covered or clipped in portrait and landscape.
@@ -1218,14 +1264,22 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Safe areas: `viewport-fit=cover` was already set; the insets are CSS variables (`--safe-top` and so on) read by the page padding, the Settings panel and sheet, the Positions drawer and sheet, the label sheet, the toast, the Undo snackbar and the update bar. The test overrides the variables (24, 30, 34, 30 px) and checks that nothing on screen enters the left and right insets, the bottom of the page and the bottom of the scrolled Settings keep the 34 px, and the top controls start below the top inset, in portrait, landscape and phone.
 - Tests: e2e `touch.spec.ts` AC-S117-1, AC-S117-2 (Chromium and WebKit). NOT verified: a real notch, rounded corners and home indicator, real hover-less behaviour. Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S117-1 (44 px scan in idle, editor, recording, review, playback at four sizes; NEW: also with the step editor open, a preset snackbar, the Positions menu, Settings and the GIF dialog at 360, 390, 844x390, 820 and 1180; piece hit areas; hover styles only under `(hover: hover)`; every explanatory title also shown on tap), -2 (safe-area variables in portrait, landscape and phone). No defects. Not claimed: a real notch, rounded corners and home indicator (STORY-122). Done.
+
 ### STORY-118 Keyboard when editing labels and descriptions
-Req H7. Phase 1-2. PM P2. Status On review. Depends STORY-009, STORY-028.
+Req H7. Phase 1-2. PM P2. Status Done. Depends STORY-009, STORY-028.
 AC: Given the on-screen keyboard opens for a label, step title or description, then the field stays visible and not covered, the court remains usable, and with a hardware keyboard Enter confirms and Esc cancels; closing the keyboard restores the layout without a jump.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - `useKeyboardInset` reads `visualViewport`: the covered height is published as `--kb` and `data-keyboard="open"` on the root when it is at least 120 px and the page is not pinch-zoomed (a URL bar or a zoom is not a keyboard). The page bottom padding, the toast, the snackbar, Settings, Positions and the label editor sheet all sit above `--kb`; with the keyboard open the label editor docks as a sheet above it on any width. A focused field is scrolled to the middle after 300 ms. Closing the keyboard sets `--kb` back to 0 and the board returns to the same place (checked as a fraction of the board). Fields are 16 px (Safari does not zoom in); the step fields and the label fields are `dir="auto"` (right-to-left text).
 - Hardware keyboard: in the label editor Enter confirms and Escape cancels (earlier); in the step title Enter confirms and Escape restores what the field held on focus; in the step description Ctrl or Cmd plus Enter confirms (a plain Enter is a line break) and Escape restores it.
 - Tests: e2e `touch.spec.ts` AC-S118-1 with a fake `visualViewport` injected by the test (headless browsers have no keyboard) on a phone and a tablet; the real keyboard is NOT verified: iOS panning of the visual viewport, Scribble and the real height are device checks. Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S118-1 (label editor docks above the keyboard on phone and tablet and the layout comes back; the step title and description stay above the keyboard; a URL-bar shrink and pinch zoom are not a keyboard; Enter and Escape with a hardware keyboard; fields at 16 px).
+- BUG-001 root cause found and FIXED (it was not the timer alone): the expanded phone sheet kept 60% of the whole screen, so with the keyboard open it overflowed its box and its last rows were under the keyboard, and the one-off `scrollIntoView` 300 ms after focus ran before the keyboard opened. Now (a) with the keyboard open the sheet is 60% of what is left and scrolls inside, (b) a focused field is re-measured on every `visualViewport` resize and scroll, on focus and when a size transition ends, and scrolled only if it is not fully above the keyboard; no timer (`config.keyboard.scrollIntoViewDelayMs` removed, `fieldClearancePx` added). The old strict test is unchanged and green; NEW: 18 cases (phone, tablet portrait and landscape; the keyboard opens at once, 700 ms and 1.5 s after the focus; closing it gives back the same court and leaves nothing scrolled). The new cases fail on the old code (phone, 700 ms and 1.5 s).
+- Not claimed: the real iOS keyboard (visual viewport panning, Scribble, real heights; STORY-122). Done.
 
 ### STORY-119 GIF on iPad Safari
 Req H7. Phase 1. PM P0. Status On review (emulation checks done; real iPad run open for the owner). Depends STORY-035, STORY-036.
@@ -1242,14 +1296,21 @@ Result of implementation and verification (developer, 22.12.2026, branch `feat/p
 - Code change: a share that fails for a reason other than the user closing the sheet (AbortError) now shows "Sharing did not work on this device. Use Save GIF instead." (`gif.shareFailed`), with the Save link still there; it was silent before.
 - Open for the owner (real devices, no result is claimed): the spike on the Tier-1 10.5-inch iPad and the iPhone 17 Pro (30 steps, 10 consecutive exports, time and size with a stopwatch, STORY-034 and STORY-125); that "Save GIF" really offers Files or Photos on iPadOS (the iOS save sheet cannot be driven in a browser emulation); that `FontFace` in a module Worker works in that Safari (if not, the caption falls back to the system font, nothing fails); module Worker start and `OffscreenCanvas` 2D on that iPadOS (otherwise the main-thread path runs, tested above only on desktop); real memory pressure with other tabs open; Split View and Slide Over during an export.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: AC-S119-1 (ten consecutive 30-step exports without a reload, each under the 20 s of STORY-034, Workers closed), -2 (the longest GIF, 39 steps, 59.0 s, 430 frames), the download and share path (anchor with `download` and a `blob:` URL; `navigator.share` with a `tactic.gif` file where `canShare` accepts files; a failed share says so), the no-hang path (stuck Worker dropped after 4 s, main-thread path at full quality, the dialog keeps painting), a forced failure shows the message and Try again. No defects, and no quality fallback exists or was added.
+- Not claimed (device only, the story's own acceptance): the ten exports with a stopwatch on the Tier-1 10.5-inch iPad and once on the iPhone 17 Pro, saving to Files or Photos, `FontFace` and module Worker in that Safari, real memory, Split View during an export (STORY-122, STORY-125). Stays On review.
+
 ### STORY-120 Safari storage limits and clearing
-Req H8, OQ-I5. Phase 1. PM P2. Status On review. Depends STORY-011.
+Req H8, OQ-I5. Phase 1. PM P2. Status Done. Depends STORY-011.
 AC: Given the storage quota or browser cleanup is hit, then the app works, shows once that unsaved work may be cleared, and loses nothing logged-in. Pass = the warning appears once under an injected quota-exceeded error and the app keeps working (BD-15); QA records the real Safari limits on the Tier-1 iPad as a note.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - A quota error is told apart from blocked storage (`SaveResult`, `isQuotaError`: QuotaExceededError, code 22, Firefox names). The board keeps working. The warning appears once per page load, as a toast: "This browser has no room left to keep your board. It still works, but unsaved work may be cleared when you leave." (blocked storage keeps its own text). A settings change that cannot be stored still applies for the session. Settings has a quiet "This device" note: the board and settings live in this browser only and a browser can clear them, for example Safari after a week without a visit. Logged-in data does not exist yet, so "loses nothing logged-in" is for phase 2.
 - Tests: unit `persist.test.ts` (error classification across engines); e2e `touch.spec.ts` AC-S120-1 (injected quota error: one toast, drag, record and a second step still work, no second toast), unsettable settings, the note. The injected-error pass criterion of BD-15 is met.
 - QA note for the owner: record the real Safari limits on the Tier-1 iPad (`navigator.storage.estimate()`, the seven-day eviction) as information. Whether to request persistent storage (`navigator.storage.persist()`) or to hint "add to Home Screen" is left open: it can prompt in some browsers, so it is not built (OQ-I3, STORY-121).
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S120-1 (an injected quota error: one warning, the app keeps working, no second warning; settings that cannot be stored still apply; NEW: every write failing at once (board and settings) gives exactly one warning in the visit, with no other storage message; the device note in Settings). No defects. The real Safari limits on the iPad are an information note for the owner (`navigator.storage.estimate()`, seven-day eviction), not a pass or fail. Done.
 
 ### STORY-121 Add to Home Screen (v1)
 Req H8, OQ-I3. Phase v1. PM P3. Status Backlog. Depends STORY-088.
@@ -1339,13 +1400,14 @@ AC:
 # Bugs found outside a task
 
 ### BUG-001 Step description ends 6 px behind the on-screen keyboard when the keyboard opens late
-Found by QA on 22.12.2026 while checking why `AC-S118-1 a step description stays above the keyboard` (`tests/e2e/touch.spec.ts`) fails under load. Related story: STORY-118 (not in this QA pass). Status Backlog. Severity: low (6 px, emulated).
+Found by QA on 22.12.2026 while checking why `AC-S118-1 a step description stays above the keyboard` (`tests/e2e/touch.spec.ts`) fails under load. Related story: STORY-118 (not in this QA pass). Status Done (fixed 22.12.2026). Severity: low (6 px, emulated).
 - Where seen: Playwright Chromium and WebKit, 390 x 844 phone viewport, the fake `visualViewport` keyboard of that test. No real device.
 - Steps: record one step, expand the step sheet, focus the description field, wait 700 ms, then open the (fake) keyboard at 340 px.
 - Actual (fact, repeatable every time): the field's bottom edge is at 510 px; the keyboard top is at 504 px, so the last 6 px of the field are covered.
 - Expected: the field is fully above the keyboard (bottom at most 505, as the existing test asserts).
 - Fact: `useKeyboardInset` calls `scrollIntoView({ block: 'center' })` once, 300 ms after focus, only if the keyboard is already open. When the keyboard opens later (as the test does under CPU load, where the 300 ms pass first) nothing scrolls. Hypothesis, not verified: scrolling on open as well is not enough, because a probe that did call `scrollIntoView` after the keyboard opened still left the field at 510; the step panel then overflows its `.workspace` box (scrollHeight 506 against a client height of 324, no scrolling there), so the fix is probably in the CSS of the sheet with the keyboard open, not in the scroll call. On a real phone the keyboard animation is about 250 to 350 ms, so a late open is plausible.
 - The existing test is therefore load-sensitive (failed 7 of 8 repeated parallel WebKit runs on the unchanged tree, passes when run alone); it is NOT changed or weakened.
+- Fix and verdict (qa-tester, 22.12.2026): the hypothesis was right. With the keyboard open the expanded sheet (60% of the screen) overflowed its box, so a one-off `scrollIntoView` could not help. Now the open sheet is 60% of the space above the keyboard and scrolls inside, and the focused field is re-measured on every `visualViewport` resize and scroll, on focus and at the end of a size transition (no timer). The original test is unchanged and strict; 18 new cases (three viewports, keyboard opening at once, after 700 ms and after 1.5 s, and closing it without a jump) pass on Chromium and WebKit; the late-open cases fail on the old code. Real keyboard: STORY-122.
 
 # Templates
 

@@ -53,3 +53,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-029 QA: a refused drop (101st step) puts the piece back where it was recorded
 2026-12-22 STORY-028 QA: step descriptions keep their line breaks (Enter, paste), regression tests added
 2026-12-22 STORY-013, 019, 022..037, 088 QA pass 2: GIF decode, worst-case size, cancel, stuck Worker, update path; 11 Done, 7 stay On review (025, 026, 028, 032, 035, 037, 088), 034 unchanged
+2026-12-22 STORY-118, BUG-001 QA: the step field stays above the keyboard however late it opens; sheet shrinks with the keyboard, re-measure on visualViewport changes
+2026-12-22 STORY-109 QA: the first recorded step no longer adds a toolbar row and shifts the court
+2026-12-22 STORY-133 QA: an open step sheet on a short phone leaves a court a thumb can use (was 34 x 19 px at 360x640)
+2026-12-22 STORY-084..133 QA pass 3: 10 Done (085, 101, 102, 109, 111, 112, 115, 117, 118, 120), 7 stay On review (084, 087, 089, 110, 116, 119, 133), BUG-001 Done
