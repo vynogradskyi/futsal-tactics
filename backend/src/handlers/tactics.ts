@@ -38,11 +38,13 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
     if (!can(coreActor(ctx.actor), 'tactic.create', teamContext(f))) return err('not_found');
-    const all = await tx.query(paths.tactics(teamId));
-    // The team cap counts SHARED tactics only: other people's drafts are private, so they must not show through a quota error.
-    // Drafts count against their author's own cap (below). A shared save meets the team cap; a draft does not.
-    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', all.filter((d) => d.data['visibility'] === 'team').length)) return err('quota');
-    if (!withinQuota('tacticsPerAuthor', all.filter((d) => d.data['authorUid'] === ctx.uid).length)) return err('quota');
+    // Two equality queries instead of a read of the whole collection (equality only: no composite index in the live Firestore, and
+    // other people's drafts are never read). The team cap counts SHARED tactics only: other people's drafts are private, so they must
+    // not show through a quota error. Drafts count against their author's own cap. A shared save meets the team cap; a draft does not.
+    const shared = input.visibility === 'team' ? await tx.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] }) : [];
+    const mine = await tx.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: ctx.uid }] });
+    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', shared.length)) return err('quota');
+    if (!withinQuota('tacticsPerAuthor', mine.length)) return err('quota');
     const now = ctx.clock.now();
     const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content };
     await tx.set(paths.tactic(teamId, id), toDoc(doc));
@@ -67,8 +69,8 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     if (cur!.version !== body.expectedVersion) return err('invalid');
     // A draft shared with the team now meets the team cap (shared tactics only, as in save).
     if (cur!.visibility !== 'team' && input.visibility === 'team') {
-      const all = await tx.query(paths.tactics(teamId));
-      if (!withinQuota('tacticsPerTeam', all.filter((d) => d.data['visibility'] === 'team').length)) return err('quota');
+      const shared = await tx.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] });
+      if (!withinQuota('tacticsPerTeam', shared.length)) return err('quota');
     }
     const doc: TacticDoc = { ...cur!, title: input.title, tags: input.tags, visibility: input.visibility, stepCount: input.content.steps.length, version: cur!.version + 1, updatedAt: ctx.clock.now(), content: input.content };
     await tx.set(paths.tactic(teamId, cur!.id), toDoc(doc));
@@ -125,7 +127,15 @@ export async function tacticsList(ctx: UserCtx, req: Req): Promise<Result<unknow
   if (!can(coreActor(ctx.actor), 'content.count', teamContext(f))) return err('not_found');
   const tag = q.tag === undefined ? undefined : normalizeTags([q.tag])[0];
   const needle = q.q?.trim().toLowerCase();
-  const docs = (await ctx.store.query(paths.tactics(teamId), { orderBy: { field: 'updatedAt', dir: 'desc' } })).map((d) => d.data as unknown as TacticDoc);
+  // What this person may read is the shared tactics plus his own drafts: two equality queries (the same two the client listeners use), so
+  // other people's drafts are never read, and no composite index is needed. `can` below still decides every document.
+  const [shared, own] = await Promise.all([
+    ctx.store.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] }),
+    ctx.store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: ctx.uid }] }),
+  ]);
+  const byId = new Map<string, TacticDoc>();
+  for (const d of [...shared, ...own]) byId.set(d.id, d.data as unknown as TacticDoc);
+  const docs = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
   const list = docs
     .filter((t) => can(coreActor(ctx.actor), 'tactic.read', readCtx(f, t)))
     .filter((t) => q.visibility === undefined || t.visibility === q.visibility)

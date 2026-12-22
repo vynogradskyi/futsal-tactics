@@ -139,6 +139,9 @@ if (problems.length) {
   process.exit(1);
 }
 
+// The language-neutral contract (generated in this repository by `npm run contract:export`).
+files.set('docs/futsal-contract.json', readFileSync(join(root, 'docs/contract/contract.json'), 'utf8'));
+
 // ---- Firestore Rules block ------------------------------------------------------------------------------------------
 const rules = readFileSync(join(root, 'backend/firestore.rules'), 'utf8');
 const startMark = '    // ---- identity and gate';
