@@ -39,8 +39,8 @@ export const PRESETS: readonly Preset[] = [
     id: 'corner', view: 'half', mirrorable: true,
     layout: layoutOf(
       // The taker (5) stands behind the ball on the diagonal through the ball and the corner point (4000, 0), in the
-      // out-of-play margin, ready to kick. The ball (3985, 15) lies on that diagonal inside the corner arc.
-      [P(2300, 1000), P(3380, 960), P(3620, 1380), P(3660, 580), P(4090, -90)],
+      // out-of-play margin, ready to kick, 125 cm behind the ball. The ball (3985, 15) lies on that diagonal inside the corner arc.
+      [P(2300, 1000), P(3380, 960), P(3620, 1380), P(3660, 580), P(4110, -110)],
       [P(3910, 1000), P(3840, 680), P(3840, 1320), P(3520, 760), P(3520, 1180)],
       P(3985, 15),
     ),
@@ -64,8 +64,8 @@ export const PRESETS: readonly Preset[] = [
   {
     id: 'startDefence', view: 'full', mirrorable: false,
     layout: layoutOf(
-      [P(120, 1000), P(840, 1000), P(1360, 560), P(1360, 1440), P(1800, 1000)],
-      [P(3880, 1000), P(3040, 1000), P(2520, 520), P(2520, 1480), P(2190, 1000)],
+      [P(120, 1000), P(840, 1000), P(1360, 560), P(1360, 1440), P(1700, 1000)],
+      [P(3880, 1000), P(3040, 1000), P(2520, 520), P(2520, 1480), P(2280, 1000)],
       P(1990, 1000),
     ),
   },

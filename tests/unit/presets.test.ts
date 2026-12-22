@@ -5,7 +5,7 @@ import { mirrorLayout, PRESETS, presetById, presetLayout } from '@/core/presets'
 import type { PieceId, ViewKind } from '@/core/types';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 
-const PINNED_HASH = -1276214298;
+const PINNED_HASH = 998505545;
 const PLAYERS = PIECE_IDS.filter((id) => id !== 'ball');
 
 /** Drawn board areas of the two reference widths (AC-S110-2): a phone at 360 px and a desktop at 1280 px wide. */
@@ -20,13 +20,6 @@ const IPAD_AREAS: readonly { readonly name: string; readonly w: number; readonly
 ];
 /** The only two intended ball-on-a-disc cases: the ball is with the goalkeeper (DS 8.17). */
 const BALL_WITH_GK: ReadonlySet<string> = new Set(['attack5:s1-gk', 'defence5:s2-gk']);
-/**
- * Known open items, not intended and out of scope of the overlap fix (the presets are approved as drawn): on a 360 px
- * phone the Corner taker's disc touches the ball disc by about 1 px (27.7 px apart, 28.8 needed), and in Start defence
- * the ball (at the Side 2 pivot) is 21 px from that pivot and 21 px from the Side 1 pivot. Needs a new owner approval.
- */
-const KNOWN_OPEN: ReadonlySet<string> = new Set(['corner:s1-4@360 px phone', 'startDefence:s1-4@360 px phone', 'startDefence:s2-4@360 px phone']);
-
 describe('preset data (AC-S110-1)', () => {
   it('has exactly the six presets, each on the court the owner decided', () => {
     expect(PRESETS.map((p) => [p.id, p.view])).toEqual([
@@ -91,7 +84,7 @@ describe('preset data (AC-S110-1)', () => {
           const d = pieceDiameter(Math.min(vp.width, vp.height));
           const ball = vp.toScreen(l.ball);
           for (const id of PLAYERS) {
-            if (BALL_WITH_GK.has(`${p.id}:${id}`) || KNOWN_OPEN.has(`${p.id}:${id}@${area.name}`)) continue;
+            if (BALL_WITH_GK.has(`${p.id}:${id}`)) continue;
             const a = vp.toScreen(l[id]);
             expect(Math.hypot(a.x - ball.x, a.y - ball.y), `${p.id}${mirrored ? ' mirrored' : ''} ball-${id} at ${area.name}`).toBeGreaterThanOrEqual(d / 2 + (d * config.piece.ballRatio) / 2);
           }

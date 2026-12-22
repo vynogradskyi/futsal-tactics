@@ -325,9 +325,13 @@ test.describe('preset overlaps: the ball never sits on a disc', () => {
     { name: 'Out taker', id: 'out', piece: 's1-3' },
     { name: 'Out taker, Right', id: 'out', piece: 's1-3', mirrored: true },
     { name: 'Start attack goalkeeper', id: 'startAttack', piece: 's1-gk' },
+    { name: 'Corner taker', id: 'corner', piece: 's1-4' },
+    { name: 'Corner taker, Right', id: 'corner', piece: 's1-4', mirrored: true },
+    { name: 'Start defence Side 1 pivot', id: 'startDefence', piece: 's1-4' },
+    { name: 'Start defence Side 2 pivot', id: 'startDefence', piece: 's2-4' },
   ];
 
-  test('desktop 1280x720: the Out taker and the Start attack goalkeeper are clear of the ball', async ({ page }) => {
+  test('desktop 1280x720: the Out and Corner takers, the Start attack goalkeeper and the Start defence pivots are clear of the ball', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('board')).toBeVisible();
     for (const c of CASES) {
@@ -339,7 +343,7 @@ test.describe('preset overlaps: the ball never sits on a disc', () => {
     }
   });
 
-  test('phone 360x740: the Out taker and the Start attack goalkeeper are clear of the ball', async ({ page }) => {
+  test('phone 360x740: the Out and Corner takers, the Start attack goalkeeper and the Start defence pivots are clear of the ball', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/');
     await expect(page.getByTestId('board')).toBeVisible();

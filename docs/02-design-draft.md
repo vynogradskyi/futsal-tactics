@@ -1368,14 +1368,14 @@ Six built-in layouts put all 11 pieces (both sides and the ball) into a ready se
 
 | Preset | Side 1 (x,y) | Side 2 (x,y) | Ball |
 |---|---|---|---|
-| Corner | GK (230,100), 2 (338,96), 3 (362,138), 4 (366,58), 5 (409,-9) | GK (391,100), 2 (384,68), 3 (384,132), 4 (352,76), 5 (352,118) | (398.5,1.5) |
+| Corner | GK (230,100), 2 (338,96), 3 (362,138), 4 (366,58), 5 (411,-11) | GK (391,100), 2 (384,68), 3 (384,132), 4 (352,76), 5 (352,118) | (398.5,1.5) |
 | Out (kick-in) | GK (230,100), 2 (272,58), 3 (318,40), 4 (285,-6), 5 (352,98) | GK (391,100), 2 (330,58), 3 (355,140), 4 (288,72), 5 (336,110) | (300,1) |
 | Start attack | GK (14,100), 2 (80,100), 3 (130,40), 4 (130,160), 5 (176,100) | GK (388,100), 2 (316,100), 3 (262,62), 4 (262,138), 5 (230,100) | (44,100) |
-| Start defence | GK (12,100), 2 (84,100), 3 (136,56), 4 (136,144), 5 (180,100) | GK (388,100), 2 (304,100), 3 (252,52), 4 (252,148), 5 (219,100) | (199,100) |
+| Start defence | GK (12,100), 2 (84,100), 3 (136,56), 4 (136,144), 5 (170,100) | GK (388,100), 2 (304,100), 3 (252,52), 4 (252,148), 5 (228,100) | (199,100) |
 | Attack 5 with GK | GK (300,132), 2 (300,68), 3 (352,38), 4 (352,162), 5 (360,100) | GK (391,100), 2 (366,68), 3 (366,132), 4 (334,78), 5 (334,122) | (314,128) |
 | Defence against 5 | GK (12,100), 2 (44,62), 3 (44,138), 4 (84,72), 5 (84,128) | GK (178,134), 2 (178,66), 3 (130,36), 4 (130,164), 5 (136,100) | (160,144) |
 
-Corner taker (fix after owner report): the taker (409,-9) is behind the ball (398.5,1.5) on the diagonal through the ball and the corner point (400,0), about 15 units (1.5 m) from the ball; with the Half margins (3.6) the disc is partly cut by the view edge on a phone (about a third), whole-ish on larger screens; the Right option mirrors y. Pieces outside the court lines are allowed (3.4, docs/01 A4).
+Corner taker (fix after owner report): the taker (411,-11) is behind the ball (398.5,1.5) on the diagonal through the ball and the corner point (400,0), about 12.5 units (1.25 m) from the ball; with the Half margins (3.6) the disc is partly cut by the view edge on a phone (about a third), whole-ish on larger screens; the Right option mirrors y. Pieces outside the court lines are allowed (3.4, docs/01 A4).
 
 Ball rule: the ball sits on the corner arc (Corner), on the touchline (Out), at the goalkeeper's feet (Start attack, Defence against 5 with the flying goalkeeper's side), at the center circle (Start defence) or at the flying goalkeeper (Attack 5). Rules checked in the prototype for every preset: 11 pieces, every center inside its court bounds (3.4), field pieces at least 30 units apart on the Full court so that 64 px pieces do not overlap, the ball never under a piece. Marking pairs in the Half court are close on purpose.
 
