@@ -1,15 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DocData, Store } from '../../backend/src/store/Store';
+import type { StoreHarness } from '../support/api';
 
 /**
  * The shared Store contract suite. `MemoryStore` runs it in `npm test` (tests/backend/memoryStore.test.ts); the
  * Firestore-backed store runs the same suite against the local emulator (slice 4, `*.emu.test.ts`). The factory returns an
  * EMPTY store for each test; `cleanup` (optional) releases it.
  */
-export interface StoreHarness {
-  readonly store: Store;
-  cleanup?(): Promise<void>;
-}
+export type { StoreHarness };
 
 const BASE = 'apps/futsal/teams';
 
@@ -72,6 +70,7 @@ export function describeStore(name: string, factory: () => Promise<StoreHarness>
         await expect(s.set(`${BASE}/t1`, { a: undefined } as unknown as DocData)).rejects.toMatchObject({ code: 'invalid' });
         await expect(s.set(`${BASE}/t1`, { a: Number.NaN })).rejects.toMatchObject({ code: 'invalid' });
         await expect(s.set(`${BASE}/t1`, { a: new Date(0) } as unknown as DocData)).rejects.toMatchObject({ code: 'invalid' });
+        await expect(s.set(`${BASE}/t1`, { a: [[1], [2]] })).rejects.toMatchObject({ code: 'invalid' }); // an array inside an array
         await expect(s.set(BASE, { a: 1 })).rejects.toMatchObject({ code: 'invalid' }); // a collection path
         await expect(s.get(`${BASE}//t1`)).rejects.toMatchObject({ code: 'invalid' });
         await expect(s.get('')).rejects.toMatchObject({ code: 'invalid' });
@@ -121,6 +120,34 @@ export function describeStore(name: string, factory: () => Promise<StoreHarness>
         expect(ids(await s.query(col, { orderBy: { field: 'joinedAt', dir: 'desc' } }))).toEqual(['u_c', 'u_b', 'u_a']);
         expect(ids(await s.query(col, { orderBy: { field: 'joinedAt' }, limit: 2 }))).toEqual(['u_a', 'u_b']);
         expect(ids(await s.query(col, { limit: 0 }))).toEqual([]);
+      });
+    });
+
+    describe('query edge cases (Firestore semantics)', () => {
+      it('orderBy leaves out documents without the field; ties break by id in the same direction', async () => {
+        const s = await make();
+        const col = `${BASE}/t1/members`;
+        await s.set(`${col}/u_a`, { n: 1 });
+        await s.set(`${col}/u_b`, { n: 1 });
+        await s.set(`${col}/u_c`, { other: true });
+        await s.set(`${col}/u_d`, { n: 0 });
+        const ids = (r: readonly { id: string }[]): string[] => r.map((d) => d.id);
+        expect(ids(await s.query(col, { orderBy: { field: 'n' } }))).toEqual(['u_d', 'u_a', 'u_b']);
+        expect(ids(await s.query(col, { orderBy: { field: 'n', dir: 'desc' } }))).toEqual(['u_b', 'u_a', 'u_d']);
+        expect(ids(await s.query(col))).toEqual(['u_a', 'u_b', 'u_c', 'u_d']);
+      });
+
+      it('a range filter never matches a value of another type; != and == need the field', async () => {
+        const s = await make();
+        const col = `${BASE}/t1/members`;
+        await s.set(`${col}/u_a`, { v: 5 });
+        await s.set(`${col}/u_b`, { v: 'text' });
+        await s.set(`${col}/u_c`, { w: 1 });
+        const ids = async (where: Parameters<Store['query']>[1]): Promise<string[]> => (await s.query(col, where)).map((d) => d.id);
+        expect(await ids({ where: [{ field: 'v', op: '>', value: 1 }] })).toEqual(['u_a']);
+        expect(await ids({ where: [{ field: 'v', op: '>=', value: 'a' }] })).toEqual(['u_b']);
+        expect(await ids({ where: [{ field: 'v', op: '!=', value: 5 }] })).toEqual(['u_b']);
+        expect(await ids({ where: [{ field: 'v', op: '==', value: null }] })).toEqual([]);
       });
     });
 

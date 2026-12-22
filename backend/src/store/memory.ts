@@ -1,39 +1,6 @@
+import { checkedDoc, collectionPath, docPath, segments } from './check';
 import { StoreError } from './Store';
 import type { DocData, Json, QueryDoc, QueryOptions, Store, Transaction, Where } from './Store';
-
-/** Splits and validates a path; an even segment count is a document, an odd one a collection. */
-function segments(path: string): string[] {
-  const parts = path.split('/');
-  if (parts.length === 0 || parts.some((p) => p === '' || p === '.' || p === '..' || p.startsWith('__'))) throw new StoreError('invalid', `bad path: ${path}`);
-  return parts;
-}
-const docPath = (path: string): string => {
-  if (segments(path).length % 2 !== 0) throw new StoreError('invalid', `not a document path: ${path}`);
-  return path;
-};
-const collectionPath = (path: string): string => {
-  if (segments(path).length % 2 !== 1) throw new StoreError('invalid', `not a collection path: ${path}`);
-  return path;
-};
-
-function assertJson(v: unknown, at = ''): asserts v is Json {
-  if (v === null || typeof v === 'string' || typeof v === 'boolean') return;
-  if (typeof v === 'number') {
-    if (!Number.isFinite(v)) throw new StoreError('invalid', `non-finite number at ${at}`);
-    return;
-  }
-  if (Array.isArray(v)) return v.forEach((x, i) => assertJson(x, `${at}[${i}]`));
-  if (typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
-    for (const [k, x] of Object.entries(v)) assertJson(x, `${at}.${k}`);
-    return;
-  }
-  throw new StoreError('invalid', `unsupported value at ${at || 'root'}`);
-}
-function checkedDoc(data: unknown): DocData {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new StoreError('invalid', 'a document is an object');
-  assertJson(data);
-  return structuredClone(data) as DocData;
-}
 
 const fieldOf = (data: DocData, field: string): Json | undefined => {
   let cur: Json | undefined = data;
@@ -45,14 +12,16 @@ const fieldOf = (data: DocData, field: string): Json | undefined => {
 };
 
 /** Firestore-like ordering for the scalar types used here: numbers before strings; same-type values compare naturally. */
+const rank = (v: Json | undefined): number => (v === undefined || v === null ? 0 : typeof v === 'boolean' ? 1 : typeof v === 'number' ? 2 : typeof v === 'string' ? 3 : 4);
 function compare(a: Json | undefined, b: Json | undefined): number {
-  const rank = (v: Json | undefined): number => (v === undefined || v === null ? 0 : typeof v === 'boolean' ? 1 : typeof v === 'number' ? 2 : typeof v === 'string' ? 3 : 4);
   const ra = rank(a);
   const rb = rank(b);
   if (ra !== rb) return ra - rb;
   if (ra === 4) return JSON.stringify(a) < JSON.stringify(b) ? -1 : JSON.stringify(a) > JSON.stringify(b) ? 1 : 0;
   return a! < b! ? -1 : a! > b! ? 1 : 0;
 }
+/** Firestore compares only values of the same type in a range filter (`>` never matches a string against a number). */
+const sameType = (a: Json | undefined, b: Json | undefined): boolean => rank(a) === rank(b);
 const equal = (a: Json | undefined, b: Json | undefined): boolean => compare(a, b) === 0 && JSON.stringify(a) === JSON.stringify(b);
 
 function matches(data: DocData, w: Where): boolean {
@@ -63,13 +32,13 @@ function matches(data: DocData, w: Where): boolean {
     case '!=':
       return v !== undefined && !equal(v, w.value);
     case '<':
-      return v !== undefined && compare(v, w.value) < 0;
+      return v !== undefined && sameType(v, w.value) && compare(v, w.value) < 0;
     case '<=':
-      return v !== undefined && compare(v, w.value) <= 0;
+      return v !== undefined && sameType(v, w.value) && compare(v, w.value) <= 0;
     case '>':
-      return v !== undefined && compare(v, w.value) > 0;
+      return v !== undefined && sameType(v, w.value) && compare(v, w.value) > 0;
     case '>=':
-      return v !== undefined && compare(v, w.value) >= 0;
+      return v !== undefined && sameType(v, w.value) && compare(v, w.value) >= 0;
     case 'in':
       return v !== undefined && Array.isArray(w.value) && w.value.some((x) => equal(v, x));
     case 'array-contains':
@@ -91,7 +60,9 @@ function runQuery(docs: Docs, collection: string, options: QueryOptions = {}): Q
   }
   const dir = options.orderBy?.dir === 'desc' ? -1 : 1;
   const by = options.orderBy?.field;
-  out.sort((a, b) => (by === undefined ? 0 : dir * compare(fieldOf(a.data, by), fieldOf(b.data, by))) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // Like Firestore: ordering by a field leaves out the documents that do not have it, and ties break by document id in the same direction.
+  if (by !== undefined) out = out.filter((d) => fieldOf(d.data, by) !== undefined);
+  out.sort((a, b) => (by === undefined ? 0 : dir * compare(fieldOf(a.data, by), fieldOf(b.data, by))) || dir * (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (options.limit !== undefined) {
     if (!Number.isInteger(options.limit) || options.limit < 0) throw new StoreError('invalid', 'limit');
     out = out.slice(0, options.limit);
