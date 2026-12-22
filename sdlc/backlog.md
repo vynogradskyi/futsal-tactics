@@ -701,7 +701,7 @@ Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless 
 # EPIC-005 Login and profile (phase 2)
 
 ### STORY-040 Telegram login
-Req E1. Phase 2. PM P1. Status Backlog. Depends STORY-094, PP-1, PP-6.
+Req E1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 and PP-6; missing: the real Telegram widget is written and parameter-tested but off (PP-6, OQ-11), real session tokens (PP-1). Depends STORY-094, PP-1, PP-6.
 As a user I want to log in with Telegram so that I can belong to a team.
 AC:
 - Given the Login button, then Telegram login completes and the server verifies the signature before issuing a session (docs/03 AC-S040-*).
@@ -709,20 +709,31 @@ AC:
 - No password is ever asked.
 Design: DS 8.6; [s-login]. Gate: PP-1, PP-6, OQ-11 (bot name).
 
+Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-2-foundation`; fake backend, synthetic people, Chromium and WebKit emulation on the Mac; no real Telegram):
+- Login screen as a dialog over the guest board (`LoginDialog`), the account code is fetched only after Log in, after a login on this device or on an account path (`AccountGate`); the guest board makes exactly the phase 1 requests. The "Local test login" persona picker (fake builds only, labelled) signs a payload with the synthetic bot token and goes through the same `signInWithTelegram` as the widget, so the real verifier runs; a tampered or stale payload gives one generic `invalid` (unit test). No password field exists. The real widget (`TelegramWidget.tsx`, `widgetParams.ts`) is behind `VITE_TELEGRAM_REAL=1` plus a bot name and is absent from every build today; tests grep the fake build for the script URL and build once with the flag as a control.
+- Tests: `tests/e2e-p2/login.spec.ts` (AC-PERF-4 / AC-S040-10 zero account requests for a guest, AC-S040-1, AC-S040-10), `tests/unit/phase2/fakeAdapters.test.ts` (AC-S040-9 tampered and stale payloads), `widgetParams.test.ts`, `tests/unit/offBuild.test.ts`. Not verifiable here: AC-S040-1 on real Telegram, the in-app browsers (Tier 1 devices), TG-* with a real bot.
+
 ### STORY-041 Login does not lose the board
-Req E2. Phase 2. PM P1. Status Backlog. Depends STORY-040, STORY-011.
+Req E2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-6 (the real widget path). Depends STORY-040, STORY-011.
 AC: Given a login started from the board (e.g. on Save), then after login the same board, recording and view return (docs/03 AC-S041-*).
 Design: DS 8.8.
 
+Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-2-foundation`; fake backend; emulation only):
+- The board stays mounted while the account code loads and while the login dialog is open (it is `inert` behind it), and is saved on every change and when Log in is pressed; `core/pending.ts` keeps `{kind, returnTo}` in `sessionStorage` `futsal.pending` (an in-app path only, never the invitation token). AC-S041-1: the stored board JSON is byte-equal before and after login and after a reload, with a recording in progress (a step, the recording indicator, the piece at the same place); AC-S041-1d: the invitation path (`/join#token`: the token leaves the address bar, a stranger logs in with it, joins, the board is unchanged). AC-S041-2: closing or cancelling the login leaves the board untouched and writes no session. AC-S041-3 (Save): the intent kind `save` is stored and left for the Save dialog, which is slice 7; the intent store and the resume rule are unit-tested (`tests/unit/phase2/pending.test.ts`), the dialog itself is not built yet. Redirect and popup flows of the real widget and the Telegram in-app browser are not verifiable here.
+
 ### STORY-042 Session and logout
-Req E3. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+Req E3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1; missing: the expiry banner and logout in one tab ending the others (they need the platform's token behaviour). Depends STORY-040.
 AC: Given logout, then the session ends on the device and personal data cached locally is cleared; guest board stays (docs/03 AC-S042-*).
 
+Result of implementation and verification (developer, 22.12.2026; fake backend; Chromium and WebKit emulation): AC-S042-1 logout (menu or Profile) returns to the board, keeps the recording, ends every listener of that client (unit test), and typing the address of a protected page asks for login and shows nothing of it; AC-S042-2 a reload keeps the session (marker plus the tab's token), a bad token is dropped; AC-S042-3 after logout a scan of local storage, session storage, Cache Storage and IndexedDB for synthetic names and team names finds nothing (the fake server's own key is the one exclusion, and a control in the same test proves the scan sees names when it is included). Not built: AC-S042-2 second half (the expiry banner) and AC-S042-4 (the fake token is per tab).
+
 ### STORY-043 Profile
-Req E4. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+Req E4. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1; missing: account deletion (STORY-080), avatar upload. Depends STORY-040.
 As a user I want to see and edit my display name and language and delete my account.
 AC: Given the profile, then name (from Telegram, editable), language, my teams and roles are shown; account deletion removes personal data immediately (see STORY-080) (docs/03 AC-S043-*).
 Design: DS 8.7; [s-profile].
+
+Result of implementation and verification (developer, 22.12.2026; fake backend; emulation only): the profile shows the display name (editable, counter, 1 to 30, Save disabled until a valid change, the server refuses invisible or bidi characters), the language (English, Russian, Ukrainian are kept; only English is translated), my roles as pills and my teams with my role, and logout; never a Telegram id, username or opaque id (tests scan the page). A changed name shows at once in the account control and in the team member list of the other members (AC-ID-6, unit and e2e). Account deletion is a sentence "not available yet" with no button (STORY-080).
 
 ---
 
@@ -780,11 +791,13 @@ AC: Given several teams (cap 5), then a switcher in the shell selects the active
 Design: DS 8.9.
 
 ### STORY-054 No-team state
-Req I9, D2. Phase 2. PM P2. Status Backlog. Depends STORY-040.
+Req I9, D2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login). Depends STORY-040.
 AC (C-09, Decided):
 - Given a verified Telegram user with no account and no valid invitation, when they try to log in, then the server refuses with `invitation_required` (HTTP 403), no account, index entry or profile is created (devops N38), and the refusal screen shows the friendly message "ask a team admin for an invitation"; the guest board stays usable. Same response time as for other failures within tolerance (no account probing).
 - Given a former member (left or removed, still has an access record), then the no-team state applies (it exists only for them): the board works as for a guest, the same message is shown, saving to a team is unavailable.
 Design: DS 8.12.
+
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S054-2 a stranger (no account, no invitation) gets `invitation_required`, the friendly screen ("You are not invited yet", "Nothing was saved: no account was created for you.", Back), no session or token, and the guest board stays usable (e2e); AC-S054-4 the backend store is byte-equal before and after the refusal (unit test, the backend rate-limit part is slice 3), repeated refusals create nothing; AC-S054-1 a former member lands on the no-team page ("You're not in a team yet", "Ask a team admin to invite you", no Create a team) and the board works as for a guest. An Admin who is no member sees the Admin area, not the no-team text. Save to a team being unavailable is checked when Save exists (slice 7).
 
 ### STORY-055 Admin sees no team content (blindness)
 Req I14. Phase 2. PM P0. Status Backlog. Depends STORY-090.

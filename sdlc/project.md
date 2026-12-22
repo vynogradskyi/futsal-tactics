@@ -90,8 +90,9 @@ Real since STORY-094 (branch `feat/phase-1-board`). Node 24 is pinned in `.nvmrc
 | Phase 2 fake build (`VITE_PHASE2=fake`, output `dist-fake/`, git-ignored) / real build (`dist-real/`) | `npm run build:fake` / `npm run build:real`; plain `npm run build` stays `off` (no phase 2 code, checked by `tests/unit/offBuild.test.ts` inside `npm test`) |
 | JSON Schema of the phase 2 contract (`docs/contract/contract.json`; a unit test fails when it is stale) | `npm run contract:export` |
 | Firestore Rules and store tests on the local emulator (project `demo-futsal`, loopback, pinned firebase-tools 15.40.0, needs Java 21; prints SKIPPED without Java or the cached jar; not part of `check`) | `npm run test:emu` (details: `docs/08-platform-port-plan.md` section 4) |
-| Pre-commit gate: typecheck, lint, test, build, size | `npm run check` |
-| Definition of Done gate: `npm run check` plus `npm run test:e2e` (plus `npm run test:goldens` when `src/render`, `src/gif` or the tokens changed) | run them |
+| E2E of the account code (login, session, profile) against the fake build, Chromium and WebKit; builds `dist-fake`, port from `PW_PORT2` (default 4392) | `npm run test:e2e:p2` |
+| Pre-commit gate: typecheck, lint, test, build, build:fake, size (two entries: guest 200 KB, phase 2 chunks 150 KB) | `npm run check` |
+| Definition of Done gate: `npm run check` plus `npm run test:e2e` (plus `npm run test:e2e:p2` when phase 2 code changed; plus `npm run test:goldens` when `src/render`, `src/gif` or the tokens changed) | run them |
 | Clean-checkout verification: `npm ci`, `check`, e2e, goldens, `public/` rebuild | `npm run verify` |
 | Rebuild `public/` from `dist/` and the allow-list and check it (run `npm run build` first; no network; prints the file list and no error) | `npm run build && node tools/build-public.mjs` |
 | Syntax check of the build script and the probe | `node --check tools/build-public.mjs && node --check tools/device-probe/probe.js` |

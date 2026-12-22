@@ -93,8 +93,8 @@ All are build-time (`VITE_*`, public by nature: they end up in the bundle). Valu
 | `VITE_PHASE2` | `off` (default), `fake`, `real` | `vite.config.ts` (`define` `__PHASE2__`), `src/main.tsx` | anything else stops the build. `npm run build` is `off`; `build:fake` writes `dist-fake/`, `build:real` writes `dist-real/` (both git-ignored) |
 | `VITE_API_BASE_URL` | `https://<platform-api-host>/v1/futsal` | `real` adapters | TODO(slice 9); placeholder only; **Costs:** none by itself; depends on PP-1 |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | `<placeholder>` | `real` adapters | TODO(slice 9); the web config of the platform project; added by the owner after PP-1 |
-| `VITE_TELEGRAM_BOT_NAME` | `<placeholder>` | the Telegram widget (`VITE_TELEGRAM_REAL=1`) | TODO(slice 5/9); depends on PP-6 and OQ-11 (the bot name) |
-| `VITE_TELEGRAM_REAL` | unset or `1` | the real widget | off everywhere until PP-6 |
+| `VITE_TELEGRAM_BOT_NAME` | `<placeholder>` | the Telegram widget (`VITE_TELEGRAM_REAL=1`) | slice 5: read by `vite.config.ts` into `__TG_BOT__`; depends on PP-6 and OQ-11 (the bot name). Must be a valid bot name (5 to 32 letters, digits, underscores) or the widget is not built |
+| `VITE_TELEGRAM_REAL` | unset or `1` | the real widget | slice 5: `__TG_REAL__` is true only with `1` AND a bot name AND an account build (`fake` or `real`); off everywhere until PP-6. With it false the widget module, its dynamic import and the script URL are removed from the bundle (`tests/unit/offBuild.test.ts`, which also builds once WITH the flag as a control) |
 
 Test and tooling variables (not `VITE_*`): `FUTSAL_EMU_PORT`, `FUTSAL_EMU_ARGS`, `FUTSAL_EMU_ALLOW_DOWNLOAD`, `JAVA_HOME`, `FIREBASE_EMULATORS_PATH` (section 4), `PW_PORT` (Playwright). The bot token exists only on the server (Secret Manager in the platform, PP-1); tests use the synthetic `000000:SYNTHETIC_TEST_TOKEN`.
 
@@ -134,23 +134,24 @@ All items open; each is the owner's decision, not the developer's.
 2. PP-4 decided; the `platform` branch and PR are opened by the account the owner names.
 3. PP-3 decided (section 7); rules and handlers match the decision.
 4. PP-6 decided; the real Telegram login is tried against a staging placement (docs/04 5.3: a second project or a no-traffic revision), never first in production.
-5. All tests green: `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2` (TODO(slice 5)), `npm run test:emu`, with the negative tests of docs/04 6.7 (N1 to N16, N41, N42, N44) among them.
+5. All tests green: `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2`, `npm run test:emu`, with the negative tests of docs/04 6.7 (N1 to N16, N41, N42, N44) among them.
 6. The first Admin is bootstrapped by the owner by hand (docs/04 6.6); no file in this repository creates an Admin.
-7. CSP and the SPA fallback of `firebase.json` are reviewed with devops (the real app needs `connect-src` for the API origin and Firebase, and a rewrite to `index.html` for `/teams`, `/join` and the other phase 2 routes; the live `firebase.json` is not changed by this staging work, TODO(slice 5): the exact change is listed here).
+7. CSP and the SPA fallback of `firebase.json` are reviewed with devops. The live `firebase.json` is NOT changed by this staging work; the exact change for a real deploy (section 13.5) is: a rewrite of the account paths to `/index.html`, `connect-src` for the API origin and the Firebase endpoints, and, only if PP-6 picks the widget, `script-src`/`frame-src` for Telegram.
 8. OQ-D3 answered before any photo ships (phase 3); OQ-9 answered before the photos release.
 9. Rollback is written down: hosting rollback does not undo rules, indexes or API (sdlc/project.md "Release").
 10. Deploy mode PP-5 decided; the deploy itself is a separate "go" in the chat.
 
 ## 10. Size budget
 
-`npm run size` caps the main entry at 200 KB gzip (today about 92 KB). TODO(slice 5): once `npm run build:fake` is part of the verification, add a second `size-limit` entry capping the phase 2 chunks (`dist-fake/assets/*.js` without the main entry) at 150 KB gzip; today the fake build adds one 0.07 KB stub chunk, so a cap would test nothing.
+`npm run size` has two entries (`package.json` `size-limit`): the guest entry `dist/assets/index-*.js` at most 200 KB gzip (91.9 KB after slice 5; the `off` build) and the phase 2 chunks of the FAKE build, `dist-fake/assets/!(index|inter|worker)-*.js`, at most 150 KB gzip (50.2 KB after slice 5: `boot` about 9 KB with wouter, the screens and the account catalogue; `fake` about 41 KB with the handlers, `MemoryStore`, zod and the contract). `npm run check` builds `dist-fake/` (`build:fake`) before `size`, so the second entry always reads a fresh build. The glob names the three non-phase-2 groups it excludes (entry, fonts, the GIF worker); any new lazy chunk of the account code is counted automatically. The `real` build is smaller (no fake chunk; `boot` and a 0.25 KB `notConfigured`) and is not measured.
 
 ## 11. TODO by slice
 
 - Slice 2 (done): `src/core/teams` (permissions, invitation state machine, quotas, validators), `Store`, `MemoryStore` and the `describeStore` suite, the Telegram verifier and test signer, user resolution, invitation operations, whitelist projections (`backend/src/dto.ts`), the ID-leak scan. Developer decisions: `sdlc/rules.md`.
 - Slice 3 (done): endpoint handlers behind the route table (`backend/src/handlers/*`, `registry.ts`), the HTTP router (`http.ts`), the rate limiter, the sanitiser, the fake session tokens, the delete cascade and the anonymising pass. Tests: `tests/backend/api.test.ts` (suites in `tests/backend/api/*.suite.ts`, each takes a `StoreFactory`, so slice 4 re-runs them over `FirestoreStore` with one more test file). N-test map: section 12.
 - Slice 4 (done): real rules (`backend/firestore.rules`), `FirestoreStore` (`backend/src/store/firestore.ts`, demo project and loopback only), emulator tests: `tests/backend/firestoreStore.emu.test.ts` (the shared Store suite), `tests/backend/api.emu.test.ts` (the slice 3 API suites over Firestore), `tests/rules/matrix.emu.test.ts` (isolation matrix generated from `can()`), `tests/rules/negative.emu.test.ts` (N1 to N16, N41, N42, N43, N44, N46, all writes denied), `tests/rules/live.emu.test.ts` (revocation, `deleting`, disabled account over time). World builder: `tests/rules/world.ts` (the real handlers over `FirestoreStore`). Rules notes: section 12a.
-- Slices 5 to 8: fake adapters, auth UI, routing, `playwright.phase2.config.ts`, teams UI, library, comments.
+- Slice 5 (done): client infrastructure, fake adapters over the real handlers, the account gate, the composition root, routing, login, session, profile, pending intent, `playwright.phase2.config.ts` and `tests/e2e-p2/`. Details: section 13.
+- Slices 6 to 8: teams UI, library, comments.
 - Slice 9: real Firebase adapters (dynamic imports, mocked in unit tests), the disabled Telegram widget.
 
 ## 12. N-test mapping (docs/04 6.7 and docs/03 to the files that check them)
@@ -183,3 +184,41 @@ Not covered server-side on purpose: N11 timing (the 30 s cache is the platform's
 - Open listeners (finding, emulator 1.22.0): a listener on `tactics` or `comments` is NOT cut when only the membership document it depends on changes; only new requests are denied. N9's "within 5 seconds" therefore needs the client to listen to its own member document (`teams/{t}/members/{uid}`), which becomes unreadable (`permission-denied`) on removal and shows "does not exist" on a hard delete, and then to drop its other listeners. A disabled account (N11) is refused on the next request; an open listener is not re-evaluated. Whether the production service behaves the same must be checked in the staging placement (checklist, section 9).
 - Where the rules are deliberately narrower than `can()`: the team list (Admin only), unfiltered list queries, tombstones of removed members (invisible). The matrix test names these cases; there is no case where the rules allow more than `can()`.
 
+
+## 13. Client infrastructure and login UI (slice 5)
+
+### 13.1 What loads when (the guest rule)
+
+`src/main.tsx` renders the guest board. In an `off` build that is all (`__PHASE2__` is the literal `'off'`, the gate and its imports are removed; the only difference from the phase 1 bundle is the optional `renderAccount` slot in the board header, about 70 bytes of JS; the CSS is byte-identical). In a `fake` or `real` build it renders `AccountGate` (`src/features/shell/AccountGate.tsx`) around the same board. The gate fetches NOTHING until one of three things happens:
+
+1. the person presses **Log in** (the click handler does the dynamic `import('@/phase2/boot')`);
+2. a **session marker** exists (`localStorage` `futsal.session` = `1`, written by the account code after a session is announced, removed at logout or when a restore finds none; it holds no id and no token): then the account code is loaded at start to restore the session;
+3. the page was opened on an **account path** (`isAccountPath`: `/login`, `/join`, `/teams...`, `/profile`, `/admin`, `/tactics...`), for example an invitation link.
+
+A pure guest at `/` therefore makes exactly the phase 1 requests (the page, its entry script and stylesheet, fonts, the GIF worker, `sw.js`, `version.json`); `tests/e2e-p2/login.spec.ts` asserts that with the request log and the guard. The board stays mounted at the same place all the time: the account control is portalled into a slot in the board's top bar, so loading the account code never resets the board (STORY-041). The service worker precache (`tools/sw-plugin.mjs`, `accountChunks`) leaves the account chunks and their stylesheet out, otherwise a guest would download them at install; they come from the network when needed (no offline login).
+
+### 13.2 Composition root and adapters
+
+`src/phase2/boot.ts` `loadShell()`: takes an invitation token out of the address bar, builds the services by the flag (`__PHASE2__ === 'fake'` loads `@/adapters/fake`, otherwise the real adapters, which are `src/adapters/firebase/notConfigured.ts` until slice 9: it rejects with `NotConfiguredError` and the shell shows one honest sentence), and returns a shell bound to them. The other mode's adapters are removed from each bundle (checked: the `real` build holds no `MemoryStore`, no synthetic token, no `futsal.fake`).
+
+Fake adapters (`src/adapters/fake/`): the REAL handlers (`backend/src`, router `createRouter`, `MemoryStore`, `FakeSessionTokens`) run in the page; `FakeTransport` builds a real `Request`, gets a real `Response` and turns it into a `Result`. `watchX` subscriptions call the real read handlers for the signed-in person and re-run after every write anywhere in the fake world (`setTimeout 0`), calling back only when the answer changed; so they are filtered exactly like the rules (member, drafts, Admin blindness). A read error ends the subscription, and `not_found` is reported as `forbidden` (rules cannot tell "none" from "not yours"), so removing a member errors his listeners within a tick; the client also re-reads its own session after every write, so his `teamIds` change. A transport failure (503, no JSON) is reported as `invalid` (the closed code set has no "unavailable"). The world is seeded through the real endpoints with eight invented people (`personas.ts`) and two teams, and saved to `sessionStorage` `futsal.fake.world` after every write (a reload of the tab keeps it; a new tab starts a fresh world). The bearer token is `sessionStorage` `futsal.fake.token`. The fake world key is the SERVER of this build, not a client cache, and is the one key the no-leftovers scan of AC-S042-3 excludes (a control in the same test proves the scan sees names when it is included).
+
+`AuthPort.updateProfile` was added for the profile screen (display name, language); the real adapter (slice 9) calls `PATCH /profile`.
+
+### 13.3 Routing and screens
+
+`wouter` 3.13.0 (exact) lives only in the account chunk. `/` and `/login` show the guest board (login is a dialog over it); `/join`, `/teams`, `/teams/:id`, `/profile`, `/admin` are full pages with a way back to the board, one `h1` that takes the focus, and the account menu. `/teams/:id` and `/admin` are placeholders for slices 6 to 8 (they list real data from the ports). A protected page opened as a guest writes a pending intent and shows the login dialog; after login the person returns to that page. Login with no team (and not Admin) lands on the no-team page (STORY-054).
+
+### 13.4 Pending intent, token and session
+
+`src/core/pending.ts` (pure) and `src/adapters/pendingStore.ts` (`sessionStorage` `futsal.pending`): `{kind: 'login' | 'save' | 'join', returnTo}`. `returnTo` must be an in-app path (anything else is `/`). The invitation token is NEVER in the intent or in storage: it arrives in the URL fragment, is moved into memory (`inviteVault`) and the fragment is removed with `history.replaceState` before anything else runs (also on `hashchange`, when a new link is pasted into the open join page); a reload loses it and the join page asks to open the link again. The board is flushed (`BoardStore.save`) when Log in is pressed, and it is saved after every change anyway. A `save` intent stays after login for the Save dialog of slice 7 to consume; every other intent is spent at resume. Logout (`signOut`): the adapter ends the session and all of its listeners, the marker, the pending intent and the token in memory are removed, the guest snapshot (`futsal.board`) is untouched.
+
+### 13.5 What a real deploy of the client needs (not done here)
+
+- `firebase.json` hosting rewrites so a reload or a link on an account path serves the app: `{"source": "/{login,join,teams,teams/**,profile,admin,tactics,tactics/**}", "destination": "/index.html"}`; the live `trailingSlash: true` must be checked in a preview channel (an invitation link must keep its fragment through any redirect; browsers keep it, `Referrer-Policy: no-referrer` stays).
+- CSP for the real mode: `connect-src 'self'` plus the `platform-api` origin and the Firebase endpoints (`https://firestore.googleapis.com`, `https://identitytoolkit.googleapis.com`, `https://securetoken.googleapis.com`); if PP-6 picks the widget also `script-src https://telegram.org` and `frame-src https://oauth.telegram.org` (to verify against the current widget in staging). The guest page must keep working with the strict CSP it has today.
+- The service worker serves `index.html` for navigations that are not in its cache, so an account path opened offline shows the board shell; nothing else changes.
+
+### 13.6 Not built in slice 5 (on purpose)
+
+Session expiry banner (AC-S042-2 second half: needs the platform's token refresh behaviour, PP-1); logout in one tab ending the others (AC-S042-4: the fake token is per tab; the real adapters share the Firebase session); the 2-minute Telegram timeout and Cancel while waiting (the local test login answers at once; the real widget is PP-6); avatar upload; account deletion (STORY-080); the real Telegram widget is written and unit-tested for its parameters but off.
