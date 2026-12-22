@@ -41,6 +41,17 @@ Change log of this file:
 | OQ-D3 | Check live Firestore backups and point-in-time recovery | STORY-082, and so the phase 3 release |
 | OQ-9 | Legal check on minors' photos before phase 3 ships | STORY-083, release of EPIC-009 |
 
+### Phase 2 local implementation status (legend, PM, 22.12.2026)
+
+Phase 2 is built against the fake backend and the local emulator only; no gate is lifted. Use these exact words in the story "Status" line, after the normal status, so the owner sees at a glance what exists locally:
+
+- `Implemented locally (fake backend), gated by <gate>`: code, tests and UI exist and pass locally (fake adapter or emulator, synthetic data). Nothing is deployed and no real Telegram, Firebase project or platform is used. Not "Done": QA and the owner still check it, and the gate still blocks release.
+- `Partly implemented locally, gated by <gate>; missing: <what>`: for example backend and rules done, UI not yet.
+- `Blocked by gate <gate>`: nothing useful can be built or checked locally (real Telegram widget PP-6, real session tokens and shared rate-limit store PP-1, deploy PP-5, backups OQ-D3, photos OQ-9).
+- "Done" / "Closed" stays reserved for work that passed QA in a stated environment.
+
+Proposed assignment (developer confirms against real evidence before editing a story): locally implementable are STORY-041, 042, 045..056, 057..061, 064 (domain, handlers, rules, emulator isolation tests). Partly: STORY-040 (verifier and fake DevLogin done; real widget off, PP-6, OQ-11), STORY-043 (account deletion needs STORY-080). Blocked: STORY-095..097, 082, 083, phase 3 stories. Rulings: see sdlc/rules.md, "PM-confirmed phase 2 rulings (22.12.2026)".
+
 Everything else in docs/01 section 10 is Decided = default (decisions 16 and 19), including presets (OQ-P1..P12), iPad (OQ-I1..I5) and comment deletion (OQ-R7b). Full court stays true to scale; spare-pieces tray is not built in MVP.
 
 ## Overview and dependencies

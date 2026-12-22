@@ -321,3 +321,21 @@ Fixes for ten defects found by an independent review of `backend/` and `src/core
 - Audit `selfPromotion` is written on promotions only; demotions carry no such field.
 - A malformed percent-encoded path segment is 404 `not_found` (was 503).
 
+## PM-confirmed phase 2 rulings (22.12.2026)
+
+Given by the product manager while the owner is away. PM-confirmed, NOT owner-confirmed: the owner can overturn any of them. No gate is touched.
+
+1. Team-admin appointment. Final rule: only the platform Admin appoints and removes team admins, by a team-admin invitation link or by PROMOTE of an active member, and only the Admin demotes (docs/01 6a rows "Appoint and remove team admins" and "Invite players": Team admin = No / Yes for players only; STORY-047; docs/04 6.6). A team admin invites and removes PLAYERS only; he cannot create a team-admin link, promote, demote or remove another team admin. The two documents agree: STORY-047's "Admin creates links and may promote" is the Admin-only rule. A team admin may leave unless he is the last one (STORY-056). Self-promotion by an Admin who is an active Player of the team stays allowed and audited (decision 21, OQ-D5). Developer's slice 2 reading is confirmed.
+2. Shirt number in a saved tactic (docs/01 A5, decision 22). The guest board stays free (up to 3 characters). On Save, a label of 1 to 3 digits is stored as the number; any other label is stored as NO number (blank), never stripped to its digits ("A1" must not become "1"). Do not reject the save: the user would lose work. The save dialog shows a short non-blocking notice naming how many pieces lose their label ("N pieces have no number in the saved tactic"). Text goes in i18n keys. Owner to confirm; fallback if he disagrees: allow letters in the stored number.
+3. "Former member" (OQ-D4, 6a, STORY-061, STORY-054): confirmed. A tactic or comment whose author left or was removed shows the label "Former member" (authorUid null; no name kept); a team admin may delete such a tactic, never edit it; the former member's drafts are deleted. A former member with an access record is in the no-team state (board as guest, "ask a team admin for an invitation", cannot save to a team). Rejoining by a new link creates a fresh membership; old tactics are NOT given back.
+4. Status words: see the legend "Phase 2 local implementation status" in sdlc/backlog.md. Admin blindness (STORY-055) counts as locally implemented only with the emulator isolation tests passing.
+5. Decisions for UI work.
+   - Team-admin links are created only in the Admin console; player links only in the team screen by a team admin. The Admin who is not a member never sees player links.
+   - A team admin cannot remove or demote another team admin (Admin only); the last-admin refusal text is shown to everyone (STORY-056).
+   - Admin console and team views are visibly separate contexts (6a). An Admin without membership who opens a team's content gets the "no access" modal; member lists show display names only, never Telegram data.
+   - The delete-team confirmation (STORY-048) shows the team name to type and the irreversibility warning, and NO counts of tactics, comments or members beyond the member list (blindness covers counts).
+   - The audit of promotions is shown only to the team's team admins (who, team, when); the Admin sees it only through the owner's tooling, not in the UI.
+   - Comments exist only on shared tactics; a tactic made private again hides its thread; author and team admin delete (OQ-R7), nobody else.
+   - Refusals follow the developer's `not_found`/`forbidden` mapping; the UI shows one neutral "not available" page for every invalid link and "not found" for content the viewer may not see.
+   - The fake DevLogin persona picker is for local builds only and must be labelled so in the UI; no real Telegram login until PP-6.
+
