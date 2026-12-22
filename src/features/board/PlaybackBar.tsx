@@ -11,7 +11,8 @@ interface Props {
   readonly playback: Playback;
   readonly steps: readonly Step[];
   readonly pieces: readonly PieceInfo[];
-  readonly onClose: () => void;
+  /** Absent where playback is the page itself (a saved tactic): there is nothing to close. */
+  readonly onClose?: () => void;
   readonly extra?: ReactNode;
 }
 
@@ -45,7 +46,7 @@ export function PlaybackBar({ playback: pb, steps, pieces, onClose, extra }: Pro
       {pb.stepMode ? <span className="time" role="status">{t('play.stepMode')}</span> : null}
       <span className="time" aria-hidden="true">{secs(pb.t)} / {secs(pb.total)}</span>
       {extra}
-      <button type="button" className="btn" onClick={onClose} data-testid="play-close">{t('play.close')}</button>
+      {onClose ? <button type="button" className="btn" onClick={onClose} data-testid="play-close">{t('play.close')}</button> : null}
     </div>
   );
 }

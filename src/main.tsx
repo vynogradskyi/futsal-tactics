@@ -22,9 +22,9 @@ createRoot(root).render(
         <BoardScreen />
       ) : (
         <AccountGate
-          renderBoard={(renderAccount) => <BoardScreen renderAccount={renderAccount} />}
+          renderBoard={(renderAccount, save) => <BoardScreen renderAccount={renderAccount} save={save} />}
           load={() => import('@/phase2/boot').then((m) => m.loadShell())}
-          labels={{ login: tp('account.login'), loading: tp('account.loading'), failed: tp('account.loadFailed') }}
+          labels={{ login: tp('account.login'), loading: tp('account.loading'), failed: tp('account.loadFailed'), save: tp('save.button') }}
         />
       )}
     </ErrorBoundary>

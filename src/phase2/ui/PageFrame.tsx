@@ -5,7 +5,7 @@ import { tp } from '@/i18n/phase2';
 import { AccountMenu } from './AccountMenu';
 
 /** The frame of a full page of the account code: a way back to the board, the heading (focused on arrival) and the account control. */
-export function PageFrame({ title, children, testId }: { readonly title: string; readonly children: ReactNode; readonly testId?: string }) {
+export function PageFrame({ title, children, testId, wide }: { readonly title: string; readonly children: ReactNode; readonly testId?: string; readonly wide?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const online = useOnline();
   useEffect(() => heading.current?.focus(), []);
@@ -19,7 +19,7 @@ export function PageFrame({ title, children, testId }: { readonly title: string;
         <AccountMenu flush={() => undefined} />
       </header>
       {online ? null : <p className="p2-offline" role="status" data-testid="page-offline">{tp('page.offline')}</p>}
-      <main className="p2-main">{children}</main>
+      <main className={wide ? 'p2-main wide' : 'p2-main'}>{children}</main>
     </div>
   );
 }

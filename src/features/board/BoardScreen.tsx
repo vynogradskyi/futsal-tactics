@@ -37,7 +37,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { useKeyboardInset } from './useKeyboardInset';
 import { AppNav } from '../shell/AppNav';
 import { OfflineChip } from '../shell/OfflineChip';
-import type { RenderAccount } from '../shell/AccountGate';
+import type { RenderAccount, SaveHook } from '../shell/AccountGate';
 
 const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
@@ -45,8 +45,11 @@ const boardStore = localBoardStore();
 /** Phase 1 has no login: everyone is a guest. */
 const GUEST: Access = { kind: 'guest' };
 
-/** `renderAccount` fills the slot in the top bar (the Log in button or the account menu). Absent in a build without accounts. */
-export function BoardScreen({ renderAccount }: { readonly renderAccount?: RenderAccount } = {}) {
+/**
+ * `renderAccount` fills the slot in the top bar (the Log in button or the account menu); `save` adds the Save button of a finished recording.
+ * Both are absent in a build without accounts, which is then the phase 1 board.
+ */
+export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: RenderAccount; readonly save?: SaveHook } = {}) {
   const [session, dispatch] = useReducer(reduce, undefined, () => boardStore.load() ?? initialSession());
   const [selected, setSelected] = useState<PieceId | null>(null);
   const [dragId, setDragId] = useState<PieceId | null>(null);
@@ -216,7 +219,9 @@ export function BoardScreen({ renderAccount }: { readonly renderAccount?: Render
   }, []);
 
   // Leaving with an unsaved recording asks first (STORY-030).
-  const unsaved = (session.mode === 'recording' || session.mode === 'review' || session.mode === 'playing') && steps.length > 0;
+  // A recording that was saved to a team is no longer "unsaved": the same recording (by content) does not ask before leaving.
+  const savedAlready = useMemo(() => save?.saved != null && session.rec !== null && JSON.stringify(session.rec) === save.saved, [save?.saved, session.rec]);
+  const unsaved = (session.mode === 'recording' || session.mode === 'review' || session.mode === 'playing') && steps.length > 0 && !savedAlready;
   useEffect(() => {
     if (!unsaved) return;
     const onBefore = (e: BeforeUnloadEvent) => {
@@ -424,6 +429,7 @@ export function BoardScreen({ renderAccount }: { readonly renderAccount?: Render
             <>
               <button type="button" className="btn primary" onClick={() => dispatch({ type: 'play' })} data-testid="play">{t('play.play')}</button>
               <button type="button" className="btn" onClick={() => setConfirm('discard')} data-testid="discard">{t('rec.discard')}</button>
+              {save ? <button type="button" className="btn primary" onClick={save.onSave} data-testid="save-button">{save.label}</button> : null}
             </>
           ) : null}
           {!recording && !playing ? gifButton : null}
@@ -435,7 +441,7 @@ export function BoardScreen({ renderAccount }: { readonly renderAccount?: Render
             </div>
           ) : null}
         </div>
-        {renderAccount ? renderAccount({ flush: () => void boardStore.save(latest.current) }) : null}
+        {renderAccount ? renderAccount({ flush: () => void boardStore.save(latest.current), getSession: () => latest.current }) : null}
         <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>
         </button>

@@ -54,7 +54,11 @@ test('AC-S084-1 the account menu works from the keyboard: opens, Escape closes a
   await page.keyboard.press('Enter');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown'); // (WebKit does not Tab to links; the arrow keys work everywhere)
-  await expect(page.getByRole('link', { name: 'Teams' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'My tactics' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('link', { name: 'Team tactics' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('link', { name: 'Teams', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('link', { name: 'Profile' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
@@ -65,7 +69,7 @@ test('AC-S084-1 the account menu works from the keyboard: opens, Escape closes a
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('Tab'); // through the menu and out of it
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab'); // through the menu and out of it
   await expect(button).toHaveAttribute('aria-expanded', 'false');
 });
 

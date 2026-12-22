@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { navItems } from '@/core/nav';
 import type { NavId } from '@/core/nav';
@@ -11,8 +11,9 @@ import { TeamSwitcher } from './TeamSwitcher';
 const initials = (name: string): string =>
   Array.from(name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? '').join('')).join('').toUpperCase();
 
-/** The destinations the account code has today; "My tactics" arrives with the library (slice 7). */
+/** The destinations the account code has. "Team tactics" is one more entry right after "My tactics" (same rule: only for a member of a team). */
 const HREF: Partial<Record<NavId, { readonly href: string; readonly label: () => string }>> = {
+  myTactics: { href: '/tactics', label: () => tp('lib.nav.mine') },
   team: { href: '/teams', label: () => tp('menu.teams') },
   admin: { href: '/admin', label: () => t('nav.admin') },
   profile: { href: '/profile', label: () => t('nav.profile') },
@@ -84,9 +85,16 @@ export function AccountMenu({ flush }: { readonly flush: () => void }) {
         <ul id="account-menu" className="p2-menu-list" data-testid="account-menu">
           <li className="p2-menu-name">{name}</li>
           {items.map((id) => (
-            <li key={id}>
-              <Link href={HREF[id]!.href} className="p2-menu-item" onClick={close}>{HREF[id]!.label()}</Link>
-            </li>
+            <Fragment key={id}>
+              <li>
+                <Link href={HREF[id]!.href} className="p2-menu-item" onClick={close}>{HREF[id]!.label()}</Link>
+              </li>
+              {id === 'myTactics' ? (
+                <li>
+                  <Link href="/tactics/team" className="p2-menu-item" onClick={close}>{tp('lib.nav.team')}</Link>
+                </li>
+              ) : null}
+            </Fragment>
           ))}
           <li>
             <button

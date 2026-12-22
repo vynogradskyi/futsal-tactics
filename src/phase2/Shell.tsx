@@ -12,6 +12,9 @@ import { AdminPage } from './screens/AdminPage';
 import { JoinPage } from './screens/JoinPage';
 import { NotFound, ProfilePage, Protected, TeamsPage } from './screens/pages';
 import { TeamPage } from './screens/TeamPage';
+import { LibraryPage } from './library/LibraryPage';
+import { SaveFlow } from './library/SaveFlow';
+import { TacticPage } from './library/TacticPage';
 import { SessionProvider, useAccount } from './session';
 import { AccountMenu } from './ui/AccountMenu';
 import { Modal } from './ui/Modal';
@@ -29,9 +32,9 @@ function LoginRoute({ services }: { readonly services: Services }) {
     if (state.status !== 'in') return;
     const intent = store.read();
     const { session } = state;
-    // A Save intent stays for the Save dialog that consumes it (slice 7); every other intent is spent.
+    // A Save intent stays for the Save flow, which opens its dialog over the board (also with no team: it explains instead of leaving the board); every other intent is spent.
     if (intent && intent.kind !== 'save') store.clear();
-    navigate(resumeTarget(intent, { teams: session.teamIds.length, admin: session.isAdmin }), { replace: true });
+    navigate(intent?.kind === 'save' ? '/' : resumeTarget(intent, { teams: session.teamIds.length, admin: session.isAdmin }), { replace: true });
   }, [state, store, navigate]);
   if (state.status === 'in') return null;
   return (
@@ -62,16 +65,16 @@ function NotAvailable({ openLogin, onShowBoard }: { readonly openLogin: boolean;
   );
 }
 
-export function Shell({ services, slot, flush, openLogin, onShowBoard }: ShellProps & { readonly services: Services | null }) {
-  if (services === null) return <NotAvailable openLogin={openLogin} onShowBoard={onShowBoard} />;
+export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
+  if (services === null) return <NotAvailable openLogin={props.openLogin} onShowBoard={props.onShowBoard} />;
   return (
     <SessionProvider services={services}>
-      <Routes services={services} slot={slot} flush={flush} openLogin={openLogin} onShowBoard={onShowBoard} />
+      <Routes services={services} {...props} />
     </SessionProvider>
   );
 }
 
-function Routes({ services, slot, flush, openLogin, onShowBoard }: ShellProps & { readonly services: Services }) {
+function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, getSession, onSaved }: ShellProps & { readonly services: Services }) {
   const [path, navigate] = useLocation();
   const showBoard = BOARD_PATHS.has(path);
   useLayoutEffect(() => onShowBoard(showBoard), [showBoard, onShowBoard]);
@@ -90,6 +93,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard }: ShellProps & 
   return (
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
+      <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />
       <Switch>
         <Route path="/" />
         <Route path="/login">
@@ -103,6 +107,15 @@ function Routes({ services, slot, flush, openLogin, onShowBoard }: ShellProps & 
         </Route>
         <Route path="/teams/:id">
           {(p) => <Protected title={tp('teams.title')}>{(s) => <TeamPage session={s} id={p.id} />}</Protected>}
+        </Route>
+        <Route path="/tactics">
+          <Protected title={tp('lib.mine.title')}>{(s) => <LibraryPage session={s} scope="mine" />}</Protected>
+        </Route>
+        <Route path="/tactics/team">
+          <Protected title={tp('lib.team.title')}>{(s) => <LibraryPage session={s} scope="team" />}</Protected>
+        </Route>
+        <Route path="/tactics/:id">
+          {(p) => <Protected title={tp('lib.mine.title')}>{(s) => <TacticPage session={s} id={p.id} />}</Protected>}
         </Route>
         <Route path="/profile">
           <Protected title={tp('profile.title')}>{(s) => <ProfilePage session={s} />}</Protected>
