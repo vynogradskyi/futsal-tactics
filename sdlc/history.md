@@ -58,3 +58,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-133 QA: an open step sheet on a short phone leaves a court a thumb can use (was 34 x 19 px at 360x640)
 2026-12-22 STORY-084..133 QA pass 3: 10 Done (085, 101, 102, 109, 111, 112, 115, 117, 118, 120), 7 stay On review (084, 087, 089, 110, 116, 119, 133), BUG-001 Done
 2026-12-22 STORY-028 built AC-S028-2/3: generated step titles (named, counted), follow the actions, edited ones kept, drawn in GIF
+2026-12-22 STORY-026 built AC-S026-1: the parts of a split step other than the first get generated titles

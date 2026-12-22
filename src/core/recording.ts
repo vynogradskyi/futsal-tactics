@@ -105,7 +105,7 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
       if (s.actions.length < 2) return refuse(steps, 'noop');
       if (steps.length - 1 + s.actions.length > config.recording.maxSteps) return refuse(steps, 'stepCap');
       const parts: Step[] = s.actions.map((a, k) => ({
-        title: k === 0 ? s.title : '', description: k === 0 ? s.description : '', actions: [a],
+        title: k === 0 ? s.title : '', ...(k > 0 || s.autoTitle ? { autoTitle: true as const } : {}), description: k === 0 ? s.description : '', actions: [a],
       }));
       return { steps: [...steps.slice(0, op.index), ...parts, ...steps.slice(op.index + 1)] };
     }

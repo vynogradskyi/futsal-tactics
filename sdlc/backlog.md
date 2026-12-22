@@ -485,6 +485,8 @@ Split into one step per action in order, title and description stay on the first
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
 - Pass (backlog AC): one step per action in the original order, title and description stay on the first (unit, NEW e2e), AC-S026-2 (button disabled for one action), -3 (NEW unit: end positions equal the unsplit step), -4 (NEW unit: a split that would pass 100 steps is refused with the cap notice). Open, NOT built: AC-S026-1 "the others get auto-suggested titles" (the other parts have no title and read "Step n"; docs/01 leaves the wording to the designer). Needs a PM or designer decision. No defects.
 
+Result of the missing criterion (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S026-1 built. The first part keeps the title (typed or generated) and the description; every other part gets a generated title naming its own piece (see STORY-028). Tests: `autoTitle.test.ts`, e2e `autoTitles.spec.ts`, `qaSteps.spec.ts`. Status stays On review for the QA recheck.
+
 ### STORY-027 Undo
 Req C4. Phase 1. PM P1. Status Done. Depends STORY-022.
 As a user I want to undo the last operation, including merge and split.

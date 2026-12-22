@@ -65,3 +65,24 @@ describe('AC-S028-2/3 generated step titles', () => {
     expect(foldSteps(back!.rec!).map((s) => [s.title, s.autoTitle === true])).toEqual([['', true], ['Own', false]]);
   });
 });
+
+describe('AC-S026-1 split suggests titles for the other parts', () => {
+  const three = (...extra: Op[]) =>
+    run(fresh(), mv('s1-1', 900), mv('s1-2', 900, 'addToStep'), mv('s2-1', 900, 'addToStep'), ...extra, { type: 'split', index: 0 });
+
+  it('a typed title stays on the first part, the others get generated titles of their own piece', () => {
+    const steps = foldSteps(three({ type: 'text', index: 0, title: 'Attack', description: 'Why' }));
+    expect(steps.map((s) => effectiveTitle(s, PIECES))).toEqual(['Attack', 'Side 1 player 3 moves', 'Side 2 player 2 moves']);
+    expect(steps.map((s) => s.description)).toEqual(['Why', '', '']);
+  });
+
+  it('a generated title on the split step is regenerated for the first part as well', () => {
+    const steps = foldSteps(three());
+    expect(steps.map((s) => effectiveTitle(s, PIECES))).toEqual(['Side 1 player 2 moves', 'Side 1 player 3 moves', 'Side 2 player 2 moves']);
+  });
+
+  it('a split step survives compaction with the same titles', () => {
+    const r = three({ type: 'text', index: 0, title: 'Attack' });
+    expect(foldSteps(compact(r)).map((s) => effectiveTitle(s, PIECES))).toEqual(foldSteps(r).map((s) => effectiveTitle(s, PIECES)));
+  });
+});

@@ -51,3 +51,17 @@ test('AC-S028-2 a generated title survives a reload as generated', async ({ page
   await page.reload();
   await expect(title(page)).toHaveValue(/ and /);
 });
+
+test('AC-S026-1 splitting a step keeps the typed title on the first part and suggests titles for the rest', async ({ page }) => {
+  await page.getByTestId('record').click();
+  await dragBy(page, 's1-1', 90, 20);
+  await page.getByTestId('add-toggle').click();
+  await dragBy(page, 's2-1', -90, 20);
+  await title(page).fill('Switch of play');
+  await page.getByRole('button', { name: 'Split into single moves' }).click();
+  await expect(rowName(page, 1)).toHaveText('Switch of play');
+  await expect(rowName(page, 2)).toHaveText(/^Side 2 player \d+ moves$/);
+  await page.getByTestId('undo').click();
+  await expect(rowName(page, 1)).toHaveText('Switch of play');
+  await expect(page.getByTestId('step-count')).toHaveText('1 step');
+});

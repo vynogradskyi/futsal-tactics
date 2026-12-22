@@ -109,7 +109,7 @@ test('AC-S025/S026/S027-3 merge, refusal for the same piece, split and Undo of b
   await page.getByRole('button', { name: 'Split into single moves' }).click();
   await expect(count(page)).toHaveText('3 steps');
   await expect(rows(page).nth(2)).toContainText('Second'); // the title stays on the first part
-  await expect(rows(page).nth(3)).toContainText('Step 3');
+  await expect(rows(page).nth(3)).toContainText(/Side 1 player \d+ moves/); // the other part gets a generated title (AC-S026-1)
   await page.getByTestId('undo').click(); // undo split
   await expect(count(page)).toHaveText('2 steps');
   await page.getByTestId('undo').click(); // undo the first merge
