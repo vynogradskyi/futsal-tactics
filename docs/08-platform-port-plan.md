@@ -142,7 +142,24 @@ All items open; each is the owner's decision, not the developer's.
 ## 11. TODO by slice
 
 - Slice 2 (done): `src/core/teams` (permissions, invitation state machine, quotas, validators), `Store`, `MemoryStore` and the `describeStore` suite, the Telegram verifier and test signer, user resolution, invitation operations, whitelist projections (`backend/src/dto.ts`), the ID-leak scan. Developer decisions: `sdlc/rules.md`.
-- Slice 3: endpoints (auth, teams, invitations, members, promote, delete cascade, audit, last-admin guard).
+- Slice 3 (done): endpoint handlers behind the route table (`backend/src/handlers/*`, `registry.ts`), the HTTP router (`http.ts`), the rate limiter, the sanitiser, the fake session tokens, the delete cascade and the anonymising pass. Tests: `tests/backend/api.test.ts` (suites in `tests/backend/api/*.suite.ts`, each takes a `StoreFactory`, so slice 4 re-runs them over `FirestoreStore` with one more test file). N-test map: section 12.
 - Slice 4: real rules, `FirestoreStore` (demo project only), emulator tests N1 to N16, N41, N42, N44.
 - Slices 5 to 8: fake adapters, auth UI, routing, `playwright.phase2.config.ts`, teams UI, library, comments.
 - Slice 9: real Firebase adapters (dynamic imports, mocked in unit tests), the disabled Telegram widget.
+
+## 12. N-test mapping (docs/04 6.7 and docs/03 to the files that check them)
+
+The API-level suites run over `MemoryStore` in `npm test` (`tests/backend/api.test.ts`); slice 4 runs the SAME suites over `FirestoreStore` (`tests/backend/api.emu.test.ts`, one `StoreFactory` argument) and adds the Rules tests for the client-side half. A suite file name below means "server-side part covered".
+
+| Tests | Suite file (`tests/backend/api/`) |
+|---|---|
+| N10 (team in `deleting` closed, repeat finishes, nothing remains), AC-DEL cascade completeness and resumability | `teams.suite.ts` |
+| N7 draft privacy, N8 and N50 tactic edit and delete matrix, N42 tactic scan, admin blindness on every content endpoint (N1, N13c server side), quotas | `tactics.suite.ts` |
+| N41 comment delete matrix, comment rules and rate limit | `comments.suite.ts` |
+| N13, N45 last team admin (also two simultaneous removals), N44 former member and the resumable anonymising pass, N9 revoked member, N48 promotion and audit | `members.suite.ts` |
+| N17 to N20 neutral invitation, replay, no leak of the token, N35 race, N36 expiry and revoke race, N39 who creates, N40 cap of 5 teams | `invitations.suite.ts` |
+| N11 disabled account, N19 no endpoint without an account, N38 login without an invitation, T1 to T16 through the endpoint, STORY-092 rate limits, STORY-093 sanitising of display names | `auth.suite.ts`, `tests/unit/sanitize.test.ts` |
+| N37 byte-equal neutral answers (status, body, headers), N43 ID-leak scan over every endpoint answer, status codes (403 `invitation_required`, 404 `not_found`, 429 `rate_limited`), uniform error JSON, response schemas checked on the way out | `http.suite.ts` |
+| N1 to N6, N12, N14 to N16 (Rules and token claims) | slice 4, `tests/rules/*.emu.test.ts` |
+
+Not covered server-side on purpose: N11 timing (the 30 s cache is the platform's), N49 CORS preflight (the platform's HTTP layer), per-IP limits (the client key comes from the platform's proxy).
