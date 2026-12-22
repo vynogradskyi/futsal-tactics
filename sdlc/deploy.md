@@ -116,6 +116,13 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301 to https, no analytics strings, smoke spec against the live domain passed.
 - Rollback: console Hosting, Release history, previous release (version `c2afe8cfd161`), Rollback; or check out 5c1f9a2's successor `d62efa0`, build, deploy.
 
+## Release 2026-12-22 (third): Out and Start attack preset overlap fix
+
+- Commit edefda6 (Out taker and Start attack ball no longer overlap, DS 8.17). Same procedure; deployed by hand on the owner's request, Hosting only, no cost. `version.json` changed from `68c4391d881e` to `c4e18c6791f4` and matches the local build.
+- Local check: Hosting emulator on loopback 4173 with a temporary untracked config (deleted); Chromium smoke, offline, GIF and preset specs: 64 passed, no CSP or console errors.
+- Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301, no analytics strings, smoke spec against the live domain passed (temporary config with the live baseURL, deleted).
+- Rollback: console Hosting, Release history, previous release (version `68c4391d881e`), Rollback; or check out `b94657a`, build, deploy.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
