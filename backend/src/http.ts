@@ -1,0 +1,106 @@
+import type { ApiErrorCode, Result, UserId } from '@/core/ports';
+import { allRoutes } from '@/contract/routes';
+import type { Route } from '@/contract/routes';
+import type { Ctx } from './ctx';
+import { dispatch } from './registry';
+
+/**
+ * A tiny router over the route table: `(Request) => Promise<Response>` with Web-standard Request and Response, so the same
+ * code runs in Node (tests, a future Cloud Run server) and in the browser (the fake backend's transport). It owns no rights:
+ * the handlers decide with `can()`; the router only maps the wire to `dispatch` and the result to a status.
+ *
+ * Uniform errors: every refusal is the same JSON `{"code": "..."}` with fixed headers, whatever the cause (N37: used, expired,
+ * revoked, malformed, unknown and deleted-team tokens are byte-equal). Every success body is checked against the route's
+ * strict response schema before it leaves, so a field that should not be there (a Telegram id, a token hash) fails closed.
+ */
+
+export interface RouterDeps {
+  /** A context for this request (the injected store, clock, limiter and so on). */
+  ctxFor(uid: UserId | null, clientKey: string): Ctx;
+  /** The user behind a bearer token, or null. The real check is the platform's (PP-1); fake mode uses `FakeSessionTokens.verify`. */
+  authenticate(token: string): Promise<UserId | null>;
+  /** Path prefix of the API, default `/v1/futsal`. */
+  readonly basePath?: string;
+}
+
+const STATUS: Readonly<Record<ApiErrorCode, number>> = {
+  invitation_required: 403,
+  invitation_unavailable: 404,
+  forbidden: 403,
+  not_found: 404,
+  quota: 409,
+  rate_limited: 429,
+  invalid: 400,
+  revoked: 403,
+};
+
+const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } as const;
+
+const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: HEADERS });
+export const errorResponse = (code: ApiErrorCode): Response => json(STATUS[code], { code });
+/** Transport-level failure (a store error, a response that failed its schema): not a domain code, nothing about the cause. A repeated delete finishes a half-done one (docs/04 6.6). */
+const unavailable = (): Response => json(503, { code: 'unavailable' });
+
+interface Compiled {
+  readonly route: Route;
+  readonly names: readonly string[];
+  readonly re: RegExp;
+}
+
+const compile = (route: Route): Compiled => {
+  const names: string[] = [];
+  const pattern = route.path.replace(/:([A-Za-z]+)/g, (_m, n: string) => (names.push(n), '([^/]+)'));
+  return { route, names, re: new RegExp(`^${pattern}$`) };
+};
+
+export function createRouter(deps: RouterDeps): (req: Request) => Promise<Response> {
+  const base = deps.basePath ?? '/v1/futsal';
+  const table = allRoutes.map(compile);
+
+  return async (req) => {
+    try {
+      const url = new URL(req.url);
+      if (!url.pathname.startsWith(`${base}/`)) return errorResponse('not_found');
+      const path = url.pathname.slice(base.length);
+      let hit: { c: Compiled; params: Record<string, string> } | undefined;
+      for (const c of table) {
+        if (c.route.method !== req.method) continue;
+        const m = c.re.exec(path);
+        if (!m) continue;
+        const params: Record<string, string> = {};
+        c.names.forEach((n, i) => (params[n] = decodeURIComponent(m[i + 1]!)));
+        hit = { c, params };
+        break;
+      }
+      if (!hit) return errorResponse('not_found');
+
+      let body: unknown = {};
+      if (req.method === 'GET') body = Object.fromEntries(url.searchParams);
+      else {
+        const text = await req.text();
+        if (text.length > 256 * 1024) return errorResponse('invalid');
+        if (text !== '') {
+          try {
+            body = JSON.parse(text);
+          } catch {
+            return errorResponse('invalid');
+          }
+        }
+      }
+
+      let uid: UserId | null = null;
+      const auth = req.headers.get('authorization');
+      if (auth !== null) {
+        const m = /^Bearer (\S+)$/.exec(auth);
+        uid = m ? await deps.authenticate(m[1]!) : null;
+      }
+      const clientKey = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+      const result: Result<unknown> = await dispatch(deps.ctxFor(uid, clientKey), hit.c.route.id, { params: hit.params, body });
+      if (!result.ok) return errorResponse(result.error.code);
+      const checked = hit.c.route.res.safeParse(result.value);
+      return checked.success ? json(200, checked.data) : unavailable();
+    } catch {
+      return unavailable();
+    }
+  };
+}

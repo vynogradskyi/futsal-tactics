@@ -1,0 +1,141 @@
+import { err, ok } from '@/core/ports';
+import type { Result, TeamRole, UserId } from '@/core/ports';
+import { can, isSelfPromotion, wouldLeaveNoTeamAdmin } from '@/core/teams';
+import type { MemberFact } from '@/core/teams';
+import { writeAudit } from '../audit';
+import type { Ctx, Req, UserCtx } from '../ctx';
+import { toAudit, toMember } from '../dto';
+import type { MemberDoc, TeamDoc, UserDoc } from '../model';
+import { paths } from '../paths';
+import type { Reader, Transaction } from '../store/Store';
+import { coreActor, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
+
+const factsOf = (members: readonly MemberDoc[]): MemberFact[] => members.map((m) => ({ uid: m.uid, role: m.role, active: m.revokedAt === null }));
+
+async function readMembers(r: Reader, teamId: string): Promise<MemberDoc[]> {
+  return (await r.query(paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
+}
+
+const teamAdminsOf = (members: readonly MemberDoc[], override?: { uid: UserId; role: TeamRole | null }): TeamDoc['teamAdmins'] =>
+  members
+    .filter((m) => m.revokedAt === null)
+    .map((m) => (override && m.uid === override.uid ? { ...m, role: override.role } : m))
+    .filter((m) => m.role === 'teamAdmin')
+    .map((m) => ({ uid: m.uid, displayName: m.displayName }));
+
+/** Revokes a membership inside a transaction: tombstone (no name), mirror, team summary, audit. Shared by remove and leave. */
+async function revokeMembership(ctx: Ctx, tx: Transaction, team: TeamDoc, members: readonly MemberDoc[], target: MemberDoc, op: 'remove' | 'leave', byUid: UserId): Promise<void> {
+  const user = (await tx.get(paths.user(target.uid))) as UserDoc | null;
+  await tx.update(paths.member(team.id, target.uid), { revokedAt: ctx.clock.now(), displayName: '', cleanupPending: true });
+  if (user) await tx.update(paths.user(target.uid), { teamIds: user.teamIds.filter((t) => t !== team.id) });
+  const remaining = members.filter((m) => m.revokedAt === null && m.uid !== target.uid);
+  await tx.update(paths.team(team.id), { memberCount: remaining.length, teamAdmins: remaining.filter((m) => m.role === 'teamAdmin').map((m) => ({ uid: m.uid, displayName: m.displayName })) });
+  await writeAudit(tx, ctx, { op, teamId: team.id, targetUid: target.uid, byUid });
+}
+
+/**
+ * The anonymising pass after a removal or leave (N44): private drafts of the person are deleted, his shared tactics and
+ * comments get `authorUid: null` ("Former member"). Access was already cut in the revoking transaction. Idempotent and
+ * resumable in batches: each round touches at most `batchSize` documents and the touched ones leave the query.
+ */
+export async function anonymiseFormerMember(ctx: Ctx, teamId: string, uid: UserId): Promise<void> {
+  const { store } = ctx;
+  const size = ctx.config.batchSize;
+  for (;;) {
+    const drafts = await store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }, { field: 'visibility', op: '==', value: 'private' }], limit: size });
+    if (drafts.length === 0) break;
+    for (const d of drafts) await store.recursiveDelete(d.path);
+  }
+  for (;;) {
+    const shared = await store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }], limit: size });
+    if (shared.length === 0) break;
+    await store.runTransaction(async (tx) => {
+      for (const d of shared) await tx.update(d.path, { authorUid: null });
+    });
+  }
+  const tactics = await store.query(paths.tactics(teamId));
+  for (const t of tactics) {
+    for (;;) {
+      const mine = await store.query(`${t.path}/comments`, { where: [{ field: 'authorUid', op: '==', value: uid }], limit: size });
+      if (mine.length === 0) break;
+      await store.runTransaction(async (tx) => {
+        for (const c of mine) await tx.update(c.path, { authorUid: null });
+      });
+    }
+  }
+  const m = (await store.get(paths.member(teamId, uid))) as MemberDoc | null;
+  if (m !== null && m.revokedAt !== null) await store.update(paths.member(teamId, uid), { cleanupPending: false });
+}
+
+type Outcome = { readonly kind: 'revoked' } | { readonly kind: 'resume' } | { readonly kind: 'refused'; readonly result: Result<never> };
+
+async function removeOrLeave(ctx: UserCtx, teamId: string, targetUid: UserId, op: 'remove' | 'leave'): Promise<Result<unknown>> {
+  const outcome = await ctx.store.runTransaction(async (tx): Promise<Outcome> => {
+    const f = await readTeamFacts(tx, teamId, ctx.uid);
+    if (f.team === null) return { kind: 'refused', result: err('not_found') };
+    const target = (await tx.get(paths.member(teamId, targetUid))) as MemberDoc | null;
+    const members = await readMembers(tx, teamId);
+    // A person whose revocation is done but whose anonymising pass failed may call again to finish it (N44).
+    if (op === 'leave' && f.member !== null && f.member.revokedAt !== null && f.member.cleanupPending === true && f.team.status === 'active') return { kind: 'resume' };
+    if (op === 'remove' && target !== null && target.revokedAt !== null && target.cleanupPending === true && can(coreActor(ctx.actor), 'member.remove', { ...teamContext(f), target: { uid: targetUid, membership: { role: target.role, active: true } } })) return { kind: 'resume' };
+    const action = op === 'leave' ? 'member.leave' : 'member.remove';
+    const allowed = can(coreActor(ctx.actor), action, { ...teamContext(f), target: { uid: targetUid, membership: membershipOf(target) } });
+    if (!allowed) {
+      // A team admin who names someone who is not an active member of the team learns nothing more than `not_found`.
+      const refusal = op === 'remove' && f.member !== null && f.member.revokedAt === null && f.member.role === 'teamAdmin' && f.team.status === 'active' ? err('not_found') : denyStructure(ctx.actor, f);
+      return { kind: 'refused', result: refusal };
+    }
+    if (wouldLeaveNoTeamAdmin(factsOf(members), targetUid)) return { kind: 'refused', result: err('invalid') };
+    await revokeMembership(ctx, tx, f.team, members, target!, op, ctx.uid);
+    return { kind: 'revoked' };
+  });
+  if (outcome.kind === 'refused') return outcome.result;
+  await anonymiseFormerMember(ctx, teamId, targetUid);
+  return ok({});
+}
+
+/** DELETE /teams/:teamId/members/:uid: a team admin of that team removes an active member; refused for the last team admin (N13, N45). */
+export const membersRemove = (ctx: UserCtx, req: Req): Promise<Result<unknown>> => removeOrLeave(ctx, req.params['teamId']!, req.params['uid'] as UserId, 'remove');
+
+/** POST /teams/:teamId/leave: the same operation by the member himself. */
+export const membersLeave = (ctx: UserCtx, req: Req): Promise<Result<unknown>> => removeOrLeave(ctx, req.params['teamId']!, ctx.uid, 'leave');
+
+async function setRole(ctx: UserCtx, req: Req, to: TeamRole): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const targetUid = req.params['uid'] as UserId;
+  const op = to === 'teamAdmin' ? 'promote' : 'demote';
+  return ctx.store.runTransaction(async (tx) => {
+    const f = await readTeamFacts(tx, teamId, ctx.uid);
+    if (f.team === null) return err('not_found');
+    const target = (await tx.get(paths.member(teamId, targetUid))) as MemberDoc | null;
+    const members = await readMembers(tx, teamId);
+    const pc = { ...teamContext(f), target: { uid: targetUid, membership: membershipOf(target) } };
+    if (!can(coreActor(ctx.actor), `member.${op}`, pc)) {
+      // The Admin only. Not Admin: a team admin or player of the team learns `forbidden`, a stranger `not_found`. An Admin naming a non-member: `not_found`.
+      return ctx.actor.isAdmin && f.team.status === 'active' ? err('not_found') : denyStructure(ctx.actor, f);
+    }
+    const current = target!;
+    if (current.role === to) return ok(toMember(current)); // already there: no change, no audit record
+    if (to === 'player' && wouldLeaveNoTeamAdmin(factsOf(members), targetUid)) return err('invalid');
+    const updated: MemberDoc = { ...current, role: to };
+    await tx.update(paths.member(teamId, targetUid), { role: to });
+    await tx.update(paths.team(teamId), { teamAdmins: teamAdminsOf(members, { uid: targetUid, role: to }) });
+    await writeAudit(tx, ctx, { op, teamId, targetUid, byUid: ctx.uid, selfPromotion: isSelfPromotion(coreActor(ctx.actor), pc) });
+    return ok(toMember(updated));
+  });
+}
+
+/** Admin only; the target must be an ACTIVE player of the team. An Admin who is a Player of the team may promote himself, audited (owner decision 21.12.2026, N48). */
+export const membersPromote = (ctx: UserCtx, req: Req): Promise<Result<unknown>> => setRole(ctx, req, 'teamAdmin');
+export const membersDemote = (ctx: UserCtx, req: Req): Promise<Result<unknown>> => setRole(ctx, req, 'player');
+
+/** The team's audit trail, for the team's own team admins only (the Admin of the platform reads it through the owner's tooling, not the app). */
+export async function auditList(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
+  if (f.team === null) return err('not_found');
+  if (f.team.status !== 'active' || f.member === null || f.member.revokedAt !== null) return err('not_found');
+  if (f.member.role !== 'teamAdmin') return err('forbidden');
+  const docs = await ctx.store.query(paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }], orderBy: { field: 'at' } });
+  return ok(docs.map((d) => toAudit(d.data as never)));
+}

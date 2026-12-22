@@ -1,0 +1,68 @@
+import { err, ok } from '@/core/ports';
+import type { Result } from '@/core/ports';
+import { can, newEntityId, validateComment, withinQuota } from '@/core/teams';
+import type { Req, UserCtx } from '../ctx';
+import { toComment } from '../dto';
+import type { CommentDoc, TacticDoc } from '../model';
+import { toDoc } from '../model';
+import { paths } from '../paths';
+import { sanitizeMultiline } from '../sanitize';
+import type { Reader } from '../store/Store';
+import { coreActor, readTeamFacts, teamContext } from './access';
+import type { TeamFacts } from './access';
+
+const tacticCtx = (f: TeamFacts, t: TacticDoc | null) => ({ ...teamContext(f), tactic: t ? { authorUid: t.authorUid, visibility: t.visibility } : undefined });
+
+const readTacticDoc = async (r: Reader, teamId: string, id: string): Promise<TacticDoc | null> => (await r.get(paths.tactic(teamId, id))) as TacticDoc | null;
+
+/** Refusal when the thread cannot be used: an unreadable tactic is `not_found`; my own draft (readable, not shared) is `forbidden`. */
+function noThread(actor: UserCtx['actor'], f: TeamFacts, t: TacticDoc | null): Result<never> {
+  return can(coreActor(actor), 'tactic.read', tacticCtx(f, t)) ? err('forbidden') : err('not_found');
+}
+
+/** POST: shared tactics only, plain text up to 500 characters; rate limited per user. */
+export async function commentsAdd(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const tacticId = req.params['tacticId']!;
+  const clean = sanitizeMultiline((req.body as { body: string }).body);
+  const v = clean === null ? null : validateComment(clean);
+  if (v === null || !v.ok) return err('invalid');
+  const id = newEntityId('com', ctx.rand);
+  return ctx.store.runTransaction(async (tx) => {
+    const f = await readTeamFacts(tx, teamId, ctx.uid);
+    const t = await readTacticDoc(tx, teamId, tacticId);
+    if (!can(coreActor(ctx.actor), 'comment.create', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
+    const existing = await tx.query(paths.comments(teamId, tacticId));
+    if (!withinQuota('commentsPerTactic', existing.length)) return err('quota');
+    const doc: CommentDoc = { id, tacticId, authorUid: ctx.uid, body: v.value, createdAt: ctx.clock.now() };
+    await tx.set(paths.comment(teamId, tacticId, id), toDoc(doc));
+    return ok(toComment(doc));
+  });
+}
+
+/** GET: oldest first. */
+export async function commentsList(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const tacticId = req.params['tacticId']!;
+  const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
+  const t = await readTacticDoc(ctx.store, teamId, tacticId);
+  if (!can(coreActor(ctx.actor), 'comment.read', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
+  const docs = await ctx.store.query(paths.comments(teamId, tacticId), { orderBy: { field: 'createdAt' } });
+  return ok(docs.map((d) => toComment(d.data as unknown as CommentDoc)));
+}
+
+/** DELETE: the comment's author or a team admin of that team (N41); the tactic is never touched. */
+export async function commentsDelete(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const tacticId = req.params['tacticId']!;
+  return ctx.store.runTransaction(async (tx) => {
+    const f = await readTeamFacts(tx, teamId, ctx.uid);
+    const t = await readTacticDoc(tx, teamId, tacticId);
+    const c = (await tx.get(paths.comment(teamId, tacticId, req.params['commentId']!))) as CommentDoc | null;
+    if (!can(coreActor(ctx.actor), 'comment.read', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
+    if (c === null) return err('not_found');
+    if (!can(coreActor(ctx.actor), 'comment.delete', { ...tacticCtx(f, t), comment: { authorUid: c.authorUid } })) return err('forbidden');
+    await tx.delete(paths.comment(teamId, tacticId, c.id));
+    return ok({});
+  });
+}
