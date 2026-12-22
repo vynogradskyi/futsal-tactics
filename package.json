@@ -9,13 +9,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:p2": "playwright test -c playwright.phase2.config.ts",
     "test:goldens": "playwright test -c playwright.goldens.config.ts",
     "build": "tsc --noEmit && vite build",
     "build:fake": "tsc --noEmit && VITE_PHASE2=fake vite build --outDir dist-fake",
     "build:real": "tsc --noEmit && VITE_PHASE2=real vite build --outDir dist-real",
     "size": "size-limit",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run size",
-    "verify": "npm ci && npm run check && npm run test:e2e && npm run test:goldens && node tools/build-public.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:fake && npm run size",
+    "verify": "npm ci && npm run check && npm run test:e2e && npm run test:e2e:p2 && npm run test:goldens && node tools/build-public.mjs",
     "contract:export": "node tools/contract-export.mjs",
     "test:emu": "node tools/run-emu.mjs"
   },
@@ -29,6 +30,7 @@
     "intl-messageformat": "^13.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "wouter": "3.13.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -60,9 +62,16 @@
   },
   "size-limit": [
     {
+      "name": "guest entry (off and fake builds)",
       "path": "dist/assets/index-*.js",
       "gzip": true,
       "limit": "200 KB"
+    },
+    {
+      "name": "phase 2 chunks (fake build, lazy)",
+      "path": "dist-fake/assets/!(index|inter|worker)-*.js",
+      "gzip": true,
+      "limit": "150 KB"
     }
   ]
 }
