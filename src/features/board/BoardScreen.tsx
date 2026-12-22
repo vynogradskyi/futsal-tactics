@@ -390,8 +390,13 @@ export function BoardScreen() {
             </>
           ) : null}
           {!recording && !playing ? gifButton : null}
-          {hasRec ? <span className="count" data-testid="step-count">{t('rec.steps', { count: steps.length })}</span> : null}
-          {hasRec && steps.length > 0 ? <span className="count" data-testid="gif-length">{t('gif.length', { seconds: gifSeconds, max: config.gif.maxSeconds })}</span> : null}
+          {hasRec ? (
+            <div className="counts">
+              <span className="count" data-testid="step-count">{t('rec.steps', { count: steps.length })}</span>
+              {/* Its room is kept from the start of the recording (hidden, so not read out), so the first step does not add a toolbar row and shift the court. */}
+              <span className="count" data-testid="gif-length" data-empty={steps.length === 0 ? '' : undefined}>{t('gif.length', { seconds: gifSeconds, max: config.gif.maxSeconds })}</span>
+            </div>
+          ) : null}
         </div>
         <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>

@@ -72,7 +72,10 @@ button:focus-visible, [role='button']:focus-visible, [role='radio']:focus-visibl
 .btn.toggle[aria-pressed='true'] { background: #e7efff; border-color: var(--accent); font-weight: 600; }
 .cir { width: 12px; height: 12px; border-radius: 50%; background: #d91e36; display: inline-block; }
 .sq { width: 12px; height: 12px; background: #fff; display: inline-block; }
-.count { margin-left: auto; color: var(--ink-muted); font-size: 0.9rem; }
+.count { color: var(--ink-muted); font-size: 0.9rem; line-height: 1.2; }
+/* The step count and the GIF length sit one above the other, so the first step adds a line inside the toolbar's height and never a row: the court does not jump (AC-S109-8). */
+.counts .count[data-empty] { visibility: hidden; }
+.counts { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
 .rec-indicator { color: #d91e36; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
 .rec-indicator .dot { width: 10px; height: 10px; border-radius: 50%; background: #d91e36; }
 .frame.recording { outline: 3px solid #d91e36; }
@@ -218,7 +221,7 @@ a.btn { text-decoration: none; }
   .topbar .icon-btn { order: 2; align-self: flex-end; }
   .topbar .toolbar { order: 3; flex: none; flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
   .topbar .toolbar .btn { justify-content: center; white-space: normal; text-align: center; padding: 0 6px; }
-  .topbar .toolbar .count { margin-left: 0; text-align: center; }
+  .topbar .toolbar .counts { margin-left: 0; align-items: center; text-align: center; }
   .topbar .view-switch { width: 100%; }
   .topbar .view-switch .view-radio { flex: 1; }
 }
