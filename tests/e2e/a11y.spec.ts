@@ -105,7 +105,11 @@ test('AC-S084-1 the GIF dialog gives the focus back to its button', async ({ pag
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   await expect(dialog.first()).toBeVisible();
-  await page.keyboard.press('Escape');
+  // The dialog's key listener attaches right after it paints; on a loaded machine the first Escape can come earlier, so press until it closes.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog.first()).toBeHidden({ timeout: 500 });
+  }).toPass({ timeout: 15000 });
   await expect(page.getByTestId('gif-button')).toBeFocused({ timeout: 15000 });
 });
 

@@ -20,6 +20,7 @@ interface Props {
 export function GifDialog({ job, onClose }: Props) {
   const [state, setState] = useState<State>({ kind: 'working', done: 0, total: 1 });
   const [attempt, setAttempt] = useState(0);
+  const [shareFailed, setShareFailed] = useState(false);
   const cancelRef = useRef<() => void>(() => undefined);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -75,8 +76,10 @@ export function GifDialog({ job, onClose }: Props) {
   const share = async (blob: Blob) => {
     try {
       await navigator.share({ files: [new File([blob], t('gif.fileName'), { type: 'image/gif' })] });
-    } catch {
-      /* the user closed the share sheet */
+      setShareFailed(false);
+    } catch (e) {
+      // Closing the share sheet is not an error; anything else (no permission, no file support) is said, and Save stays.
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setShareFailed(true);
     }
   };
 
@@ -105,6 +108,7 @@ export function GifDialog({ job, onClose }: Props) {
           <>
             <h2 id="gif-title">{t('gif.ready', { size: mb(state.blob.size) })}</h2>
             <img className="gif-preview" src={state.url} alt={t('gif.preview')} width={config.gif.width / 2} />
+            {shareFailed ? <p className="note" role="alert" data-testid="gif-share-failed">{t('gif.shareFailed')}</p> : null}
             <div className="row-end">
               {canShare(state.blob) ? <button type="button" className="btn" onClick={() => void share(state.blob)}>{t('gif.share')}</button> : null}
               <button type="button" className="btn" onClick={close}>{t('gif.close')}</button>

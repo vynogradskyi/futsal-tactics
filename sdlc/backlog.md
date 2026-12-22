@@ -849,8 +849,25 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Devops before any deploy: the CSP in `firebase.json` (`default-src 'none'`, `connect-src 'none'`) must allow the app's own scripts, styles, workers, `sw.js` and same-origin fetches; it was written for the static prototype only.
 
 ### STORY-089 Browser and device matrix
-Phase 1-2. PM P2. Status Backlog.
+Phase 1-2. PM P2. Status On review (matrix and emulation evidence written; manual passes open for the owner).
 AC: Given the matrix in `sdlc/project.md`, then a manual pass on each Tier 1 browser, the Telegram in-app browsers and the Tier-1 devices (iPhone 17 Pro and the 10.5-inch iPad, STORY-122; QA first verifies Safari capabilities on the iPad: WebP encode, pointer events, Web Worker) has no blocker; results recorded with QA.
+
+Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-1-board`). This is the matrix and the state of the evidence; NO real-device or other-browser result is invented. Emulation and real-device results are kept apart (`sdlc/project.md`, "Verification matrix").
+
+| Environment | Tier | Verified how, today | Open |
+|---|---|---|---|
+| iPad 10.5-inch (Pro 10.5 / Air 3 class), Safari, finger and Pencil | 1 | Emulation only: Playwright WebKit (Desktop Safari engine, mouse and synthetic pointer events) at 768x1024, 820x1180, 834x1194, 1024x768, 1180x820 and Split View widths in `layout.spec.ts`, `touch.spec.ts`, `presets.spec.ts`; GIF paths in `gifIpad.spec.ts` (STORY-119); fake `visualViewport` for the keyboard (STORY-118) | Everything on the real iPad (STORY-122): touch and Pencil drag, Scribble, keyboard, safe areas, Split View, GIF save sheet, speed and memory, model and iPadOS version still unread (the build floor `safari15` depends on it), WebP and module Worker capability check |
+| iPhone 17 Pro, Safari | 1 | Emulation only: WebKit at 390x844 and 844x390 (viewport size only, no iOS UA, no real touch) | Real run: board, record, playback, Settings, GIF, safe areas, Dynamic Island, on-screen keyboard |
+| Desktop Chrome, latest two | 1 | Playwright Chromium (Desktop Chrome, 1280x720) runs the whole e2e suite; Chromium also runs the CDP touch sequences, the phone performance profile and the pixel goldens | Manual pass on the real Chrome (latest and previous), at 1920x1080 and with OS dark mode |
+| Desktop Safari (macOS), latest two | 1 | Playwright WebKit runs the whole e2e suite (1280x720); it is the same engine family but not the Safari application | Manual pass in Safari itself |
+| Desktop Firefox, latest two | 1 | NOT run: the Playwright config has no Firefox project and no Firefox browser is installed | Add a Firefox project (cheap, to confirm with the owner) or a manual pass |
+| Telegram in-app browsers (iOS, Android) | 1 from phase 2 | Not applicable in phase 1 (no Telegram login yet) | Phase 2; the Android reference phone is still unnamed (QA O-1) |
+| Edge, Samsung Internet, Firefox Android | 2 | Not run (Edge is Chromium; covered only by inference) | Smoke pass if time allows |
+
+- What was verified in emulation and how, in short: all e2e tests run in both Chromium and WebKit (`npm run test:e2e`), every one under the zero-request guard; the viewport list of `sdlc/project.md` is covered at the sizes named in the spec files above; reduced motion, text spacing and offline have their own specs; three-theme pixel goldens on Chromium (`npm run test:goldens`).
+- What emulation cannot show (never reported as verified): real touch and Pencil, the on-screen keyboard, iOS save and share sheets, Safari storage eviction, real memory and speed, real Safari version support of `FontFace` in Workers, VoiceOver and TalkBack, high contrast mode, OS dark mode with light chrome.
+- Recommended order for the owner's device pass (checklist for QA to run with the owner): 1) open the preview URL over HTTPS on the iPad and read the device probe; 2) STORY-122 pass in portrait, landscape and Split View; 3) STORY-119 ten exports with a stopwatch; 4) the same on the iPhone 17 Pro; 5) Safari, Chrome and Firefox on the desktop; 6) record device, OS, browser version, language and notes in STORY-122.
+- Status: the matrix and evidence are written and the AC's manual passes are NOT done, so the story stays open after review; QA ticks it only when the owner has recorded the device runs.
 
 ---
 
@@ -1100,8 +1117,19 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: e2e `touch.spec.ts` AC-S118-1 with a fake `visualViewport` injected by the test (headless browsers have no keyboard) on a phone and a tablet; the real keyboard is NOT verified: iOS panning of the visual viewport, Scribble and the real height are device checks. Real-device checks stay open for the owner (STORY-122, Tier-1 iPad).
 
 ### STORY-119 GIF on iPad Safari
-Req H7. Phase 1. PM P0. Status Backlog. Depends STORY-035, STORY-036.
+Req H7. Phase 1. PM P0. Status On review (emulation checks done; real iPad run open for the owner). Depends STORY-035, STORY-036.
 AC: Given 30 steps on the Tier-1 iPad (10.5-inch, older), then 10 consecutive exports complete without a reload and within the STORY-034 time (BD-14), and the file can be saved (Files or Photos) from the Download GIF button; failure shows a clear message. The spike (STORY-034) must also be run on an iPad, not only on a phone.
+
+Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-1-board`). EMULATION ONLY (Playwright 1.66.1 WebKit and Chromium on a macOS desktop); the Tier-1 iPad and iPhone are NOT verified and stay open for the owner:
+- New e2e `tests/e2e/gifIpad.spec.ts`, run in WebKit and Chromium, with the app's service worker blocked where a Worker script is stubbed:
+  - AC-S119-1: ten consecutive 30-step exports without a reload: 10 Workers created, at least 9 observed closed (terminate), every export under the 20 s of STORY-034, no run-to-run slowdown; desktop numbers WebKit 1.3 to 1.9 s and 427 KB, Chromium 0.8 to 1.4 s and 420 KB (annotations of the test, NOT iPad numbers).
+  - AC-S119-2: the longest allowed GIF (39 steps, 59 s): 430 frames, delays sum to exactly 59.0 s, 547 KB in WebKit (1.9 s) and 540 KB in Chromium; far under the 3 MB goal and the 8 MB cap.
+  - AC-S119-3 (Chromium only, CDP): after ten exports the page heap grows by less than 15 MB; the frames live in the Worker and the page only keeps the file. WebKit has no equivalent measure here. Memory design (code review): one canvas, one previous frame, the byte cap checked after every frame, the Worker terminated after each export, the blob URL revoked when the dialog closes.
+  - AC-S119-4 and 5 (iPad Safari download path, as far as emulation goes): the Save link is a real anchor with `download="tactic.gif"` and a `blob:` URL; where `navigator.canShare` accepts files (iPadOS), "Share or save to Photos" is offered and calls `navigator.share` with a `tactic.gif` file of type `image/gif`; where it does not, only the link shows. The share API is injected into the page by the test (an emulation of iPadOS Safari, not a hook in the app).
+  - AC-S119-6 (no hang): a Worker that never says ready is dropped after 4 s and the sliced main-thread path finishes (12 steps, 5.4 s including the 4 s wait); the longest frame gap during the export was 103 ms in Chromium and 144 ms in WebKit, so the progress dialog keeps painting.
+  - AC-S119-7 (failure message): a Worker that reports failure gives the alert "Could not create the GIF on this device. Try a shorter recording." with Close and Try again, and the board keeps working.
+- Code change: a share that fails for a reason other than the user closing the sheet (AbortError) now shows "Sharing did not work on this device. Use Save GIF instead." (`gif.shareFailed`), with the Save link still there; it was silent before.
+- Open for the owner (real devices, no result is claimed): the spike on the Tier-1 10.5-inch iPad and the iPhone 17 Pro (30 steps, 10 consecutive exports, time and size with a stopwatch, STORY-034 and STORY-125); that "Save GIF" really offers Files or Photos on iPadOS (the iOS save sheet cannot be driven in a browser emulation); that `FontFace` in a module Worker works in that Safari (if not, the caption falls back to the system font, nothing fails); module Worker start and `OffscreenCanvas` 2D on that iPadOS (otherwise the main-thread path runs, tested above only on desktop); real memory pressure with other tabs open; Split View and Slide Over during an export.
 
 ### STORY-120 Safari storage limits and clearing
 Req H8, OQ-I5. Phase 1. PM P2. Status On review. Depends STORY-011.

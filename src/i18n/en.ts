@@ -161,6 +161,7 @@ export const en = {
   'gif.save': 'Save GIF',
   'gif.share': 'Share or save to Photos',
   'gif.close': 'Close',
+  'gif.shareFailed': 'Sharing did not work on this device. Use Save GIF instead.',
   'gif.failed': 'Could not create the GIF on this device. Try a shorter recording.',
   'gif.tooBig': 'The GIF would be larger than {max}. Shorten the recording and try again.',
   'gif.retry': 'Try again',

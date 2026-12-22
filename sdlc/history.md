@@ -45,3 +45,5 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-21 STORY-017 e2e proof: two viewers see one board in two themes, playback and GIF follow the theme
 2026-12-21 STORY-035 Bundled Inter Bold (OFL) Latin+Cyrillic 32 KB for GIF captions, FontFace in Worker, precached
 2026-12-22 STORY-089 Pixel goldens for GIF frame in Wood, White, Blue on pinned Chromium, update flag documented
+2026-12-22 STORY-119 GIF export on iPad Safari checked in emulation: 10 exports, 59 s GIF, share path, fallback; device open
+2026-12-22 STORY-089 Browser and device matrix written with emulation evidence; real devices and Firefox open
