@@ -13,7 +13,10 @@ export interface Action {
 }
 
 export interface Step {
+  /** The user's title. While `autoTitle` is set the title is generated from the actions and this stays empty (STORY-028). */
   readonly title: string;
+  /** True until the user edits the title: the shown title is generated from the actions and follows them. Absent = the title is the user's, even when empty (a cleared title hides the caption). */
+  readonly autoTitle?: true;
   readonly description: string;
   readonly actions: readonly Action[];
 }
@@ -24,7 +27,8 @@ export type Op =
   | { readonly type: 'move'; readonly piece: PieceId; readonly to: Point; readonly mode: MoveMode }
   | { readonly type: 'merge'; readonly index: number }
   | { readonly type: 'split'; readonly index: number }
-  | { readonly type: 'text'; readonly index: number; readonly title?: string; readonly description?: string };
+  /** `autoTitle` gives the title back to the generator (Escape in a field that held the generated title); it replaces a `title` in the same edit. */
+  | { readonly type: 'text'; readonly index: number; readonly title?: string; readonly description?: string; readonly autoTitle?: true };
 
 export interface Recording {
   readonly view: ViewKind;
@@ -33,6 +37,10 @@ export interface Recording {
 }
 
 export type Refusal = 'stepCap' | 'actionCap' | 'mergeSharedPiece' | 'noPrevious' | 'noop' | 'badIndex';
+
+/** The step with an explicit title (a title typed by the user, possibly empty). */
+const explicit = (s: Step, title: string): Step => ({ title, description: s.description, actions: s.actions });
+const generated = (s: Step): Step => ({ title: '', autoTitle: true, description: s.description, actions: s.actions });
 
 export function newRecording(view: ViewKind, initial: Layout): Recording {
   return { view, initial, ops: [] };
@@ -64,7 +72,7 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
         if (steps.length >= config.recording.maxSteps) return refuse(steps, 'stepCap');
         const current = positionsAfter(initial, steps, steps.length)[op.piece];
         if (samePoint(current, op.to)) return refuse(steps, 'noop');
-        return { steps: [...steps, { title: '', description: '', actions: [{ pieceId: op.piece, to: op.to }] }] };
+        return { steps: [...steps, { title: '', autoTitle: true, description: '', actions: [{ pieceId: op.piece, to: op.to }] }] };
       }
       const last = steps[steps.length - 1]!;
       const start = positionsAfter(initial, steps, steps.length - 1)[op.piece];
@@ -104,10 +112,10 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
     case 'text': {
       const s = steps[op.index];
       if (!s) return refuse(steps, 'badIndex');
-      const title = op.title === undefined ? s.title : truncateGraphemes(cleanText(op.title), config.recording.titleMax);
       const description =
         op.description === undefined ? s.description : truncateGraphemes(cleanMultiline(op.description), config.recording.descriptionMax);
-      return { steps: [...steps.slice(0, op.index), { ...s, title, description }, ...steps.slice(op.index + 1)] };
+      const titled = op.autoTitle ? generated(s) : op.title === undefined ? s : explicit(s, truncateGraphemes(cleanText(op.title), config.recording.titleMax));
+      return { steps: [...steps.slice(0, op.index), { ...titled, description }, ...steps.slice(op.index + 1)] };
     }
   }
 }
@@ -139,7 +147,14 @@ export function replay(initial: Layout, view: ViewKind, ops: readonly Op[]): { r
 function pushOp(ops: Op[], op: Op): void {
   const last = ops[ops.length - 1];
   if (op.type === 'text' && last?.type === 'text' && last.index === op.index) {
-    ops[ops.length - 1] = { ...last, ...(op.title !== undefined ? { title: op.title } : {}), ...(op.description !== undefined ? { description: op.description } : {}) };
+    const retitled = op.title !== undefined || op.autoTitle === true; // a newer title choice replaces the older one
+    const description = op.description ?? last.description;
+    const title = retitled ? op.title : last.title;
+    const auto = retitled ? op.autoTitle === true : last.autoTitle === true;
+    ops[ops.length - 1] = {
+      type: 'text', index: last.index, ...(title !== undefined ? { title } : {}), ...(auto ? { autoTitle: true as const } : {}),
+      ...(description !== undefined ? { description } : {}),
+    };
   } else ops.push(op);
 }
 
@@ -185,7 +200,9 @@ export function compact(rec: Recording): Recording {
   const ops: Op[] = [];
   foldSteps(rec).forEach((s, i) => {
     s.actions.forEach((a, k) => ops.push({ type: 'move', piece: a.pieceId, to: a.to, mode: k === 0 ? 'newStep' : 'addToStep' }));
-    if (s.title !== '' || s.description !== '') ops.push({ type: 'text', index: i, title: s.title, description: s.description });
+    if (!s.autoTitle || s.description !== '') {
+      ops.push({ type: 'text', index: i, ...(s.autoTitle ? {} : { title: s.title }), description: s.description });
+    }
   });
   return { ...rec, ops };
 }

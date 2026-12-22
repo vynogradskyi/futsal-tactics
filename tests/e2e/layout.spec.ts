@@ -152,7 +152,7 @@ test('AC-S115-2 rotating keeps an open label editor and its typed text, and a pa
   const slider = page.getByRole('slider', { name: 'Playback position' });
   const t = await slider.inputValue();
   await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(page.getByTestId('play-caption-title')).toHaveText('Step 1');
+  await expect(page.getByTestId('play-caption-title')).toHaveText(/^Side 1 player \d+ moves$/);
   expect(await slider.inputValue()).toBe(t);
 });
 

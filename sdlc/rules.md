@@ -224,3 +224,9 @@ Small judgement calls made by the qa-tester role while fixing defects; the minim
 - Toolbar (STORY-109): the GIF length sits under the step count and keeps its room (hidden, so not read out) from the start of the recording, so the first step does not shift the court.
 - Status rule used in this pass: Done when every criterion that emulation can prove passes and what is left is a device pass that STORY-122 owns; On review when a criterion of the story itself is a device, manual or designer item (084 screen reader, 087 device targets, 089 manual matrix, 110 golden baseline and the owner's look, 116 on-device precision, 119 iPad runs, 133 deviation and designer peek).
 
+## Missing acceptance criteria built (22.12.2026, "assumed, to confirm")
+
+Built by the developer role after QA found criteria written in the stories but not built. Where the text was ambiguous the minimal conservative choice was taken; each is open to change by the owner, PM or designer.
+
+- Generated step titles (AC-S028-2, -3): wording "{piece} moves", "{piece} and {piece} move", "{n} pieces move" ("pieces", not "players", because the ball counts; docs/01 writes "3 players move" and leaves the wording to the designer). A piece is named by its name when it has one, otherwise by its spoken label ("Side 1 player 2"), because shirt numbers repeat between sides. The generated title is derived, never stored: a step carries a flag until the user edits the title, so old recordings read back the same way. A title the user clears stays empty and its caption is hidden; the list then reads "Step n". The generated title is also drawn in the GIF caption (docs/02 7.3: "the GIF always has content"); AC-S035-6 (no title, no caption) now applies only to a title the user cleared.
+

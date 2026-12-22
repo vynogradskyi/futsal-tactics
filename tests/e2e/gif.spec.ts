@@ -23,6 +23,7 @@ test('AC-S035-1..6 a GIF is made in a Worker, downloads, and decodes with the ri
   await page.getByTestId('step-list').getByRole('button').nth(1).click();
   await page.getByTestId('step-title').fill('Wing runs');
   await dragBy(page, 's2-1', -90, 20);
+  await page.getByTestId('step-title').fill(''); // a cleared title is the user's choice: no caption for that step
   await page.getByTestId('stop').click();
   await expect(page.getByTestId('gif-button')).toBeEnabled();
   await page.getByTestId('gif-button').click();
@@ -55,7 +56,7 @@ test('AC-S035-1..6 a GIF is made in a Worker, downloads, and decodes with the ri
   }
   expect(rows[0]![0]).toBe(0); // opening hold: no title, empty caption
   expect(rows[0]![1]).toBeLessThan(80); // the 2 px dark rule above the strip
-  expect(rows[1]![0]).toBe(0); // last frame: step 2 has no title, so its strip is empty too (the title test below covers text)
+  expect(rows[1]![0]).toBe(0); // last frame: step 2's title was cleared, so its strip is empty (the title test below covers text)
 });
 
 test('AC-S035-6 the caption shows i/n and the title for a titled step', async ({ page }, info) => {
@@ -74,6 +75,20 @@ test('AC-S035-6 the caption shows i/n and the title for a titled step', async ({
   let dark = 0;
   for (let y = 325; y < 350; y++) for (let x = 0; x < 300; x++) if (canvas[(y * 640 + x) * 4]! < 100) dark++;
   expect(dark).toBeGreaterThan(100); // text pixels in the strip
+});
+
+test('AC-S028-3 / AC-S035-6 an untitled step draws its generated title in the caption', async ({ page }, info) => {
+  await record(page, 1); // no title typed: the generated "Side 1 player n moves"
+  await page.getByTestId('gif-button').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gif-save').click({ timeout: 60_000 })]);
+  const path = info.outputPath('generated.gif');
+  await download.saveAs(path);
+  const rd = new GifReader(await readFile(path));
+  const canvas = new Uint8Array(640 * 378 * 4);
+  rd.decodeAndBlitFrameRGBA(rd.numFrames() - 1, canvas);
+  let dark = 0;
+  for (let y = 325; y < 350; y++) for (let x = 0; x < 300; x++) if (canvas[(y * 640 + x) * 4]! < 100) dark++;
+  expect(dark).toBeGreaterThan(100);
 });
 
 test('AC-S035-11 39 steps enable the button, 40 disable it with the real total, merging or undo re-enables', async ({ page }) => {

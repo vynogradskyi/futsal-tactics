@@ -72,7 +72,7 @@ export type Intent =
   | { readonly type: 'undo' }
   | { readonly type: 'merge'; readonly index: number }
   | { readonly type: 'split'; readonly index: number }
-  | { readonly type: 'text'; readonly index: number; readonly title?: string; readonly description?: string }
+  | { readonly type: 'text'; readonly index: number; readonly title?: string; readonly description?: string; readonly autoTitle?: true }
   | { readonly type: 'selectStep'; readonly index: number }
   | { readonly type: 'discard' }
   | { readonly type: 'play' }

@@ -90,6 +90,7 @@ function parseOps(v: unknown, view: ViewKind): Op[] | null {
         ops.push({
           type: 'text', index: o['index'] as number,
           ...(typeof o['title'] === 'string' ? { title: o['title'] } : {}),
+          ...(o['autoTitle'] === true ? { autoTitle: true as const } : {}),
           ...(typeof o['description'] === 'string' ? { description: o['description'] } : {}),
         });
         break;

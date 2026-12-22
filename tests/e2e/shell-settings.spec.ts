@@ -157,7 +157,7 @@ test('AC-S033-1 the playback caption shows the title and the description of the 
   await expect(title).toHaveText('Press high');
   await expect(page.getByTestId('play-caption-text')).toHaveText('Side 1 closes the passing lane.');
   await page.getByRole('button', { name: 'Next step' }).click();
-  await expect(title).toHaveText('Step 2');
+  await expect(title).toHaveText(/^Side 2 player \d+ moves$/); // no title typed: the generated one (STORY-028)
   await expect(page.getByTestId('play-caption-text')).toHaveCount(0);
   await page.getByRole('button', { name: 'Previous step' }).click();
   await expect(title).toHaveText('Press high');
@@ -193,7 +193,7 @@ test('AC-S033-2 playback controls work from the keyboard and are at least 44 px'
   const next = controls.getByRole('button', { name: 'Next step' });
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('play-caption-title')).toHaveText('Step 1');
+  await expect(page.getByTestId('play-caption-title')).toHaveText(/^Side 1 player \d+ moves$/);
   const slider = controls.getByRole('slider', { name: 'Playback position' });
   await slider.focus();
   await page.keyboard.press('Home');

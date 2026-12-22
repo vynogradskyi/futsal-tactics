@@ -20,6 +20,7 @@ import { SettingsPanel } from '../settings/SettingsPanel';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PiecePopover } from './PiecePopover';
 import { pieceLabel } from './pieceLabel';
+import { effectiveTitle } from './stepTitle';
 import { GifDialog } from './GifDialog';
 import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
@@ -256,7 +257,7 @@ export function BoardScreen() {
   const gifReason = steps.length === 0 ? t('gif.reason.noSteps') : gifTooLong ? t('gif.reason.tooLong', { total: gifSeconds, max: config.gif.maxSeconds, steps: config.gif.maxSteps }) : null;
   const startGif = () => {
     if (!session.rec || gifReason) return;
-    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps, gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, colors: session.board.look.colors, labels });
+    setGifJob({ view: session.rec.view, theme, initial: session.rec.initial, steps: steps.map((st) => ({ ...st, title: effectiveTitle(st, session.board.look.pieces) })), gkBadge: t('piece.badge.gk'), pieces: session.board.look.pieces, colors: session.board.look.colors, labels });
   };
   const gifButton = hasRec ? (
     <button type="button" className="btn" disabled={gifReason !== null} aria-describedby={gifReason ? 'gif-reason' : undefined} onClick={startGif} data-testid="gif-button">
@@ -427,12 +428,12 @@ export function BoardScreen() {
             ) : null}
             {editor}
           </main>
-          {playing ? <PlaybackBar playback={playback} steps={steps} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
+          {playing ? <PlaybackBar playback={playback} steps={steps} pieces={session.board.look.pieces} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
         </div>
 
         {hasRec ? (
           <StepPanel
-            steps={steps} active={session.activeStep} editable={recording || mode === 'review'}
+            steps={steps} pieces={session.board.look.pieces} active={session.activeStep} editable={recording || mode === 'review'}
             onSelect={(index) => dispatch({ type: 'selectStep', index })}
             onText={(index, v) => dispatch({ type: 'text', index, ...v })}
             onMerge={(index) => dispatch({ type: 'merge', index })}
