@@ -1,6 +1,6 @@
 import { config } from './config';
 import { cleanMultiline, cleanText, truncateGraphemes } from './text';
-import type { Layout, PieceId, Point, ViewKind } from './types';
+import type { Layout, PieceId, Spot, ViewKind } from './types';
 
 /**
  * Recording model (docs/06 section 6): the initial layout plus an append-only
@@ -9,7 +9,7 @@ import type { Layout, PieceId, Point, ViewKind } from './types';
  */
 export interface Action {
   readonly pieceId: PieceId;
-  readonly to: Point;
+  readonly to: Spot;
 }
 
 export interface Step {
@@ -24,7 +24,7 @@ export interface Step {
 export type MoveMode = 'newStep' | 'addToStep';
 
 export type Op =
-  | { readonly type: 'move'; readonly piece: PieceId; readonly to: Point; readonly mode: MoveMode }
+  | { readonly type: 'move'; readonly piece: PieceId; readonly to: Spot; readonly mode: MoveMode }
   | { readonly type: 'merge'; readonly index: number }
   | { readonly type: 'split'; readonly index: number }
   /** `autoTitle` gives the title back to the generator (Escape in a field that held the generated title); it replaces a `title` in the same edit. */
@@ -46,11 +46,13 @@ export function newRecording(view: ViewKind, initial: Layout): Recording {
   return { view, initial, ops: [] };
 }
 
-const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
+/** A held ball is where its holder is, so two held spots are equal when holder and side are; `x`, `y` count only for a free piece. */
+const samePoint = (a: Spot, b: Spot): boolean =>
+  a.hold || b.hold ? a.hold?.by === b.hold?.by && a.hold?.angle === b.hold?.angle : a.x === b.x && a.y === b.y;
 
 /** Positions after the first `n` steps (n = 0 is the initial layout). Derived, never stored. */
 export function positionsAfter(initial: Layout, steps: readonly Step[], n: number): Layout {
-  const pos: Record<PieceId, Point> = { ...initial };
+  const pos: Record<PieceId, Spot> = { ...initial };
   for (let i = 0; i < Math.min(n, steps.length); i++) {
     for (const a of steps[i]!.actions) pos[a.pieceId] = a.to;
   }

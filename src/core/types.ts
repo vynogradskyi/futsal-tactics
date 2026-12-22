@@ -37,7 +37,21 @@ export interface PieceInfo {
 /** What the pieces show: nothing, the shirt number, or the number plus the name (viewer preference, DS 4.2). */
 export type LabelMode = 'numbers' | 'numbersNames' | 'none';
 
-export type Layout = Readonly<Record<PieceId, Point>>;
+/** Possession (docs/02 4.4.1): who holds the ball and on which side of them, in whole degrees of the canonical frame. */
+export interface Hold {
+  readonly by: PieceId;
+  readonly angle: number;
+}
+
+/**
+ * Where a piece stands. Only the ball may carry `hold`: then it is drawn touching its holder, at the drawn piece sizes,
+ * and `x`, `y` are only where it was when it was picked up.
+ */
+export interface Spot extends Point {
+  readonly hold?: Hold;
+}
+
+export type Layout = Readonly<Record<PieceId, Spot>>;
 
 /** How a piece is drawn. Photos and Stickers arrive with phase 3 and only where available (STORY-019); until then Discs is the only value. */
 export type PieceStyle = 'discs';

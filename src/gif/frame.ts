@@ -6,6 +6,7 @@ import type { LabelMode, Layout, PieceInfo, ThemeKey, ViewKind } from '@/core/ty
 import { createViewport } from '@/core/viewport';
 import { paintScene, type Ctx2D } from '@/render/canvas/paintScene';
 import { buildScene } from '@/render/scene/buildScene';
+import { drawnLayout } from '@/render/scene/possession';
 import { GIF_FONT_STACK, THEMES, TOKENS } from '@/render/tokens';
 
 /** Everything a GIF frame depends on. Plain data: it crosses into the Worker by structured clone. */
@@ -45,7 +46,7 @@ export function renderFrame(ctx: Ctx2D, job: GifJob, t: number): void {
   const theme = THEMES[job.theme];
   const vp = createViewport({ view: job.view, areaWidth: width, areaHeight: courtHeight });
   const scene = buildScene({
-    viewport: vp, theme: job.theme, layout: positionsAt(job.initial, job.steps, t), gkBadge: job.gkBadge,
+    viewport: vp, theme: job.theme, layout: positionsAt(job.initial, job.steps, t, (l) => drawnLayout(vp, l, job.pieces)), gkBadge: job.gkBadge,
     ...(job.colors ? { colors: job.colors } : {}),
     ...(job.pieces ? { pieces: job.pieces } : {}), ...(job.labels ? { labels: job.labels } : {}),
   });

@@ -1,6 +1,6 @@
 import { defaultLook, type Look } from './look';
 import { boundsOf, clampToView, cloneLayout, DEFAULT_LAYOUTS, PIECE_IDS } from './pieces';
-import type { Layout, PieceId, Point, ViewKind } from './types';
+import type { Layout, PieceId, Spot, ViewKind } from './types';
 
 /**
  * Board state outside recording: which court view is shown, the layout of each
@@ -29,8 +29,8 @@ export function currentLayout(s: BoardState): Layout {
 }
 
 /** Commit a move: clamp into the view and round ONCE to integer cm (clampToView is the single rounding step); the moved piece goes on top. */
-export function commitMove(s: BoardState, id: PieceId, to: { x: number; y: number }): BoardState {
-  const p: Point = clampToView(s.view, to);
+export function commitMove(s: BoardState, id: PieceId, to: Spot): BoardState {
+  const p: Spot = clampToView(s.view, to);
   const next: Layout = { ...currentLayout(s), [id]: p };
   const order = id === 'ball' ? s.order : [...s.order.filter((o) => o !== id), id];
   return {
@@ -47,10 +47,14 @@ export function enterView(s: BoardState, view: ViewKind): { readonly board: Boar
   const b = boundsOf('half');
   const from = s.layouts.full;
   const slots = DEFAULT_LAYOUTS.half;
-  const out = {} as Record<PieceId, Point>;
+  const out = {} as Record<PieceId, Spot>;
   let moved = 0;
   for (const id of PIECE_IDS) {
     const p = from[id];
+    if (p.hold) {
+      out[id] = clampToView('half', p); // a held ball stays with its holder, wherever the holder goes
+      continue;
+    }
     const inside = p.x >= b.xMin && p.x <= b.xMax && p.y >= b.yMin && p.y <= b.yMax;
     if (!inside) moved++;
     out[id] = inside ? { ...p } : { ...slots[id] };

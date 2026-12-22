@@ -1,6 +1,6 @@
 import { config } from './config';
 import { positionsAfter, type Step } from './recording';
-import type { Layout, PieceId, Point } from './types';
+import type { Layout, PieceId, Spot } from './types';
 
 /**
  * The single timeline (decision 19): a 0.5 s hold at the start, then per step a
@@ -33,9 +33,12 @@ export function stepIndexAt(t: number, stepCount: number): number {
 /**
  * Piece positions at time t (ms): linear interpolation, all actions of a step in
  * parallel; at the end of each move positions are exactly the recorded integers.
+ * `resolve` turns a held ball into a plain position (it depends on the drawn piece
+ * sizes, so the renderer supplies it). It is applied to both ends of a move, so a
+ * carried ball travels with its holder and a pass lands where the receiver ends.
  */
-export function positionsAt(initial: Layout, steps: readonly Step[], t: number): Record<PieceId, Point> {
-  const pos: Record<PieceId, Point> = { ...initial };
+export function positionsAt(initial: Layout, steps: readonly Step[], t: number, resolve: (l: Layout) => Layout = (l) => l): Layout {
+  const pos: Record<PieceId, Spot> = { ...initial };
   for (let i = 0; i < steps.length; i++) {
     const w = stepWindow(i);
     const step = steps[i]!;
@@ -45,14 +48,21 @@ export function positionsAt(initial: Layout, steps: readonly Step[], t: number):
     }
     if (t > w.moveStart) {
       const u = (t - w.moveStart) / moveMs;
-      for (const a of step.actions) {
-        const from = pos[a.pieceId];
-        pos[a.pieceId] = { x: from.x + (a.to.x - from.x) * u, y: from.y + (a.to.y - from.y) * u };
+      const end: Record<PieceId, Spot> = { ...pos };
+      for (const a of step.actions) end[a.pieceId] = a.to;
+      const from = resolve(pos);
+      const to = resolve(end);
+      const out: Record<PieceId, Spot> = { ...from };
+      for (const id of Object.keys(out) as PieceId[]) {
+        const p = from[id];
+        const q = to[id];
+        if (p.x !== q.x || p.y !== q.y) out[id] = { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u };
       }
+      return out;
     }
     break;
   }
-  return pos;
+  return resolve(pos);
 }
 
 /** End-of-step layouts, derived on demand (never stored). */

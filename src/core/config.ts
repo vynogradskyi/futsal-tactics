@@ -113,6 +113,14 @@ export const config = {
     thumbHalfHeight: 300,
   },
 
+  /** The ball sticks to a player (docs/02 4.4.1). Gaps in screen px between the edge of the ball and the edge of the player. */
+  possession: {
+    attachGapPx: 8,
+    /** A held ball is let go beyond this gap, and never below the move threshold. */
+    releaseGapPx: 16,
+    snapMs: 80,
+  },
+
   drag: {
     /** Pointer-start thresholds in px: below them the gesture is a tap (STORY-003). */
     startThresholdMouse: 4,

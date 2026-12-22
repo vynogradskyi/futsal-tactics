@@ -5,7 +5,7 @@ import { boundsOf, PIECE_IDS } from './pieces';
 import { compact, foldSteps, replay, type Op, type Recording } from './recording';
 import { initialSession, type Mode, type SessionState } from './session';
 import { DEFAULT_COLORS, SIDE_PALETTE, type LookColors } from './palette';
-import type { Layout, PieceId, PieceInfo, Point, ViewKind } from './types';
+import type { Hold, Layout, PieceId, PieceInfo, Spot, ViewKind } from './types';
 
 /**
  * Guest snapshot (STORY-011): the board plus the unsaved recording, versioned.
@@ -48,19 +48,30 @@ export function serialize(s: SessionState): StoredBoard {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function parsePoint(v: unknown, view: ViewKind): Point | null {
+/** A holder must be a player and the angle whole degrees; boards saved before possession have no `hold`. */
+function parseHold(v: unknown): Hold | null {
+  if (!isObj(v)) return null;
+  const by = PIECE_IDS.find((id) => id === v['by'] && id !== 'ball');
+  const angle = v['angle'];
+  return by && Number.isInteger(angle) && (angle as number) >= 0 && (angle as number) < 360 ? { by, angle: angle as number } : null;
+}
+
+function parsePoint(v: unknown, view: ViewKind, piece: PieceId): Spot | null {
   if (!isObj(v) || !Number.isInteger(v['x']) || !Number.isInteger(v['y'])) return null;
   const b = boundsOf(view);
   const x = v['x'] as number;
   const y = v['y'] as number;
-  return x >= b.xMin && x <= b.xMax && y >= b.yMin && y <= b.yMax ? { x, y } : null;
+  if (x < b.xMin || x > b.xMax || y < b.yMin || y > b.yMax) return null;
+  if (piece !== 'ball' || v['hold'] === undefined) return { x, y };
+  const hold = parseHold(v['hold']);
+  return hold ? { x, y, hold } : null;
 }
 
 function parseLayout(v: unknown, view: ViewKind): Layout | null {
   if (!isObj(v)) return null;
-  const out: Partial<Record<PieceId, Point>> = {};
+  const out: Partial<Record<PieceId, Spot>> = {};
   for (const id of PIECE_IDS) {
-    const p = parsePoint(v[id], view);
+    const p = parsePoint(v[id], view, id);
     if (!p) return null;
     out[id] = p;
   }
@@ -74,8 +85,8 @@ function parseOps(v: unknown, view: ViewKind): Op[] | null {
     if (!isObj(o)) return null;
     switch (o['type']) {
       case 'move': {
-        const to = parsePoint(o['to'], view);
         const piece = PIECE_IDS.find((id) => id === o['piece']);
+        const to = piece ? parsePoint(o['to'], view, piece) : null;
         if (!to || !piece || (o['mode'] !== 'newStep' && o['mode'] !== 'addToStep')) return null;
         ops.push({ type: 'move', piece, to, mode: o['mode'] });
         break;

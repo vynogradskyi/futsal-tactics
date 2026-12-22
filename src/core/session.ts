@@ -6,7 +6,7 @@ import { presetById, presetLayout, type Preset, type PresetId } from './presets'
 import {
   apply, canUndo, foldSteps, newRecording, positionsAfter, undo, type Op, type Recording, type Refusal, type Step,
 } from './recording';
-import type { Layout, PieceId, Point, ViewKind } from './types';
+import type { Layout, PieceId, Spot, ViewKind } from './types';
 
 /**
  * The whole editing session of one board: idle moves, recording, review, playback.
@@ -66,9 +66,9 @@ export interface SessionState {
 export type Intent =
   | { readonly type: 'startRecording' }
   | { readonly type: 'stop' }
-  | { readonly type: 'move'; readonly id: PieceId; readonly to: Point }
+  | { readonly type: 'move'; readonly id: PieceId; readonly to: Spot }
   /** An arrow-key move: `at` is the key event's time in ms. It ignores the move thresholds and merges with the previous press of the same piece inside the merge window. */
-  | { readonly type: 'keyMove'; readonly id: PieceId; readonly to: Point; readonly at: number }
+  | { readonly type: 'keyMove'; readonly id: PieceId; readonly to: Spot; readonly at: number }
   | { readonly type: 'tooShort' }
   | { readonly type: 'toggleAdd' }
   | { readonly type: 'undo' }

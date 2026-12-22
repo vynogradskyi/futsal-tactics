@@ -3,10 +3,11 @@ import { config } from '@/core/config';
 import { classifyDrag, grabOffset, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
 import type { LookColors } from '@/core/palette';
 import { boundsOf, PIECES } from '@/core/pieces';
-import type { LabelMode, Layout, PieceId, PieceInfo, Point, ThemeKey } from '@/core/types';
+import type { LabelMode, Layout, PieceId, PieceInfo, Point, Spot, ThemeKey } from '@/core/types';
 import { keyboardStepPx, type Viewport } from '@/core/viewport';
 import { t } from '@/i18n';
 import { buildCourt, buildPieces } from '@/render/scene/buildScene';
+import { drawnLayout, keyBall, playerRadius, snapBall } from '@/render/scene/possession';
 import type { PieceNode } from '@/render/scene/types';
 import { CourtSvg, PieceBody, pieceTransform } from '@/render/svg/SceneSvg';
 import { THEMES, TOKENS } from '@/render/tokens';
@@ -26,14 +27,14 @@ export interface SvgBoardProps {
   readonly pieces?: readonly PieceInfo[];
   readonly labels?: LabelMode;
   /** A drag that counts as a move; `to` is a float court position and the caller commits (rounds) it. */
-  readonly onMove: (id: PieceId, to: Point) => void;
+  readonly onMove: (id: PieceId, to: Spot) => void;
   /** A drag past the start threshold but under the move threshold: the piece returned, nothing recorded. */
   readonly onTooShort?: () => void;
   /** The drag really began (past the start threshold) or ended: used to raise the piece. */
   readonly onDragStart?: (id: PieceId) => void;
   readonly onDragEnd?: () => void;
   /** An arrow-key move of the focused piece to a float court position; the caller commits (rounds) it (STORY-004). `at` is the key event time, ms. */
-  readonly onKeyMove?: (id: PieceId, to: Point, at: number) => void;
+  readonly onKeyMove?: (id: PieceId, to: Spot, at: number) => void;
   readonly disabled?: boolean;
   readonly colors?: LookColors;
   /** The active step: its ghosts, dashed paths and arrows (STORY-032). */
@@ -49,10 +50,14 @@ interface DragState {
   /** Pointer minus piece centre at the start, screen px. */
   readonly offX: number;
   readonly offY: number;
-  readonly startCourt: Point;
+  readonly startCourt: Spot;
   readonly scale: number;
   readonly el: SVGGElement;
-  last: Point;
+  last: Spot;
+  /** Dragging the ball: who it is stuck to now. */
+  holder: PieceId | null;
+  /** Dragging the holder: the ball element that travels along. */
+  readonly carried: SVGGElement | null;
   /** Pointer distance from the start, px. */
   dist: number;
   moved: boolean;
@@ -75,7 +80,9 @@ export function SvgBoard(p: SvgBoardProps) {
   const drag = useRef<DragState | null>(null);
   /** Pointers that are down, by id and type: the second finger cancels a drag, a palm resting while a Pencil draws is ignored. */
   const pointers = useRef(new Map<number, string>());
-  const returnTimer = useRef(0);
+  const snapTimer = useRef(0);
+  /** The ring around the player the dragged ball would stick to. */
+  const candidate = useRef<SVGGElement>(null);
   /** A drop was handed to the parent: once it has rendered, every piece is put where the scene says (a refused move changes nothing, so React writes nothing). */
   const syncAfterDrop = useRef(false);
   // Handlers read the latest props through a ref, so they never act on stale closures.
@@ -122,17 +129,43 @@ export function SvgBoard(p: SvgBoardProps) {
     listeners.current = null;
   };
 
+  const showCandidate = (id: PieceId | null) => {
+    const g = candidate.current;
+    if (!g) return;
+    g.style.display = id ? '' : 'none';
+    if (!id) return;
+    const { viewport: v, layout, pieces: infos } = props.current;
+    const c = v.toScreen(layout[id]);
+    g.setAttribute('transform', `translate(${c.x} ${c.y})`);
+    for (const ring of g.children) ring.setAttribute('r', String(playerRadius(v, id, infos) + 4));
+  };
+
+  /** Puts an element back where the latest scene has it, gliding unless motion is reduced. */
+  const sendHome = (el: SVGGElement, id: PieceId) => {
+    const home = nodes.current.find((n) => n.id === id);
+    if (!prefersReducedMotion()) {
+      el.style.transition = `transform ${config.drag.returnMs}ms ease-out`;
+      window.setTimeout(() => {
+        el.style.transition = '';
+      }, config.drag.returnMs);
+    }
+    if (home) el.style.transform = nodeCss(home);
+  };
+
   /** Ends the current drag; `notify` is false on unmount, where the parent state is gone. */
   const endDrag = (cancelled: boolean, notify = true) => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
     stopListening();
+    showCandidate(null);
+    window.clearTimeout(snapTimer.current);
+    d.el.style.transition = '';
     const cur = props.current;
     const v = cur.viewport;
     const distance = d.moved ? Math.max(d.dist, startThreshold(d.kind)) : d.dist; // out and back within the start threshold is still a drag
     let outcome: DragOutcome = classifyDrag({ pointer: d.kind, distance, moveThreshold: v.moveThreshold(), cancelled });
-    if (outcome.kind === 'move' && d.last.x === d.startCourt.x && d.last.y === d.startCourt.y) outcome = { kind: 'cancelled-short' }; // clamped onto the start: no displacement
+    if (outcome.kind === 'move' && d.last.x === d.startCourt.x && d.last.y === d.startCourt.y && d.last.hold?.by === d.startCourt.hold?.by) outcome = { kind: 'cancelled-short' }; // clamped onto the start: no displacement
     if (notify) cur.onDragEnd?.();
     if (outcome.kind === 'move') {
       const s = v.toScreen(d.last);
@@ -144,15 +177,13 @@ export function SvgBoard(p: SvgBoardProps) {
       return;
     }
     // Not a move: the piece returns to where it started, in every mode (STORY-003). Restore from the latest scene, never from a stored string.
-    const home = nodes.current.find((n) => n.id === d.id);
-    if (d.moved && !prefersReducedMotion()) {
-      d.el.style.transition = `transform ${config.drag.returnMs}ms ease-out`;
-      window.clearTimeout(returnTimer.current);
-      returnTimer.current = window.setTimeout(() => {
-        d.el.style.transition = '';
-      }, config.drag.returnMs);
+    if (d.moved) {
+      sendHome(d.el, d.id);
+      if (d.carried) sendHome(d.carried, 'ball');
+    } else {
+      const home = nodes.current.find((n) => n.id === d.id);
+      if (home) d.el.style.transform = nodeCss(home);
     }
-    if (home) d.el.style.transform = nodeCss(home);
     if (!notify) return;
     if (outcome.kind === 'tap') cur.onSelect(cur.selected === d.id ? null : d.id);
     else if (outcome.kind === 'cancelled-short') cur.onTooShort?.();
@@ -192,8 +223,10 @@ export function SvgBoard(p: SvgBoardProps) {
   /** A touch while a Pencil is down is the palm: iPadOS rejects most of it, the rest is ignored here (STORY-116). */
   const palm = (type: string): boolean => type === 'touch' && [...pointers.current.values()].includes('pen');
 
-  const onDown = (e: ReactPointerEvent<SVGGElement>, id: PieceId) => {
+  const onDown = (e: ReactPointerEvent<SVGGElement>, pressed: PieceId) => {
     const cur = props.current;
+    let id = pressed;
+    let el: SVGGElement = e.currentTarget;
     if (cur.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (palm(e.pointerType)) return; // a palm next to a Pencil is not a second finger
     if (drag.current || pointers.current.size > 1) {
@@ -201,17 +234,31 @@ export function SvgBoard(p: SvgBoardProps) {
       return;
     }
     const svg = svgRef.current;
-    const node = nodes.current.find((n) => n.id === id);
-    if (!svg || !node) return;
+    if (!svg) return;
     const rect = svg.getBoundingClientRect();
+    // A held ball's hit area overlaps its holder: inside the holder's visible disc the touch is the player's (docs/02 4.4.1).
+    const by = id === 'ball' ? cur.layout.ball.hold?.by : undefined;
+    if (by) {
+      const c = cur.viewport.toScreen(cur.layout[by]);
+      const holderEl = svg.querySelector<SVGGElement>(`[data-piece="${by}"]`);
+      if (holderEl && Math.hypot(e.clientX - rect.left - c.x, e.clientY - rect.top - c.y) <= playerRadius(cur.viewport, by, cur.pieces)) {
+        id = by;
+        el = holderEl;
+      }
+    }
+    const node = nodes.current.find((n) => n.id === id);
+    if (!node) return;
+    const drawn = drawnLayout(cur.viewport, cur.layout, cur.pieces)[id];
+    const start: Spot = id === 'ball' && cur.layout.ball.hold ? { ...drawn, hold: cur.layout.ball.hold } : { ...drawn };
     const kind = kindOf(e.pointerType);
     const grab = grabOffset(kind, { x: e.clientX - rect.left - node.x, y: e.clientY - rect.top - node.y });
     const d: DragState = {
       id, pointerId: e.pointerId, kind, startX: e.clientX, startY: e.clientY,
-      offX: grab.x, offY: grab.y, startCourt: { ...cur.layout[id] },
-      scale: node.scale, el: e.currentTarget, last: { ...cur.layout[id] }, dist: 0, moved: false,
+      offX: grab.x, offY: grab.y, startCourt: start,
+      scale: node.scale, el, last: start, dist: 0, moved: false,
+      holder: start.hold?.by ?? null,
+      carried: id !== 'ball' && cur.layout.ball.hold?.by === id ? svg.querySelector<SVGGElement>('[data-piece="ball"]') : null,
     };
-    window.clearTimeout(returnTimer.current);
     d.el.style.transition = '';
     drag.current = d;
     const l = {
@@ -229,8 +276,25 @@ export function SvgBoard(p: SvgBoardProps) {
         // Follow the pointer inside the court plus margin; at the edge the piece slides, it does not snap back.
         const b = boundsOf(v.view);
         const raw = v.toCourt(ev.clientX - r.left - d.offX, ev.clientY - r.top - d.offY);
-        d.last = { x: Math.min(b.xMax, Math.max(b.xMin, raw.x)), y: Math.min(b.yMax, Math.max(b.yMin, raw.y)) };
+        const free: Point = { x: Math.min(b.xMax, Math.max(b.xMin, raw.x)), y: Math.min(b.yMax, Math.max(b.yMin, raw.y)) };
+        const { layout, pieces: infos, order } = props.current;
+        if (d.id === 'ball') {
+          const held = snapBall(v, layout, v.toScreen(free), d.holder, infos, order);
+          const holder = held?.hold?.by ?? null;
+          if (holder !== d.holder && !prefersReducedMotion()) {
+            d.el.style.transition = `transform ${config.possession.snapMs}ms ease-out`;
+            window.clearTimeout(snapTimer.current);
+            snapTimer.current = window.setTimeout(() => {
+              d.el.style.transition = '';
+            }, config.possession.snapMs);
+          }
+          d.holder = holder;
+          d.last = held ?? free;
+          showCandidate(holder);
+        } else d.last = free;
         d.el.style.transform = css(v.toScreen(d.last), d.scale * config.layout.liftScale);
+        const ball = nodes.current.find((n) => n.id === 'ball');
+        if (d.carried && ball) d.carried.style.transform = css(v.toScreen(drawnLayout(v, { ...layout, [d.id]: d.last }, infos).ball), ball.scale);
       },
       up: (ev: PointerEvent) => {
         if (ev.pointerId !== d.pointerId || drag.current !== d) return;
@@ -253,6 +317,10 @@ export function SvgBoard(p: SvgBoardProps) {
       e.preventDefault();
       if (drag.current) return; // a pointer drag is in progress
       const step = keyboardStepPx(vp.drawnCourtWidth, e.shiftKey);
+      if (id === 'ball') {
+        p.onKeyMove?.(id, keyBall(vp, p.layout, arrow, step, p.pieces, p.order), e.timeStamp);
+        return;
+      }
       const at = vp.toScreen(p.layout[id]);
       p.onKeyMove?.(id, vp.toCourt(at.x + arrow.x * step, at.y + arrow.y * step), e.timeStamp);
       return;
@@ -286,9 +354,14 @@ export function SvgBoard(p: SvgBoardProps) {
       <rect width={vp.width} height={vp.height} fill={THEMES[p.theme].margin} />
       <CourtSvg items={court} />
       {p.trail ? <StepTrail trail={p.trail} viewport={vp} theme={p.theme} {...(p.pieces ? { pieces: p.pieces } : {})} {...(p.labels ? { labels: p.labels } : {})} {...(p.colors ? { colors: p.colors } : {})} /> : null}
+      <g ref={candidate} data-testid="ball-candidate" aria-hidden="true" pointerEvents="none" style={{ display: 'none' }}>
+        <circle fill="none" stroke="#FFFFFF" strokeWidth={config.layout.focusRingOuter} />
+        <circle fill="none" stroke={TOKENS.accent} strokeWidth={config.layout.focusRingInner} />
+      </g>
       {pieces.map((node) => {
         const info = (p.pieces ?? PIECES).find((x) => x.id === node.id) ?? PIECES[0]!;
-        const label = pieceLabel(info);
+        const holder = node.id === 'ball' ? (p.pieces ?? PIECES).find((x) => x.id === p.layout.ball.hold?.by) : undefined;
+        const label = holder ? t('piece.ball.held', { holder: pieceLabel(holder) }) : pieceLabel(info);
         const ring = node.hitRadius / node.scale - config.layout.focusInset;
         return (
           <g

@@ -15,6 +15,8 @@ export interface PieceColors {
 /** Outer radius (design space) of a piece including its rings, used for hit area and selection. */
 export const OUTER_RADIUS = 22.75;
 export const GK_OUTER_RADIUS = 27.25;
+/** The ball's outermost ring, before `config.piece.ballRatio`. */
+export const BALL_OUTER_RADIUS = 17.65;
 
 /**
  * Piece drawing in design space: disc diameter 40, centre 0,0 (DS 4.1, 4.3, 4.4).
