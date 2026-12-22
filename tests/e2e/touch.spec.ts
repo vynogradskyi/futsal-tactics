@@ -336,6 +336,9 @@ for (const [w, h, kb] of [[390, 844, 340], [820, 1180, 420], [1180, 820, 380]] a
       if (w < 600) await page.getByTestId('sheet-handle').click();
       const area = page.getByTestId('step-description');
       await area.focus();
+      await page.waitForTimeout(250); // the sheet and the court settle before the "before" measure
+      const boardBefore = await page.getByTestId('board').boundingBox();
+      const topBefore = await page.evaluate(() => [document.scrollingElement?.scrollTop, document.querySelector('.app')?.scrollTop, document.querySelector('.workspace')?.scrollTop]);
       if (delayMs > 0) await page.waitForTimeout(delayMs); // no timer in the app may be what saves this
       await keyboard(page, kb);
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset['keyboard'])).toBe('open');
@@ -343,6 +346,9 @@ for (const [w, h, kb] of [[390, 844, 340], [820, 1180, 420], [1180, 820, 380]] a
       expect((await area.boundingBox())!.y, 'and is not pushed above the top of the screen').toBeGreaterThanOrEqual(0);
       await keyboard(page, 0);
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset['keyboard'])).toBeUndefined();
+      // Closing the keyboard puts the layout back without a jump: the court where it was, and no page or workspace left scrolled.
+      await expect.poll(async () => { const b = (await page.getByTestId('board').boundingBox())!; return Math.abs(b.y - boardBefore!.y) + Math.abs(b.height - boardBefore!.height) + Math.abs(b.x - boardBefore!.x); }).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => [document.scrollingElement?.scrollTop, document.querySelector('.app')?.scrollTop, document.querySelector('.workspace')?.scrollTop])).toEqual(topBefore);
     });
   }
 }
