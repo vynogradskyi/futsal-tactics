@@ -131,6 +131,13 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Not done: the manual pass on the iPhone and iPad (release gate 3) for the new ball gestures.
 - Rollback: console Hosting, Release history, previous release (version `c4e18c6791f4`), Rollback; or check out `979dc20`, build, deploy.
 
+## Release 2026-12-22 (fifth): Corner taker and Start defence preset overlap fix
+
+- Commit 8887229 (Corner taker and Start defence pivots clear of the ball at 360 px, DS 8.17). Same procedure; deployed by hand on the owner's request, Hosting only, no cost. `version.json` changed from `0a7bf1958435` to `f2dad89985a9` and matches the local build.
+- Local check: Hosting served on loopback 4211 with a temporary untracked config (the `emulators:only` command is not available in this CLI, `firebase serve --only hosting` was used; config deleted); smoke, offline, GIF, preset and possession specs in Chromium: 69 passed, no CSP or console errors.
+- Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301, no analytics strings, smoke, preset and possession specs against the live domain: 38 passed (temporary config, deleted).
+- Rollback: console Hosting, Release history, previous release (version `0a7bf1958435`), Rollback; or check out `df2cee0`, build, deploy.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
