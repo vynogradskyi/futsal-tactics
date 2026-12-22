@@ -19,5 +19,5 @@
     "types": ["vite/client"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "playwright.goldens.config.ts", "eslint.config.js"]
+  "include": ["src", "tests", "backend", "vite.config.ts", "vitest.emu.config.ts", "playwright.config.ts", "playwright.goldens.config.ts", "eslint.config.js"]
 }

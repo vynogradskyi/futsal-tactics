@@ -11,6 +11,8 @@
     "test:e2e": "playwright test",
     "test:goldens": "playwright test -c playwright.goldens.config.ts",
     "build": "tsc --noEmit && vite build",
+    "build:fake": "tsc --noEmit && VITE_PHASE2=fake vite build --outDir dist-fake",
+    "build:real": "tsc --noEmit && VITE_PHASE2=real vite build --outDir dist-real",
     "size": "size-limit",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run size",
     "verify": "npm ci && npm run check && npm run test:e2e && npm run test:goldens && node tools/build-public.mjs",

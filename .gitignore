@@ -9,6 +9,8 @@ node_modules/
 
 # build output and tool state
 /dist/
+/dist-fake/
+/dist-real/
 /test-results/
 /playwright-report/
 /blob-report/
@@ -19,3 +21,6 @@ node_modules/
 
 # generated Firebase Hosting root (tools/build-public.mjs)
 /public/
+
+# Firebase emulator logs (npm run test:emu)
+*-debug.log
