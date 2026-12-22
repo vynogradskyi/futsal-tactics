@@ -11,6 +11,7 @@ import type { PieceNode } from '@/render/scene/types';
 import { CourtSvg, PieceBody, pieceTransform } from '@/render/svg/SceneSvg';
 import { THEMES, TOKENS } from '@/render/tokens';
 import { pieceLabel } from './pieceLabel';
+import { StepTrail, type Trail } from './StepTrail';
 
 export interface SvgBoardProps {
   readonly viewport: Viewport;
@@ -35,6 +36,8 @@ export interface SvgBoardProps {
   readonly onKeyMove?: (id: PieceId, to: Point, at: number) => void;
   readonly disabled?: boolean;
   readonly colors?: LookColors;
+  /** The active step: its ghosts, dashed paths and arrows (STORY-032). */
+  readonly trail?: Trail | null;
 }
 
 interface DragState {
@@ -282,6 +285,7 @@ export function SvgBoard(p: SvgBoardProps) {
     >
       <rect width={vp.width} height={vp.height} fill={THEMES[p.theme].margin} />
       <CourtSvg items={court} />
+      {p.trail ? <StepTrail trail={p.trail} viewport={vp} theme={p.theme} {...(p.pieces ? { pieces: p.pieces } : {})} {...(p.labels ? { labels: p.labels } : {})} {...(p.colors ? { colors: p.colors } : {})} /> : null}
       {pieces.map((node) => {
         const info = (p.pieces ?? PIECES).find((x) => x.id === node.id) ?? PIECES[0]!;
         const label = pieceLabel(info);

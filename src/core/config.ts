@@ -51,6 +51,19 @@ export const config = {
     stretchCap: 2.2,
   },
 
+  /** How the active step is shown on the court (STORY-032, DS 7.4): a faded ghost at the start, a dashed path and an arrowhead to the end. */
+  trail: {
+    ghostOpacity: 0.35,
+    /** Path width in px; the dark outline under it is this much wider in total. */
+    lineWidth: 2.5,
+    outlineExtra: 2,
+    dash: [7, 5] as readonly number[],
+    arrowLength: 11,
+    arrowHalfWidth: 6,
+    /** Gap in px between the arrowhead and the edge of the piece it points at. */
+    arrowGap: 1,
+  },
+
   piece: {
     /** Screen diameter of a player disc: clamp(36, 0.085 x board short side, 56) (DS 4.1). */
     minDiameter: 36,

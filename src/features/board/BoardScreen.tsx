@@ -25,6 +25,7 @@ import { GifDialog } from './GifDialog';
 import { PlaybackBar } from './PlaybackBar';
 import { StepPanel } from './StepPanel';
 import { SvgBoard } from './SvgBoard';
+import type { Trail } from './StepTrail';
 import { Toast } from './Toast';
 import { UndoSnackbar } from './UndoSnackbar';
 import { ViewSwitch } from './ViewSwitch';
@@ -99,6 +100,13 @@ export function BoardScreen() {
     }
     return displayedLayout(session);
   }, [playing, session, steps, playback.t, playback.stepMode]);
+
+  // The active step on the court: a ghost, a dashed path and an arrow for every action (AC-S032-4). Not while it plays: then the pieces themselves move.
+  const trail = useMemo<Trail | null>(() => {
+    const active = steps[session.activeStep];
+    if (playing || !session.rec || !active) return null;
+    return { before: positionsAfter(session.rec.initial, steps, session.activeStep), actions: active.actions };
+  }, [playing, session.rec, session.activeStep, steps]);
 
   const order = useMemo(() => (dragId ? [...session.board.order.filter((o) => o !== dragId), dragId] : session.board.order), [dragId, session.board.order]);
 
@@ -416,7 +424,7 @@ export function BoardScreen() {
                 <SvgBoard
                   viewport={viewport} theme={theme} layout={layout} order={order} selected={selected}
                   pieces={session.board.look.pieces} colors={session.board.look.colors} labels={labels}
-                  onSelect={onSelect} onMove={onMove} onKeyMove={onKeyMove} disabled={boardLocked}
+                  trail={trail} onSelect={onSelect} onMove={onMove} onKeyMove={onKeyMove} disabled={boardLocked}
                   onTooShort={() => dispatch({ type: 'tooShort' })}
                   onDragStart={(id) => {
                     setDragId(id);

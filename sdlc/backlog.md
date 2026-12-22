@@ -572,6 +572,8 @@ All actions of a step interpolate in parallel in `positionsAt` (unit test).
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
 - Pass (backlog AC): all actions of a step move in parallel over the same 1.0 s (unit: AC-S032-1..3 incl. the ball); NEW e2e on the decoded GIF: 8 pieces moving in one step, every one of the 12 frames shows every piece within 1.14 px of the timeline position (96 samples, Chromium and WebKit). Open, NOT built: AC-S032-4 (the active step highlights every action with a ghost, a dashed path and an arrow, up to 11); there is no such drawing today. Needs a designer spec and a PM ruling. No defects.
 
+Result of the missing criterion (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S032-4 built. While a step is the active one (recording or review, not while it plays) every one of its actions, up to 11, is drawn under the pieces as a 35% ghost of the piece at its start, a dashed white path with a dark outline and an arrowhead that stops at the edge of the piece (`StepTrail.tsx`, constants in `config.trail`). It takes no pointer events and is hidden from screen readers; the step list already names the move. The start position, idle and playback show nothing. Looked at in Chromium. Tests: e2e `stepTrail.spec.ts` (one action, 11 actions, only the active step, review, playback, reload). Status stays On review for the QA recheck.
+
 ### STORY-033 Playback controls
 Req D2. Phase 1. PM P2. Status Done. Depends STORY-031.
 As a user I want to step forward and back and scrub. AC: Given playback, then previous, next, and a progress bar work; current step title and description are shown (docs/03 AC-S033-*).

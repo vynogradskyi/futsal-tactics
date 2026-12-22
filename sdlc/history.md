@@ -60,3 +60,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-028 built AC-S028-2/3: generated step titles (named, counted), follow the actions, edited ones kept, drawn in GIF
 2026-12-22 STORY-026 built AC-S026-1: the parts of a split step other than the first get generated titles
 2026-12-22 STORY-025 built AC-S025-2/3: merge Undo snackbar names dropped title and description; refusal names the piece
+2026-12-22 STORY-032 built AC-S032-4: ghost, dashed path and arrow for every action of the active step (up to 11)
