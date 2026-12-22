@@ -2,11 +2,14 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { t } from '@/i18n';
 import { BoardScreen } from '@/features/board/BoardScreen';
+import { takeAuthRedirect } from '@/features/shell/authRedirect';
 import { AccountGate } from '@/features/shell/AccountGate';
 import { ErrorBoundary } from '@/features/shell/ErrorBoundary';
 import { tp } from '@/i18n/phase2';
 import './styles.css';
 
+// A Telegram login answer in the address (redirect mode) leaves the address bar before anything else runs; account builds only.
+if (__PHASE2__ !== 'off') takeAuthRedirect();
 document.title = t('app.title');
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

@@ -78,6 +78,8 @@ export class HttpTransport implements Transport {
         // The page's cookies and referrer are of no use to the API; the bearer token is the only credential.
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
+        // The API never redirects; following one would send the bearer token somewhere else.
+        redirect: 'error',
         signal: ctl.signal,
         ...(hasBody ? { body: JSON.stringify(args.body) } : {}),
       });
@@ -88,6 +90,8 @@ export class HttpTransport implements Transport {
         try {
           json = JSON.parse(raw);
         } catch {
+          // A proxy or a gateway answers 4xx with HTML or text: the status alone decides (404 not_found, 413 and 400 invalid, ...).
+          if (!res.ok) return { ok: false, error: { code: byStatus(res.status) } };
           return { ok: false, error: new TransportFailure('malformed') };
         }
       }

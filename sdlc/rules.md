@@ -436,3 +436,13 @@ Judgement calls while building the real Firebase adapters (disabled). No gate is
 - Telegram: pop-up callback stays the default; redirect mode (`data-auth-url`) and its answer parser are prepared and unit-tested but not chosen (PP-6). The widget still needs `VITE_TELEGRAM_REAL=1` and a bot name.
 - Open: staging checks of 17.9 item 8 (indexes, revocation on the real service, frame-src), CORS, offline behaviour.
 
+## Developer decisions, phase 2 adapter review fixes (22.12.2026, "assumed, to confirm")
+
+Fixes of the independent review of the real Firebase adapters (disabled). No gate is touched; emulator `demo-futsal` only.
+
+- Every Firestore listener uses `includeMetadataChanges: true` and keeps hiding cache-only snapshots; a cache-equal first server answer (one-member team, re-entered screen) was never delivered before. Reproduced in the emulator first.
+- Invitation polling pauses while the tab is hidden and reads once on return (a visibility listener, removed on unsubscribe and logout).
+- Auth uses `initializeAuth` (IndexedDB, then local storage persistence, no resolver) instead of `getAuth`, so nothing loads an iframe from `authDomain`; an already-initialised instance (a retry) falls back to `getAuth` only to fetch it.
+- The Telegram redirect answer is taken out of the address at boot in every account build and held in memory until the widget takes it; a query counts as an answer only with `id`, `hash` and `auth_date` together. Held answers are not auto-submitted: the person still opens the login dialog (assumed; PP-6 may change this).
+- HTTP: `redirect: 'error'`; a 4xx with a non-JSON body maps by status instead of `malformed`.
+- docs/08 17: the login-CSRF/replay risk of redirect mode with options (state parameter recommended) is written for PP-6; the missing idempotency key is an explicit pre-deploy gate (17.9 item 10); the Costs list names hidden-tab polling, full-document re-reads per listener, the extra `GET /session`, `signBlob` / `serviceAccountTokenCreator` and "no min-instances".

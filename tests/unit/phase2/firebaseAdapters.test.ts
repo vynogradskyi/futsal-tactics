@@ -17,6 +17,7 @@ interface Listener {
   readonly next: Cb;
   readonly error: Cb;
   off: boolean;
+  options?: { includeMetadataChanges?: boolean };
 }
 const h = vi.hoisted(() => ({
   loads: { app: 0, auth: 0, fs: 0 },
@@ -29,6 +30,8 @@ const h = vi.hoisted(() => ({
   getDocError: null as unknown,
   initConfigs: [] as unknown[],
   failFs: false,
+  getAuthCalls: 0,
+  authInits: [] as unknown[],
 }));
 
 const mockApp = () => {
@@ -37,12 +40,23 @@ const mockApp = () => {
 };
 const mockAuth = () => {
   h.loads.auth++;
+  const authInstance = {
+    get currentUser() {
+      return h.currentUid === null ? null : { uid: h.currentUid, getIdToken: async () => 'id-token-1' };
+    },
+  };
   return {
-    getAuth: () => ({
-      get currentUser() {
-        return h.currentUid === null ? null : { uid: h.currentUid, getIdToken: async () => 'id-token-1' };
-      },
-    }),
+    // getAuth must NOT be used (its popup/redirect resolver); the mock fails loudly if it is
+    getAuth: () => {
+      h.getAuthCalls++;
+      return authInstance;
+    },
+    indexedDBLocalPersistence: { type: 'INDEXEDDB' },
+    browserLocalPersistence: { type: 'LOCAL' },
+    initializeAuth: (_app: unknown, deps: unknown) => {
+      h.authInits.push(deps);
+      return authInstance;
+    },
     onAuthStateChanged: (_a: unknown, cb: (u: { uid: string } | null) => void) => {
       h.authCb = cb;
       queueMicrotask(() => cb(h.currentUid === null ? null : { uid: h.currentUid }));
@@ -74,8 +88,8 @@ const mockFirestore = () => {
       if (h.getDocError !== null) throw h.getDocError;
       return h.getDocResult;
     },
-    onSnapshot: (ref: Listener['ref'], next: Cb, error: Cb) => {
-      const l: Listener = { ref, next, error, off: false };
+    onSnapshot: (ref: Listener['ref'], options: { includeMetadataChanges?: boolean }, next: Cb, error: Cb) => {
+      const l: Listener = { ref, next, error, off: false, options };
       h.listeners.push(l);
       return () => void (l.off = true);
     },
@@ -137,6 +151,8 @@ beforeEach(() => {
   vi.doMock('firebase/auth', mockAuth);
   vi.doMock('firebase/firestore', mockFirestore);
   h.loads.app = h.loads.auth = h.loads.fs = 0;
+  h.getAuthCalls = 0;
+  h.authInits.length = 0;
   h.listeners.length = 0;
   h.authCb = null;
   h.currentUid = null;
@@ -238,6 +254,12 @@ describe('transport: built from the route table', () => {
     expect(JSON.parse(String(last(calls.filter((c) => c.init.method === 'DELETE'))!.init.body))).toEqual({ confirmName: 'Alpha' });
   });
 
+  it('auth is initialised without the popup/redirect resolver: initializeAuth with IndexedDB then local storage, never getAuth', async () => {
+    await signedIn();
+    expect(h.getAuthCalls).toBe(0);
+    expect(h.authInits).toEqual([{ persistence: [{ type: 'INDEXEDDB' }, { type: 'LOCAL' }] }]);
+  });
+
   it('maps error JSON {code} to an ApiError, status codes when the body has none, and 5xx to a transport failure', async () => {
     const s = await signedIn();
     const ask = async () => (await s.teams.createTeam('X')) as { ok: false; error: { code: string } };
@@ -262,6 +284,20 @@ describe('transport: built from the route table', () => {
     expect((await ask()).error).toMatchObject({ code: 'invalid', reason: 'network' });
     answers.push(() => new Response('<html>', { status: 200 }));
     expect((await ask()).error).toMatchObject({ code: 'invalid', reason: 'malformed' });
+    // a 4xx with a body that is not JSON (a proxy, a gateway) maps by status, it is not "malformed"
+    for (const [status, code] of [[404, 'not_found'], [413, 'invalid'], [400, 'invalid'], [401, 'forbidden'], [403, 'forbidden'], [429, 'rate_limited']] as const) {
+      answers.push(() => new Response('<html>nope</html>', { status, headers: { 'content-type': 'text/html' } }));
+      const r = await ask();
+      expect(r.error.code).toBe(code);
+      expect(r.error).not.toBeInstanceOf(TransportFailure);
+    }
+  });
+
+  it('fetch never follows a redirect (the bearer token must not leave for another address)', async () => {
+    const s = await signedIn();
+    answers.push(() => json({ id: 'team_x', name: 'X', status: 'active', memberCount: 1, teamAdmins: [] }));
+    await s.teams.createTeam('X');
+    expect(last(calls)!.init.redirect).toBe('error');
   });
 
   it('an answer with a field the contract does not list (a Telegram id, say) is refused, not passed on', async () => {
@@ -467,6 +503,16 @@ describe('reads: the exact queries the rules accept', () => {
     expect(got).toEqual([]);
     q.next({ ...qSnap([one]), metadata: { fromCache: false } });
     expect(got).toHaveLength(1);
+  });
+
+  it('every listener asks for metadata changes (a fromCache true to false flip with equal data is the first server answer)', async () => {
+    const s = await signedIn();
+    s.teams.watchMembers(TEAM, () => undefined, () => undefined);
+    s.tactics.watchTactics(TEAM, {}, () => undefined, () => undefined);
+    s.comments.watchComments(TEAM, 'tac1', () => undefined, () => undefined);
+    await flush();
+    expect(h.listeners.length).toBeGreaterThan(4);
+    expect(h.listeners.every((l) => l.options?.includeMetadataChanges === true)).toBe(true);
   });
 
   it('comments: orderBy createdAt asc on the comments collection, no where; the parent tactic is watched too', async () => {
@@ -678,6 +724,39 @@ describe('invitations (closed to clients by the rules: read through the API)', (
     const n = calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(calls).toHaveLength(n);
+  });
+
+  it('polling pauses while the tab is hidden, reads once on return, and stops with the watch and on logout', async () => {
+    const s = await signedIn();
+    vi.useFakeTimers();
+    const doc = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal('document', doc);
+    const setHidden = (v: boolean): void => {
+      doc.hidden = v;
+      doc.dispatchEvent(new Event('visibilitychange'));
+    };
+    const inv = { id: 'inv1', teamId: TEAM, role: 'player', createdBy: OTHER, createdAt: 1, expiresAt: 2, status: 'pending' };
+    for (let i = 0; i < 12; i++) answers.push(() => json([inv]));
+    const count = (): number => calls.filter((c) => c.url.endsWith('/invitations')).length;
+    const un = s.teams.watchInvitations(TEAM, () => undefined, () => undefined);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(count()).toBe(1);
+    setHidden(true);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(count()).toBe(1); // nothing while hidden
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(count()).toBe(2); // one read on return
+    await vi.advanceTimersByTimeAsync(15_100);
+    expect(count()).toBe(3); // and the timer runs again
+    setHidden(true); // hidden while a read is the last thing: no new timer
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count()).toBe(3);
+    un();
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(count()).toBe(3); // stopped: no listener left, no read
+    vi.unstubAllGlobals();
   });
 
   it('a refusal ends the watch with forbidden (not_found is reported as forbidden, like the rules would)', async () => {

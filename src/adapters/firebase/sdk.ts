@@ -28,7 +28,15 @@ export interface Sdk {
 export async function loadSdk(config: FirebaseConfig): Promise<Sdk> {
   const [appMod, authMod, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
   const app = appMod.getApps()[0] ?? appMod.initializeApp({ apiKey: config.apiKey, authDomain: config.authDomain, projectId: config.projectId, appId: config.appId });
-  const auth = authMod.getAuth(app);
+  // NOT getAuth(): its default resolver is the popup/redirect one, which can load an iframe from `authDomain` (blocked by the planned
+  // CSP, docs/08 13.5) and is not needed: the only sign-in is a custom token. IndexedDB persistence with local storage as the fallback.
+  let auth;
+  try {
+    auth = authMod.initializeAuth(app, { persistence: [authMod.indexedDBLocalPersistence, authMod.browserLocalPersistence] });
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code !== 'auth/already-initialized') throw e;
+    auth = authMod.getAuth(app); // a retry after a failed chunk load: the instance exists, getAuth only returns it
+  }
   const handle: AuthHandle = {
     onUid: (cb) => authMod.onAuthStateChanged(auth, (u) => cb(u === null ? null : u.uid)),
     signInWithCustomToken: async (token) => void (await authMod.signInWithCustomToken(auth, token)),

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { consumeAuthRedirect, takeAuthRedirect } from '@/features/shell/authRedirect';
 import { parseAuthRedirect, widgetAttributes, withoutAuthParams } from '@/phase2/widgetParams';
 import { verify } from '../../../backend/src/telegram';
 import { SYNTHETIC_BOT_TOKEN, signTelegramPayload } from '../../../backend/src/telegramSign';
@@ -47,10 +48,9 @@ describe('AC-S040-10 / AC-TG redirect callback parser', () => {
   it('nothing in the address is "none"; an unusable answer is "invalid" (shown as a failed login, never a half login)', () => {
     expect(parseAuthRedirect('', '')).toEqual({ kind: 'none' });
     expect(parseAuthRedirect('?utm=1&page=2', '#section')).toEqual({ kind: 'none' });
+    // a query without the full required set (id, hash, auth_date) is somebody else's parameter, not a login answer
+    for (const s of ['?hash=abc', '?id=1&hash=abc', '?id=1&auth_date=5', '?auth_date=5']) expect(parseAuthRedirect(s, '')).toEqual({ kind: 'none' });
     for (const [s, h] of [
-      ['?hash=abc', ''], // no id, no date
-      ['?id=1&hash=abc', ''], // no date
-      ['?id=1&auth_date=5', ''], // no hash
       ['', '#tgAuthResult=%%%not-base64'],
       ['', `#tgAuthResult=${b64url('just a string')}`],
       ['', `#tgAuthResult=${b64url({ first_name: 'A' })}`], // no id and hash
@@ -76,5 +76,28 @@ describe('AC-S040-10 / AC-TG redirect callback parser', () => {
     expect(a['data-auth-url']).toBe('https://app.example.test/login');
     expect(a).not.toHaveProperty('data-onauth');
     for (const bad of ['http://app.example.test/login', '/login', 'javascript:alert(1)', 'https://a.test/"x']) expect(widgetAttributes({ botName: 'Example_Bot', authUrl: bad })).toBeNull();
+  });
+});
+
+describe('boot step: the answer leaves the address before anything else, for any account build', () => {
+  const loc = (search: string, hash = '') => ({ pathname: '/teams', search, hash });
+  it('strips the signed fields, keeps other parameters, holds the answer in memory once', () => {
+    const replaceState = vi.fn();
+    takeAuthRedirect(loc(query({ ...fields(), hash: 'ab', keep: '1' })), { replaceState });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/teams?keep=1');
+    expect(consumeAuthRedirect()).toMatchObject({ kind: 'payload', fields: { id: '123456789', hash: 'ab' } });
+    expect(consumeAuthRedirect()).toEqual({ kind: 'none' });
+  });
+  it('strips #tgAuthResult too, and an unusable one is held as invalid', () => {
+    const replaceState = vi.fn();
+    takeAuthRedirect(loc('', '#tgAuthResult=%%%'), { replaceState });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/teams');
+    expect(consumeAuthRedirect()).toEqual({ kind: 'invalid' });
+  });
+  it('a bare unrelated ?hash=x is left alone: no replaceState, no failed-login message', () => {
+    const replaceState = vi.fn();
+    takeAuthRedirect(loc('?hash=x'), { replaceState });
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(consumeAuthRedirect()).toEqual({ kind: 'none' });
   });
 });

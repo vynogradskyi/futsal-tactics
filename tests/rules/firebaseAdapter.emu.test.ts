@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFirebaseServices } from '@/adapters/firebase/client';
 import type { AuthHandle } from '@/adapters/firebase/sdk';
 import type { Transport } from '@/adapters/firebase/transport';
-import type { ApiError, Services, Session, TacticSummary } from '@/core/ports';
+import type { ApiError, Services, UserId, Session, TacticSummary } from '@/core/ports';
+import { buildTeam, tacticInput } from '../support/api';
 import { VALID } from './harness';
 import { buildWorld, closeWorld, rulesEnv } from './world';
 import type { World } from './world';
@@ -204,5 +205,62 @@ describe('the client adapters against the real rules', () => {
     expect([t.errors, cm.errors, ms.errors]).toEqual([['forbidden'], ['forbidden'], ['forbidden']]);
     // the mirror document changed: the session was read again and no longer lists the team
     await waitFor(() => last(p.sessions)?.teamIds.includes(w.t1) === false, 'the session without the team', 5000);
+  });
+
+  // Cache-only snapshots are hidden (they can be partial lists). A server answer with the SAME data as the cache (a team with one
+  // member, an empty list) arrives as a metadata-only change, which the SDK delivers only with includeMetadataChanges.
+  describe('first answers that equal the cache (docs/08 17.2)', () => {
+    const soloTeam = async (): Promise<{ teamId: string; coach: UserId }> => {
+      const t = await buildTeam(w.api, w.admin, 'Solo', 890_900_001, 'Solo Coach');
+      await w.store.set(`access/${t.coach}`, { enabled: true, apps: { futsal: 'viewer' }, globalRole: 'user', email: '' });
+      return t;
+    };
+
+    it('a team with ONE member: the members list is delivered', async () => {
+      const t = await soloTeam();
+      const c = clientAs(t.coach);
+      await ready(c);
+      const ms = seen<readonly { uid: string }[]>();
+      c.services.teams.watchMembers(t.teamId, ms.onData, ms.onError);
+      await waitFor(() => ms.data.length > 0 || ms.errors.length > 0, 'the one-member list');
+      expect(ms.errors).toEqual([]);
+      expect(last(ms.data)!.map((m) => m.uid)).toEqual([t.coach]);
+    });
+
+    it('an empty tactics list and an empty comments list are delivered', async () => {
+      const t = await soloTeam();
+      const c = clientAs(t.coach);
+      await ready(c);
+      const none = seen<readonly TacticSummary[]>();
+      c.services.tactics.watchTactics(t.teamId, {}, none.onData, none.onError);
+      await waitFor(() => none.data.length > 0 || none.errors.length > 0, 'the empty tactic list');
+      expect(none.errors).toEqual([]);
+      expect(last(none.data)).toEqual([]);
+
+      const saved = await w.api.call(t.coach, 'tactics.save', { params: { teamId: t.teamId }, body: tacticInput('Shared, no comments', 'team') });
+      const tacticId = (saved as unknown as { value: { id: string } }).value.id;
+      const th = seen<readonly unknown[]>();
+      c.services.comments.watchComments(t.teamId, tacticId, th.onData, th.onError);
+      await waitFor(() => th.data.length > 0 || th.errors.length > 0, 'the empty comment thread');
+      expect(th.errors).toEqual([]);
+      expect(last(th.data)).toEqual([]);
+    });
+
+    it('subscribing again after an unsubscribe (a re-entered screen) delivers again', async () => {
+      const t = await soloTeam();
+      const c = clientAs(t.coach);
+      await ready(c);
+      for (let round = 0; round < 3; round++) {
+        const ms = seen<readonly { uid: string }[]>();
+        const off = c.services.teams.watchMembers(t.teamId, ms.onData, ms.onError);
+        await waitFor(() => ms.data.length > 0 || ms.errors.length > 0, `members, round ${round}`);
+        expect(ms.errors).toEqual([]);
+        off();
+        const ts = seen<readonly TacticSummary[]>();
+        const off2 = c.services.tactics.watchTactics(t.teamId, {}, ts.onData, ts.onError);
+        await waitFor(() => ts.data.length > 0 || ts.errors.length > 0, `tactics, round ${round}`);
+        off2();
+      }
+    });
   });
 });

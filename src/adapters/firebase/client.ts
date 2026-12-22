@@ -29,6 +29,8 @@ import type { Transport } from './transport';
 
 const ROOT = 'apps/futsal';
 const INVITATION_POLL_MS = 15_000;
+const doc = (): Document | undefined => (typeof document === 'undefined' ? undefined : document);
+const hidden = (): boolean => doc()?.hidden === true;
 
 export interface Deps {
   /** Loads Firebase (first call only) and returns the handles; a failed load may be tried again. */
@@ -58,10 +60,14 @@ const fromServer = <S,>(cb: (snap: S) => void) => (snap: S): void => {
   if ((snap as { metadata?: { fromCache?: boolean } }).metadata?.fromCache === true) return;
   cb(snap);
 };
-type Raw0 = (ref: unknown, next: (snap: never) => void, error: (e: unknown) => void) => () => void;
-/** `onSnapshot` with the cache rule above; every listener of this file goes through it. */
+type Raw0 = (ref: unknown, options: { includeMetadataChanges: boolean }, next: (snap: never) => void, error: (e: unknown) => void) => () => void;
+/**
+ * `onSnapshot` with the cache rule above; every listener of this file goes through it. `includeMetadataChanges` is REQUIRED: the
+ * server's first answer often has the same data as the cache (a one-member team, an empty list), and the SDK then reports it only as
+ * a metadata change (`fromCache` true to false). Without the option that answer is never delivered and the screen stays loading.
+ */
 const listen = <S,>(fs: Sdk['fs'], ref: unknown, next: (snap: S) => void, error: (e: unknown) => void): (() => void) =>
-  (fs.onSnapshot as unknown as Raw0)(ref, fromServer(next) as (snap: never) => void, error);
+  (fs.onSnapshot as unknown as Raw0)(ref, { includeMetadataChanges: true }, fromServer(next) as (snap: never) => void, error);
 
 export function createFirebaseServices(deps: Deps): Services {
   const { transport } = deps;
@@ -467,9 +473,15 @@ export function createFirebaseServices(deps: Deps): Services {
       if (again) {
         again = false;
         void tick();
-      } else timer = setTimeout(() => void tick(), INVITATION_POLL_MS);
+      } else if (!hidden()) timer = setTimeout(() => void tick(), INVITATION_POLL_MS);
     };
     const poke = (): void => void tick();
+    // A hidden tab does not poll (one Cloud Run request per 15 s for nobody to see); coming back reads once and the timer restarts.
+    const onVisibility = (): void => {
+      if (hidden()) clearTimeout(timer);
+      else void tick();
+    };
+    doc()?.addEventListener('visibilitychange', onVisibility);
     const set = inviteRefreshers.get(teamId) ?? new Set<() => void>();
     inviteRefreshers.set(teamId, set);
     set.add(poke);
@@ -477,6 +489,7 @@ export function createFirebaseServices(deps: Deps): Services {
       if (!live) return;
       live = false;
       clearTimeout(timer);
+      doc()?.removeEventListener('visibilitychange', onVisibility);
       set.delete(poke);
       stops.delete(stop);
     };

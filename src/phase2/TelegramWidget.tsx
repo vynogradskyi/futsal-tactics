@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { WIDGET_CALLBACK, WIDGET_SCRIPT_URL, parseAuthRedirect, widgetAttributes, widgetFields, withoutAuthParams } from './widgetParams';
+import { consumeAuthRedirect } from '@/features/shell/authRedirect';
+import { WIDGET_CALLBACK, WIDGET_SCRIPT_URL, widgetAttributes, widgetFields } from './widgetParams';
 
 /**
  * Loads the official widget script into a container, only while it is mounted (the Telegram script is fetched when the login screen
@@ -21,15 +22,12 @@ export default function TelegramWidget({
   cb.current = onAuth;
   const bad = useRef(onInvalid);
   bad.current = onInvalid;
-  // Redirect mode (if PP-6 picks it): Telegram sends the person back with the signed fields in the address. They are taken out of
-  // the address at once, then handed to the same login call as the pop-up callback.
+  // Redirect mode (if PP-6 picks it): `main.tsx` took the signed fields out of the address at boot (takeAuthRedirect); they are handed
+  // to the same login call as the pop-up callback when the widget mounts.
   useEffect(() => {
-    const { pathname, search, hash } = window.location;
-    const r = parseAuthRedirect(search, hash);
-    if (r.kind === 'none') return;
-    window.history.replaceState(null, '', withoutAuthParams(pathname, search, hash));
+    const r = consumeAuthRedirect();
     if (r.kind === 'payload') cb.current(r.fields);
-    else bad.current?.();
+    else if (r.kind === 'invalid') bad.current?.();
   }, []);
   useEffect(() => {
     const attrs = widgetAttributes({ botName });
