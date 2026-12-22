@@ -2,7 +2,7 @@ import { config } from './config';
 import { initialBoard, type BoardState } from './board';
 import { defaultLook, normalizeName, normalizeNumber, type Look } from './look';
 import { boundsOf, PIECE_IDS } from './pieces';
-import { foldSteps, replay, type Op, type Recording } from './recording';
+import { compact, foldSteps, replay, type Op, type Recording } from './recording';
 import { initialSession, type Mode, type SessionState } from './session';
 import { DEFAULT_COLORS, SIDE_PALETTE, type LookColors } from './palette';
 import type { Layout, PieceId, PieceInfo, Point, ViewKind } from './types';
@@ -38,7 +38,8 @@ export function serialize(s: SessionState): StoredBoard {
     board: { view: s.board.view, full: s.board.layouts.full, half: s.board.layouts.half, order: s.board.order, look: { pieces: s.board.look.pieces.filter((p) => p.kind === 'player').map((p) => ({ id: p.id, number: p.number, name: p.name, gk: p.gk })), colors: s.board.look.colors } },
     session: {
       mode: s.mode === 'playing' ? 'review' : s.mode, // playback is never resumed
-      rec: s.rec,
+      // A log longer than the app reads back (hundreds of replaced drags in add mode) is stored in its shortest equal form, so a reload never drops a recording.
+      rec: s.rec && s.rec.ops.length > config.recording.maxOps ? compact(s.rec) : s.rec,
       addToStep: s.mode === 'recording' ? s.addToStep : false,
       activeStep: s.activeStep,
     },

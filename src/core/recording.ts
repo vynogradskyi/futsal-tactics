@@ -175,3 +175,17 @@ export function undo(rec: Recording): Recording | null {
   }
   return null;
 }
+
+/**
+ * The shortest log that folds to the same steps: each step is one `newStep` move, one `addToStep` move per further action,
+ * and one text op. Used when a log has grown past the size the app reads back (`config.recording.maxOps`); the undo history
+ * inside the recording is what is given up, never a step, an action or a text.
+ */
+export function compact(rec: Recording): Recording {
+  const ops: Op[] = [];
+  foldSteps(rec).forEach((s, i) => {
+    s.actions.forEach((a, k) => ops.push({ type: 'move', piece: a.pieceId, to: a.to, mode: k === 0 ? 'newStep' : 'addToStep' }));
+    if (s.title !== '' || s.description !== '') ops.push({ type: 'text', index: i, title: s.title, description: s.description });
+  });
+  return { ...rec, ops };
+}
