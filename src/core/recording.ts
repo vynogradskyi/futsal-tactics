@@ -1,5 +1,5 @@
 import { config } from './config';
-import { cleanText, truncateGraphemes } from './text';
+import { cleanMultiline, cleanText, truncateGraphemes } from './text';
 import type { Layout, PieceId, Point, ViewKind } from './types';
 
 /**
@@ -106,7 +106,7 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
       if (!s) return refuse(steps, 'badIndex');
       const title = op.title === undefined ? s.title : truncateGraphemes(cleanText(op.title), config.recording.titleMax);
       const description =
-        op.description === undefined ? s.description : truncateGraphemes(cleanText(op.description), config.recording.descriptionMax);
+        op.description === undefined ? s.description : truncateGraphemes(cleanMultiline(op.description), config.recording.descriptionMax);
       return { steps: [...steps.slice(0, op.index), { ...s, title, description }, ...steps.slice(op.index + 1)] };
     }
   }

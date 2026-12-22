@@ -20,3 +20,12 @@ export function cleanText(s: string): string {
   // eslint-disable-next-line no-control-regex
   return s.replace(/[\u0000-\u001f\u007f]/g, '');
 }
+
+/**
+ * Like `cleanText` but keeps line breaks (the step description, STORY-028 / AC-S028-4): CRLF and CR become LF, every other
+ * control character is stripped. It is still only ever rendered as text (`pre-wrap`), never as HTML.
+ */
+export function cleanMultiline(s: string): string {
+  // eslint-disable-next-line no-control-regex
+  return s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '');
+}
