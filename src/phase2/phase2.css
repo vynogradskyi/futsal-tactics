@@ -1,0 +1,39 @@
+/* Account screens (phase 2). Plain CSS on the shared variables; every target is at least 44 px (design rules). */
+.p2-dialog h2 { margin: 0 0 8px; }
+.p2-dialog .settings-head h2 { margin: 0; }
+.p2-dialog p { margin: 8px 0; }
+.p2-dev { margin-top: 12px; padding-top: 8px; border-top: 1px solid #d9dde3; }
+.p2-dev h3 { margin: 8px 0 4px; font-size: 0.95rem; }
+.p2-dev summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.p2-persona-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.p2-persona-list .btn { width: 100%; justify-content: flex-start; text-align: left; }
+.p2-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.p2-field label { font-size: 0.9rem; font-weight: 600; }
+.p2-field input, .p2-field select { font: inherit; font-size: 1rem; min-height: 44px; height: 44px; padding: 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; color: var(--ink); }
+.p2-field small { color: var(--ink-muted); }
+.p2-field input[aria-invalid='true'] { border-color: #b3261e; }
+
+.p2-menu { position: relative; }
+.p2-account { min-width: 44px; padding: 0 6px; border-radius: 999px; }
+.p2-avatar { width: 32px; height: 32px; border-radius: 50%; background: #e7efff; color: var(--accent); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; }
+.p2-menu-list { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); min-width: 200px; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid #c9ced6; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2); }
+.p2-menu-name { padding: 6px 10px; color: var(--ink-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.p2-menu-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); text-decoration: none; cursor: pointer; text-align: left; }
+@media (hover: hover) { .p2-menu-item:hover { background: #eef0f3; } }
+.p2-menu-item:focus-visible, .p2-card:focus-visible, a.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+
+.p2-page { min-height: 100dvh; background: var(--app-bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.p2-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid #d9dde3; }
+.p2-head h1 { flex: 1 1 auto; margin: 0; font-size: 1.15rem; min-width: 0; overflow-wrap: anywhere; }
+.p2-head h1:focus { outline: none; }
+.p2-main { max-width: 640px; margin: 0 auto; padding: 16px 12px 32px; display: flex; flex-direction: column; gap: 12px; }
+.p2-main h2 { margin: 8px 0 4px; font-size: 1.05rem; }
+.p2-main p { margin: 4px 0; }
+.p2-form { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.p2-form .p2-field { width: 100%; }
+.p2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.p2-card { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; background: var(--surface); border: 1px solid #c9ced6; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.p2-card span { color: var(--ink-muted); font-size: 0.9rem; }
+.p2-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.p2-pills li { padding: 4px 12px; border-radius: 999px; background: #e7efff; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+.p2-dev a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }

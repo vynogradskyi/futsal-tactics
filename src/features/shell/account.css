@@ -1,0 +1,4 @@
+/* The slot of the account control in the board's top bar. It sits with the gear (order 2; from 1024 px the gear is order 3). */
+.account-slot { order: 2; display: inline-flex; align-items: center; gap: 4px; position: relative; }
+@media (min-width: 1024px) { .account-slot { order: 3; } }
+@media (orientation: landscape) and (max-height: 500px) { .account-slot { align-self: stretch; } }

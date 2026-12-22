@@ -37,6 +37,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { useKeyboardInset } from './useKeyboardInset';
 import { AppNav } from '../shell/AppNav';
 import { OfflineChip } from '../shell/OfflineChip';
+import type { RenderAccount } from '../shell/AccountGate';
 
 const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
@@ -44,7 +45,8 @@ const boardStore = localBoardStore();
 /** Phase 1 has no login: everyone is a guest. */
 const GUEST: Access = { kind: 'guest' };
 
-export function BoardScreen() {
+/** `renderAccount` fills the slot in the top bar (the Log in button or the account menu). Absent in a build without accounts. */
+export function BoardScreen({ renderAccount }: { readonly renderAccount?: RenderAccount } = {}) {
   const [session, dispatch] = useReducer(reduce, undefined, () => boardStore.load() ?? initialSession());
   const [selected, setSelected] = useState<PieceId | null>(null);
   const [dragId, setDragId] = useState<PieceId | null>(null);
@@ -433,6 +435,7 @@ export function BoardScreen() {
             </div>
           ) : null}
         </div>
+        {renderAccount ? renderAccount({ flush: () => void boardStore.save(latest.current) }) : null}
         <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>
         </button>

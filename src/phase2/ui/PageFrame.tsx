@@ -1,0 +1,22 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Link } from 'wouter';
+import { tp } from '@/i18n/phase2';
+import { AccountMenu } from './AccountMenu';
+
+/** The frame of a full page of the account code: a way back to the board, the heading (focused on arrival) and the account control. */
+export function PageFrame({ title, children, testId }: { readonly title: string; readonly children: ReactNode; readonly testId?: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div className="p2-page" data-testid={testId}>
+      <header className="p2-head">
+        <Link href="/" className="btn" data-testid="back-to-board">
+          <span aria-hidden="true">←</span> {tp('page.back')}
+        </Link>
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <AccountMenu flush={() => undefined} />
+      </header>
+      <main className="p2-main">{children}</main>
+    </div>
+  );
+}

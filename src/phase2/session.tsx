@@ -1,0 +1,77 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { ApiError, OnData, OnError, Services, Session, Unsubscribe } from '@/core/ports';
+import { clearSessionMarker, setSessionMarker } from '@/adapters/sessionMarker';
+import { sessionPendingStore } from '@/adapters/pendingStore';
+import { inviteVault } from './inviteVault';
+
+export type SessionState = { readonly status: 'loading' } | { readonly status: 'out' } | { readonly status: 'in'; readonly session: Session };
+
+interface Account {
+  readonly services: Services;
+  readonly state: SessionState;
+  /** Logout (STORY-042): the adapter ends the session and every listener, the marker and the pending intent are removed; the guest board is not touched. */
+  signOut(): Promise<void>;
+}
+
+const Ctx = createContext<Account | null>(null);
+
+export function useAccount(): Account {
+  const a = useContext(Ctx);
+  if (!a) throw new Error('useAccount outside SessionProvider');
+  return a;
+}
+export const useServices = (): Services => useAccount().services;
+
+/**
+ * Holds the session for the whole account code. The marker that "a session may exist on this device" follows the session: written
+ * once a session is announced, removed when it ends or when the restore finds none.
+ */
+export function SessionProvider({ services, children }: { readonly services: Services; readonly children: ReactNode }) {
+  const [state, setState] = useState<SessionState>({ status: 'loading' });
+  useEffect(
+    () =>
+      services.auth.watchSession((session) => {
+        if (session) setSessionMarker();
+        else clearSessionMarker();
+        setState(session ? { status: 'in', session } : { status: 'out' });
+      }),
+    [services],
+  );
+  const value = useMemo<Account>(
+    () => ({
+      services,
+      state,
+      signOut: async () => {
+        await services.auth.signOut();
+        clearSessionMarker();
+        sessionPendingStore().clear();
+        inviteVault.clear();
+      },
+    }),
+    [services, state],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export interface Watched<T> {
+  readonly data: T | undefined;
+  readonly error: ApiError | undefined;
+}
+
+/**
+ * A live read held by the component that asked (no shared cache, so logout leaves nothing behind). `key` says when the subscription
+ * is replaced; the subscribe function itself is read through a ref so a new closure does not restart it.
+ */
+export function useWatch<T>(key: string, subscribe: (onData: OnData<T>, onError: OnError) => Unsubscribe): Watched<T> {
+  const [w, setW] = useState<Watched<T>>({ data: undefined, error: undefined });
+  const ref = useRef(subscribe);
+  ref.current = subscribe;
+  useEffect(() => {
+    setW({ data: undefined, error: undefined });
+    return ref.current(
+      (data) => setW({ data, error: undefined }),
+      (error) => setW({ data: undefined, error }),
+    );
+  }, [key]);
+  return w;
+}

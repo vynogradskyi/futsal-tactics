@@ -1,0 +1,116 @@
+import { useEffect, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Route, Switch, useLocation } from 'wouter';
+import type { Services } from '@/core/ports';
+import { resumeTarget } from '@/core/pending';
+import { sessionPendingStore } from '@/adapters/pendingStore';
+import { captureInvite } from './inviteVault';
+import { tp } from '@/i18n/phase2';
+import type { ShellProps } from '@/features/shell/AccountGate';
+import { LoginDialog } from './screens/LoginDialog';
+import { AdminPage, JoinPage, NotFound, ProfilePage, Protected, TeamPage, TeamsPage } from './screens/pages';
+import { SessionProvider, useAccount } from './session';
+import { AccountMenu } from './ui/AccountMenu';
+import { Modal } from './ui/Modal';
+import './phase2.css';
+
+/** `/` and `/login` show the guest board (login is a dialog over it); every other path is a full page of this module. */
+const BOARD_PATHS = new Set(['/', '/login']);
+
+/** Login as a route: the dialog over the board; when it succeeds the pending intent is resumed, when it is closed the board is as it was. */
+function LoginRoute({ services }: { readonly services: Services }) {
+  const { state } = useAccount();
+  const [, navigate] = useLocation();
+  const store = sessionPendingStore();
+  useEffect(() => {
+    if (state.status !== 'in') return;
+    const intent = store.read();
+    const { session } = state;
+    // A Save intent stays for the Save dialog that consumes it (slice 7); every other intent is spent.
+    if (intent && intent.kind !== 'save') store.clear();
+    navigate(resumeTarget(intent, { teams: session.teamIds.length, admin: session.isAdmin }), { replace: true });
+  }, [state, store, navigate]);
+  if (state.status === 'in') return null;
+  return (
+    <LoginDialog
+      services={services}
+      onClose={() => {
+        const to = store.read()?.returnTo ?? '/';
+        store.clear();
+        navigate(to, { replace: true });
+      }}
+    />
+  );
+}
+
+/** Shown instead of the module when the real backend is not configured (PP-1, PP-3, PP-6 open): one honest sentence, the board works. */
+function NotAvailable({ openLogin, onShowBoard }: { readonly openLogin: boolean; readonly onShowBoard: (b: boolean) => void }) {
+  useLayoutEffect(() => onShowBoard(true), [onShowBoard]);
+  const [, navigate] = useLocation();
+  if (!openLogin) return null;
+  return (
+    <Modal titleId="p2-na" onClose={() => navigate('/', { replace: true })} testId="not-available">
+      <h2 id="p2-na">{tp('login.title')}</h2>
+      <p>{tp('account.notAvailable')}</p>
+      <div className="row-end">
+        <button type="button" className="btn primary" data-autofocus onClick={() => navigate('/', { replace: true })}>{tp('login.close')}</button>
+      </div>
+    </Modal>
+  );
+}
+
+export function Shell({ services, slot, flush, openLogin, onShowBoard }: ShellProps & { readonly services: Services | null }) {
+  if (services === null) return <NotAvailable openLogin={openLogin} onShowBoard={onShowBoard} />;
+  return (
+    <SessionProvider services={services}>
+      <Routes services={services} slot={slot} flush={flush} openLogin={openLogin} onShowBoard={onShowBoard} />
+    </SessionProvider>
+  );
+}
+
+function Routes({ services, slot, flush, openLogin, onShowBoard }: ShellProps & { readonly services: Services }) {
+  const [path, navigate] = useLocation();
+  const showBoard = BOARD_PATHS.has(path);
+  useLayoutEffect(() => onShowBoard(showBoard), [showBoard, onShowBoard]);
+  // Pressing Log in loaded this module: open the login screen (the intent was written by the gate).
+  useEffect(() => {
+    if (openLogin && path === '/') navigate('/login');
+    // Only on arrival: later navigation is the person's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A new link pasted into the address bar of the open join page only changes the fragment: take its token out as well.
+  useEffect(() => {
+    const onHash = (): void => captureInvite();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return (
+    <>
+      {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
+      <Switch>
+        <Route path="/" />
+        <Route path="/login">
+          <LoginRoute services={services} />
+        </Route>
+        <Route path="/join">
+          <JoinPage />
+        </Route>
+        <Route path="/teams">
+          <Protected title={tp('teams.title')}>{(s) => <TeamsPage session={s} />}</Protected>
+        </Route>
+        <Route path="/teams/:id">
+          {(p) => <Protected title={tp('teams.title')}>{(s) => <TeamPage session={s} id={p.id} />}</Protected>}
+        </Route>
+        <Route path="/profile">
+          <Protected title={tp('profile.title')}>{(s) => <ProfilePage session={s} />}</Protected>
+        </Route>
+        <Route path="/admin">
+          <Protected title={tp('admin.title')}>{(s) => <AdminPage session={s} />}</Protected>
+        </Route>
+        <Route>
+          <NotFound />
+        </Route>
+      </Switch>
+    </>
+  );
+}

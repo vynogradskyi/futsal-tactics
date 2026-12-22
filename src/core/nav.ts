@@ -25,3 +25,6 @@ export function navItems(access: Access, features: Features = config.features): 
 
 /** Only guests get the Login button, and only once login exists. */
 export const showLogin = (access: Access, features: Features = config.features): boolean => access.kind === 'guest' && features.accounts;
+
+/** Paths served by the account code (login, join, teams, profile, admin, tactics): opening one by URL loads that code, the root never does. */
+export const isAccountPath = (pathname: string): boolean => /^\/(login|join|teams|profile|admin|tactics)(\/|$)/.test(pathname);
