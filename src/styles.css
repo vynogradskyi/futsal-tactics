@@ -201,7 +201,10 @@ a.btn { text-decoration: none; }
 .step-body { display: contents; }
 @media (max-width: 599px) and (orientation: portrait) {
   .steps { flex: none; display: flex; flex-direction: column; height: 112px; max-height: none; overflow: hidden; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15); padding: 4px 12px calc(4px + var(--safe-bottom)); transition: height 0.2s ease-out; }
-  .steps[data-sheet='expanded'] { height: 60dvh; }
+  .steps[data-sheet='expanded'] { flex: 0 1 auto; height: 60dvh; min-height: 112px; }
+  /* A short phone: the header takes a third of the screen, so the open sheet gives way before the court gets too small to use (AC-S133-1). */
+  .main-col { min-height: 150px; }
+  [data-keyboard='open'] .main-col { min-height: 0; }
   /* The keyboard covers the bottom of the page: the open sheet takes 60% of what is left, not of the whole screen, and scrolls inside (BUG-001). */
   [data-keyboard='open'] .steps[data-sheet='expanded'] { height: calc((100dvh - var(--kb)) * 0.6); }
   .steps h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }

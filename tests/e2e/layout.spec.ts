@@ -189,7 +189,13 @@ for (const [w, h] of [[360, 640], [402, 874]] as const) {
     expect(area.y + area.height).toBeLessThanOrEqual((await panel.boundingBox())!.y + 1); // the board is never under the sheet
     await handle.click();
     await expect(handle).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBe(Math.round(h * 0.6));
+    if (h >= 800) {
+      await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBe(Math.round(h * 0.6));
+    } else {
+      // A short phone (QA pass 3, owner note in STORY-133): the header takes a third of 640 px, so 60% would leave a 34 px court. The sheet gives way and keeps the court usable (see the test below).
+      await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBeGreaterThan(200);
+      expect((await panel.boundingBox())!.height).toBeLessThan(Math.round(h * 0.6));
+    }
     await expect(handle).toHaveAccessibleName('Hide steps');
     await expect(panel).toHaveAccessibleName('Steps');
     await page.keyboard.press('Escape');
@@ -215,6 +221,29 @@ test('AC-S133-1 with the sheet open the board shrinks above it and a piece can s
     expect(b.y + b.height).toBeLessThanOrEqual(sheetTop + 1);
   }
 });
+
+/** "The board stays usable": on a short phone the header already takes about a third of the screen, so a 60% sheet must give way to a court a thumb can still use. */
+// (At 320 px the header alone is about 270 px tall, a STORY-005 matter, so the narrowest case asks for less.)
+for (const [w, h, minW, minH] of [[360, 640, 270, 125], [375, 667, 270, 125], [320, 568, 220, 120]] as const) {
+  test(`AC-S133-1 ${w}x${h}: with the sheet open the court stays usable (at least ${minW} x ${minH} px) and a piece can be dragged`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.getByTestId('record').click();
+    await dragBy(page, 's1-1', 20, 30);
+    await page.getByTestId('sheet-handle').click();
+    await expect(page.getByTestId('sheet-handle')).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(async () => (await page.getByTestId('board').boundingBox())!.width).toBeGreaterThanOrEqual(minW);
+    expect((await page.getByTestId('board').boundingBox())!.height).toBeGreaterThanOrEqual(minH);
+    const sheet = (await page.getByTestId('step-panel').boundingBox())!;
+    expect(sheet.height).toBeGreaterThanOrEqual(112);
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(h + 1);
+    const before = await boardFraction(page, 's2-1');
+    await dragBy(page, 's2-1', -30, 10);
+    await expect(page.getByTestId('step-count')).toHaveText('2 steps');
+    const after = await boardFraction(page, 's2-1');
+    expect(Math.hypot(after.fx - before.fx, after.fy - before.fy)).toBeGreaterThan(0.03);
+    expect((await pageFits(page)).h).toBeLessThanOrEqual(0);
+  });
+}
 
 test('AC-S133-1 320 px: the sheet has no horizontal scroll and a 44 px handle', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
