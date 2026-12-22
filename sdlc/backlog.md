@@ -296,6 +296,8 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 
 Test fix (developer, 22.12.2026): the e2e for AC-S011-5 was vacuous, because the page writes its board on pagehide and overwrote the corrupt value before the reload. It now registers an init script that writes the corrupt value before the app starts, checks (through sessionStorage) that the app really started on it, expects the default board, then moves a piece, reloads and expects a valid stored board and the moved piece. The app needed no change.
 
+QA recheck of the AC-S011-5 test (qa-tester, 22.12.2026; Chromium and WebKit): the rewritten e2e is no longer vacuous. Mutation check: with the line that writes the corrupt value removed from the init script the test fails in both engines (the piece stays 98 px away, the moved board came back); restored, it passes. Status stays Done. No defects.
+
 ### STORY-012 Spare pieces tray (Later)
 Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
 Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if the owner returns to it.
@@ -466,7 +468,7 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass: AC-S024-1..8 (unit: toggle off at every start, replace-end rule, net zero removes the action and an empty step, the 11-action cap, the ball with players, cap at 100 steps); NEW e2e AC-S024-4 through the real drag (drop back at the step start removes the action, the last action removes the step and the numbering shrinks), AC-S024-7 (toggle restored after a reload while recording). The 11-action cap cannot be reached from the UI (11 pieces) and is covered in the reducer. No defects.
 
 ### STORY-025 Merge with previous
-Req C3. Phase 1. PM P1. Status On review. Depends STORY-024.
+Req C3. Phase 1. PM P1. Status Done. Depends STORY-024.
 As a user I want to merge a step into the previous one.
 AC: Given two adjacent steps with different pieces, when I merge, then they become one; the previous step's title and description win; if the same piece is in both, merge is refused with a message; works on unsaved recording and review only (QA? new).
 
@@ -478,8 +480,15 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 
 Result of the missing criteria (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S025-2 and -3 built. A merge now offers an Undo snackbar (8 s, like the other offers) that names what the merge dropped: the later step's own title and description, each quoted up to 60 characters; a generated title is not quoted; without texts it says only "Steps merged.". Its Undo restores the whole state from before the merge. The refusal for a shared piece now names it ("Cannot merge: Side 1 player 2 moves in both steps, and the middle position would be lost. Move on or split first.", a piece name when it has one). Tests: `mergeOffer.test.ts`, e2e `mergeUndo.spec.ts`, `qaSteps.spec.ts`. Status stays On review for the QA recheck.
 
+QA recheck (AC-S025-1..7; qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S025-2 (the snackbar names the dropped title and description, 8 s, own accessible name "Undo the merge", polite status region; Undo restores the whole state), -3 (the refusal names every shared piece; fits 320 px), -4, -5, -6, -7. Hostile: a 200-character title is cut at 80 and quoted up to 60 clusters (an emoji family is never split, no lone surrogate); markup and quotes stay text; Undo of a merge of two generated titles gives each step the title of its own piece; split, merge, then Undo twice restores the original text; a property test (300 runs of random move, merge, split, text, auto-title and Undo with indexes past the end) keeps every undone log replayable and its structure equal to the state before the undone operation.
+- DEFECT FOUND AND FIXED (focus): after Merge pressed with the keyboard the focus fell to the page body (Merge had become disabled), and the Undo button of the merge message left the focus on nothing when the message went away. Both now hand the focus to the active step row (`focusActiveStepRow`). Regression: e2e `qaStories4.spec.ts` (fails without the fix in Chromium).
+- DEFECT FOUND AND FIXED (RTL and bidi): a quoted title or piece name was placed in the sentence as plain text, so an Arabic or Hebrew title put the closing ellipsis and quote on the wrong side, and an unterminated bidi override typed into a title (U+202E) reordered the rest of the message. Quotes and piece names in the merge message and in the refusal are now wrapped in a bidi isolate (`isolate`, FSI and PDI; messages only, never the GIF caption). Regression: e2e `qaStories4.spec.ts` (RTL and override), unit `qaStories4.test.ts`; the older tests now expect the isolates.
+- Observation, not changed: the merge message and the board's own announcement ("Steps merged. 1 step now.") are two polite messages for one action; a screen reader hears both. Not a defect, the owner can ask for one.
+- Not verified: a real screen reader (owner's VoiceOver pass). Verdict: Done.
+
 ### STORY-026 Split step
-Req C3. Phase 1. PM P2. Status On review. Depends STORY-025.
+Req C3. Phase 1. PM P2. Status Done. Depends STORY-025.
 As a user I want to split a multi-action step into one step per action.
 AC: Given a step with N actions, then Split creates N steps in the original order of actions; title stays on the first (QA?).
 
@@ -490,6 +499,10 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass (backlog AC): one step per action in the original order, title and description stay on the first (unit, NEW e2e), AC-S026-2 (button disabled for one action), -3 (NEW unit: end positions equal the unsplit step), -4 (NEW unit: a split that would pass 100 steps is refused with the cap notice). Open, NOT built: AC-S026-1 "the others get auto-suggested titles" (the other parts have no title and read "Step n"; docs/01 leaves the wording to the designer). Needs a PM or designer decision. No defects.
 
 Result of the missing criterion (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S026-1 built. The first part keeps the title (typed or generated) and the description; every other part gets a generated title naming its own piece (see STORY-028). Tests: `autoTitle.test.ts`, e2e `autoTitles.spec.ts`, `qaSteps.spec.ts`. Status stays On review for the QA recheck.
+
+QA recheck (AC-S026-1..4; qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S026-1 (the first part keeps a typed title and the description, the others get the title of their own piece; a generated title stays generated; unit and e2e), -2, -3, -4 (a split that would pass 100 steps is refused at the cap, with a 100-step recording in the browser and in a unit test, for a 2-action and a 3-action step). Undo of a split gives back one step with the typed title and description, or with a generated title that names both pieces again. Merge and split both keep a compacted and a reloaded log (property test, 300 runs).
+- Same focus defect as STORY-025 (Split left the focus on the disabled Split button, so Tab restarted from the top); fixed with the same change and test. Verdict: Done.
 
 ### STORY-027 Undo
 Req C4. Phase 1. PM P1. Status Done. Depends STORY-022.
@@ -504,7 +517,7 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass: AC-S027-1 (property test, 200 runs, structure and positions), -2 (e2e), -3 (NEW e2e: undo of a split joins the parts, undo of a merge restores both steps with their own titles), -4 (disabled with nothing to undo; no redo), -5 (works in review). NEW: a session-level walk through every kind of operation (new step, add, replace, net-zero removal, merge, split, text) undone one by one back to an empty recording that is recording again; a burst of 60 undo, merge and split intents; 40 rapid presses in the browser; the reloaded page equals the one on screen. The wording change of AC-S027-1 (text edits are not on the undo stack, ADR) is accepted by QA. Observation, not fixed: undoing a merge or a split also drops text edits typed afterwards on LATER steps (an earlier review chose this so that no title can land on another step, and an existing test asserts it); the typed title is lost, never misplaced. The owner or PM can ask for an index remap instead. No defects.
 
 ### STORY-028 Step title and description
-Req C5-feedback. Phase 1. PM P1. Status On review. Depends STORY-023.
+Req C5-feedback. Phase 1. PM P1. Status Done. Depends STORY-023.
 As a coach I want a title (up to 80 chars) and a description (up to 500) per step.
 AC: Given a step, then I can edit both; a counter shows the remaining characters; over-limit input is blocked; the description is shown on playback but is not printed in the GIF caption (QA? caption strip rewrite).
 Design: DS 7.3.
@@ -517,6 +530,10 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass: AC-S028-1 (80 and 500 by grapheme, counters, an emoji family counts as one), -4 (NEW: markup is text in the list and the playback caption, RTL stored whole, line breaks kept), -5 (the GIF caption has the title only; looked at decoded frames with Arabic, Hebrew, emoji, Japanese and Latin Extended titles: shaped correctly, system font fallback as documented). Open, NOT built: AC-S028-2 and -3 (auto-generated title that regenerates and names up to two pieces; today a step without a title reads "Step n" and its GIF caption strip is empty) - needs a PM or designer decision on wording and on the empty-caption rule of AC-S035-6. AC-S028-6 is phase 2. AC-S028-7 (Russian and Ukrainian at 200% zoom) waits for the catalogues of phase 2.
 
 Result of the missing criteria (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S028-2 and -3 built. A new step carries `autoTitle`; while it is set the title is generated from the actions (one piece or two named, three or more counted: "Side 1 player 2 moves", "A and B move", "3 pieces move", the piece name when it has one) and follows them. Typing a title makes it the user's, even when cleared (a cleared title hides the caption, AC-S035-6); Escape in a field that held the generated title gives it back. Merge keeps the previous step's mode. The list, the editor field, the playback caption and the GIF caption show the generated title. Tests: `autoTitle.test.ts`, e2e `autoTitles.spec.ts`, `gif.spec.ts` (a generated caption is drawn). Status stays On review: AC-S028-7 waits for the ru and uk catalogues (phase 2).
+
+QA recheck (AC-S028-1..5; qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S028-2 and -3 (the generated title follows the actions through merge, split and Undo; a typed or cleared title is never overwritten; Escape gives it back; it survives reload and compaction), -4 and -5 again with hostile texts: 200 characters, an emoji family, RTL, markup, an unterminated bidi override (kept as typed in the field, isolated where it is quoted in a message). A generated title for two 60-cluster piece names is cut to 80 whole clusters. GIF caption of generated titles (regression STORY-035): after a split and a merge the caption strip of every one of the 36 decoded frames equals the caption of the same text typed by hand (omggif; per-pixel with a tolerance of one palette shade, 0 differing pixels), the three step captions differ from each other and the opening hold has none (`qaStories4.spec.ts`, Chromium and WebKit).
+- Not automatable yet, carried: AC-S028-6 (saved tactics, phase 2) and AC-S028-7 (Russian and Ukrainian at 200% zoom, waits for the catalogues). Verdict: Done for phase 1.
 
 ### STORY-029 Recording limits
 Req C-caps. Phase 1. PM P1. Status Done. Depends STORY-022.
@@ -565,7 +582,7 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass: AC-S031-1, -2, -3, -5, -7 (timeline unit tests incl. n = 1, 2, 30, 39, 40, 100; e2e seek to start, middle and end), NEW e2e: playback loops (the position wraps) and Pause holds the time; AC-S031-4 (pieces cannot be dragged, Record disabled, Reset is aria-disabled and says why, Undo absent, Settings reachable); AC-S031-6 = the PM-confirmed reduced-motion step-by-step mode (existing e2e: Next shows the step end at once, no auto-loop until "Play automatically", the scrubber inside a move shows the step end). Hostile: 60 rapid Play, Pause, Next and Previous presses leave the slider inside 0..max. No defects.
 
 ### STORY-032 Simultaneous actions in playback
-Req D1. Phase 1. PM P1. Status On review. Depends STORY-031, STORY-024.
+Req D1. Phase 1. PM P1. Status Done. Depends STORY-031, STORY-024.
 AC: Given a step with several actions, then all pieces move in parallel during the same 1.0 s (QA? new).
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
@@ -575,6 +592,9 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Pass (backlog AC): all actions of a step move in parallel over the same 1.0 s (unit: AC-S032-1..3 incl. the ball); NEW e2e on the decoded GIF: 8 pieces moving in one step, every one of the 12 frames shows every piece within 1.14 px of the timeline position (96 samples, Chromium and WebKit). Open, NOT built: AC-S032-4 (the active step highlights every action with a ghost, a dashed path and an arrow, up to 11); there is no such drawing today. Needs a designer spec and a PM ruling. No defects.
 
 Result of the missing criterion (developer, 22.12.2026, branch `feat/phase-1-board`): AC-S032-4 built. While a step is the active one (recording or review, not while it plays) every one of its actions, up to 11, is drawn under the pieces as a 35% ghost of the piece at its start, a dashed white path with a dark outline and an arrowhead that stops at the edge of the piece (`StepTrail.tsx`, constants in `config.trail`). It takes no pointer events and is hidden from screen readers; the step list already names the move. The start position, idle and playback show nothing. Looked at in Chromium. Tests: e2e `stepTrail.spec.ts` (one action, 11 actions, only the active step, review, playback, reload). Status stays On review for the QA recheck.
+
+QA recheck (AC-S032-1..4; qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S032-4 (one ghost, dashed path and arrow per action, 1 and 11 shown, only for the active step, none in playback, none for the start position, no pointer events, hidden from screen readers; e2e `stepTrail.spec.ts`). Regression of the new hostile path: after a merge the trail shows both actions, after a split one, after Undo of the split two again (`qaStories4.spec.ts`). Playback (STORY-031) shows the generated titles of the merged and split steps in its caption and no trail while it plays. Verdict: Done.
 
 ### STORY-033 Playback controls
 Req D2. Phase 1. PM P2. Status Done. Depends STORY-031.
@@ -657,6 +677,10 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 - Open, NOT built: the second half of AC-S037-2 (a soft warning before starting an "estimated large job"); no estimator or threshold is defined. The worst case measured above is 6.5 MB for 39 steps with all pieces moving, so the PM or owner can now pick a threshold. No defects.
 
 Result of the missing criterion (developer, 22.12.2026, branch `feat/phase-1-board`): the second half of AC-S037-2 built. A recording of more than 30 steps (`config.gif.largeSteps`, the size the 3 MB goal is set for) asks before the GIF starts: "This is a large GIF", the steps and seconds, "about N MB" (an upper bound from the worst case measured in QA pass 2, 39 steps with every piece moving = 6.5 MB, so at most 174 KB a step), "The quality stays the same", with Create GIF and Cancel (Escape is Cancel). It only warns: the encoder, size, fps, palette and caption are untouched. Cancel starts nothing; focus returns to the Download GIF button. Also fixed while testing: the shared confirm dialog took its own Cancel button as the control to return the focus to whenever the page re-rendered under it. Tests: e2e `qaGif.spec.ts` (asks at 31 steps, not at 30, Cancel, Escape, Create GIF), the existing 39-step exports now answer the question through `startGif`. Status stays On review (device verification pending).
+
+QA recheck of the soft warning (AC-S037-2 second half; qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: 30 steps do not ask, 31 do; 39 steps ask with the real numbers ("39 steps (59 s)", "about 7 MB", "The quality stays the same"); 40 steps disable the button with the reason and ask nothing (a forced click does nothing); Undo from 40 to 39 enables it and asks again. The dialog is an alertdialog with a name and a description, Cancel has the focus, Tab never reaches the page behind (inert), Escape and Cancel return the focus to Download GIF, Create GIF hands the focus to the progress dialog and Escape there cancels back to the button. The encoder, size, fps, palette and caption are untouched (the existing 39-step test still decodes 640 x 378, 430 frames, 59.0 s).
+- Not automatable here: the real iPad and iPhone passes (owner's, STORY-087, 122, 125), so the status keeps "device verification pending" like STORY-035. All automatable ACs pass. No defects.
 
 ### STORY-038 Playback speed and loop on/off control (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless looping of playback and GIF is MVP (STORY-031, 035); this story is only the user-visible control. AC: Given playback and the GIF dialog, then speed 0.5x-2x and a loop on/off (and loop count) can be set; defaults stay as in MVP.

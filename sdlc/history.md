@@ -63,3 +63,5 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-032 built AC-S032-4: ghost, dashed path and arrow for every action of the active step (up to 11)
 2026-12-22 STORY-011 test fix: the corrupt-stored-board e2e now injects the value before app start (it was vacuous) and checks recovery
 2026-12-22 STORY-037 built AC-S037-2 soft warning: over 30 steps a Create GIF / Cancel question names the size estimate; quality unchanged
+2026-12-22 STORY-025, 026, 028, 032 QA recheck: Done; fixed focus loss after Merge, Split and merge Undo, and bidi isolation of quoted titles and piece names
+2026-12-22 STORY-037, 011 QA recheck: large-GIF warning checked at 30, 31, 39, 40 steps with focus and dialog names; AC-S011-5 test confirmed non-vacuous by mutation

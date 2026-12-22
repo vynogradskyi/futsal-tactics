@@ -62,11 +62,17 @@ Added by QA in this pass (all synthetic data; IDs are the `AC-Sxxx-n` of `docs/0
 | AC-S037-1, -4, -6 | Cancel at 39 steps (dialog gone at once, Worker closed, no download), Escape, focus back, double press, Cancel during a stuck Worker | E2E | `tests/e2e/qaGif.spec.ts` |
 | AC-S037-2 | Pipeline stops with `GifTooBig` past 8 MB; the dialog says so and Try again works; Cancel is checked between frames | U, E2E | `tests/unit/gifPipeline.test.ts`, `tests/e2e/qaGif.spec.ts` |
 | AC-S035-1, S037-3 | A Worker that never says ready: after 4 s the same full-quality pipeline runs on the main thread (decoded: 640 x 378, 1 + 11n frames, exact delays) | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S025-2/3, S026, S028-2/3, S027 | Undo after merge, split and generated titles; 300-run property test over random move, merge, split, text, auto-title and Undo with hostile indexes (undone log replays, structure equals the earlier state, limits hold, compaction keeps every title mode); 100-step cap with merge, split and 100 Undo presses; 200-character, emoji-family and RTL titles | U | `tests/unit/qaStories4.test.ts` |
+| AC-S025-2/3 | Merge message: 60-cluster quote with an ellipsis, emoji family never split, bidi isolates around quotes and piece names (an unterminated override cannot reorder the message), markup stays text, refusal naming three pieces fits 320 px | E2E | `tests/e2e/qaStories4.spec.ts` |
+| AC-S025/S026 focus | Merge and Split by keyboard, and the Undo button of the merge message, leave the focus on a live step row, never on the page body or a disabled button | E2E | `tests/e2e/qaStories4.spec.ts` |
+| AC-S037-2, S035-11, S037-6 | Large-GIF question: 30 no, 31 yes, 39 with real numbers, 40 disabled and silent, Undo from 40 asks again; alertdialog name and description, Cancel focused, inert page, Escape and Cancel return the focus, Create GIF hands it to the progress dialog | E2E | `tests/e2e/qaStories4.spec.ts`, `tests/e2e/qaGif.spec.ts` |
+| AC-S028-3, S035-6, S032-4, S031 | After split and merge the GIF caption of every decoded frame equals the caption of the same text typed by hand; the step trail follows merge, split and Undo; playback caption shows generated titles | E2E | `tests/e2e/qaStories4.spec.ts` |
+| AC-S011-5 | The corrupt-board e2e is not vacuous (mutation check: without the injected value it fails in both engines) | E2E | `tests/e2e/persistence.spec.ts` |
 | AC-S088-1, update | Network blocked after the first load: reload, record, play, GIF; a new `sw.js` version is offered, not forced, keeps the unsaved recording and drops the old cache | E2E | `tests/e2e/qaUpdate.spec.ts` |
 
 Visual checks done by QA and not automated (looked at decoded GIF frames): Arabic, Hebrew, emoji, Japanese and Latin Extended captions (system font fallback, correct shaping); the Half-court frame (goal at the top).
 
-Open (not automated, kept visible): AC-S035-7 Half-court GIF golden (needs a designer baseline), AC-S025-2/3, AC-S026-1, AC-S028-2/3, AC-S032-4 and the soft warning of AC-S037-2 (not built, PM or designer rulings), real iPhone and iPad passes (STORY-122, STORY-125), the real browser prompt on leaving, HTTPS, Firefox and Edge, Telegram in-app browsers.
+Open (not automated, kept visible): AC-S035-7 Half-court GIF golden (needs a designer baseline), AC-S028-6/7 (phase 2 and the ru and uk catalogues), real iPhone and iPad passes (STORY-122, STORY-125), the real browser prompt on leaving, HTTPS, Firefox and Edge, Telegram in-app browsers.
 
 ## 4. Phase 1 presets, tablets, touch, keyboard, shell: QA pass 3 of 22.12.2026 (STORY-084, 085, 087, 089, 101, 102, 109..112, 115..120, 133, BUG-001)
 
