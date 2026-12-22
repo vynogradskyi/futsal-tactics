@@ -47,3 +47,5 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-089 Pixel goldens for GIF frame in Wood, White, Blue on pinned Chromium, update flag documented
 2026-12-22 STORY-119 GIF export on iPad Safari checked in emulation: 10 exports, 59 s GIF, share path, fallback; device open
 2026-12-22 STORY-089 Browser and device matrix written with emulation evidence; real devices and Firefox open
+2026-12-22 STORY-006 QA: Half keyboard announcement no longer speaks metres (AC-S006-3), regression test added
+2026-12-22 STORY-002..021 QA pass over 16 stories: boundary, stacking, theme, two-tab and GIF-size tests; 10 Done, 6 stay On review

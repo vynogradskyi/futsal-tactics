@@ -109,8 +109,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Full court drawn from the pure model `src/core/court.ts` (DS 3.2: 40 x 20 m, centre circle r 3 m, penalty areas r 6 m around the posts joined by 3 m, marks at 6 m and 10 m, goals 3 m x 0.8 m), mapped by `src/core/viewport.ts` (portrait rotation, equal scale) and `buildScene` (display list) to the SVG painter. Wood theme with planks and keylines.
 - Tests: AC-S001-1 (aspect 2.0, equal scale at seven sizes), AC-S001-2 (markings from the model), AC-S001-3 (round trip within 0.001 px, property test), AC-S002/S001 e2e proportion check, no foreign request (AC-S001-4, guard in every e2e test). Not done: AC-S001-5 pixel goldens (planned with the designer-approved baseline), manual iPad and iPhone pass (owner, STORY-122).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S001-1 (aspect and equal scale at seven sizes), -2 (markings from the model within 1%), -3 (round trip, resize and rotation), -4 (zero-request guard in every e2e test), portrait phone and iPad fit (probed 320x568 to 1440x900, no clipping, no horizontal scroll). Open: AC-S001-5 board pixel goldens at three sizes (only the GIF frame has goldens; needs a designer-approved baseline), real iPhone and iPad rotation pass (STORY-122), Wood versus DS 2.6 by the designer. Status stays On review.
+
 ### STORY-002 Eleven pieces, default layout, goalkeepers
-Req A2, B1. Phase 1. PM P0. Status On review. Depends STORY-001.
+Req A2, B1. Phase 1. PM P0. Status Done. Depends STORY-001.
 As a guest I want Side 1 and Side 2 (4 field players and a goalkeeper each) and a ball in sensible start positions.
 AC:
 - Given a fresh board, then 11 pieces appear: 2 x (4 field + 1 GK) and one ball, in default positions on the right halves (docs/03 AC-S002-*).
@@ -121,6 +124,9 @@ Design: DS 4.1-4.3; [s-board].
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - 4 field players plus a goalkeeper per side and a ball at the default positions of DS 4.5 (ported from the prototype, centimetres). GK differs by a side ring and a "GK" badge; Side 2 has a dashed inner ring; ball is smaller, patterned and always last (on top). UI says "Side 1/Side 2".
 - Tests: AC-S002-1 (11 pieces, integer defaults inside bounds, unit and e2e), AC-S002-3 (badge and extra rings in the scene), AC-S002-4 by catalogue review. Not done: AC-S002-2 (GK toggle) belongs to STORY-009.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S002-1 (11 pieces, defaults, unit and e2e), -2 (one GK per side after a GK move, `labels` tests), -3 (GK differs by ring and badge, Side 2 dashed ring), -4 (new `tests/unit/naming.test.ts`: no message calls a group of pieces a team). No defects.
 
 ### STORY-003 Drag with bounds and move threshold
 Req A3. Phase 1. PM P0. Status On review. Depends STORY-002.
@@ -140,8 +146,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Pointer Events with capture; piece follows the pointer, clamped to court plus margin (slides along the edge); two thresholds (start 4 px mouse/pen, 6 px touch; move threshold max(12 px, 1.5% of drawn court width)) decided by the pure `classifyDrag`; a non-move returns the piece in 120 ms (instant under reduced motion); Esc, pointercancel, window blur, a second pointer and viewport change cancel; the court has `touch-action: none` only on the board; commit rounds once to integer cm; last dragged goes on top, the ball stays above all.
 - Tests: `tests/unit/gesture.test.ts`, `board.test.ts` (property tests on commit), e2e AC-S003-1..4 in Chromium and WebKit (WebKit uses mouse events here, not a finger: real-device pass is the owner's, STORY-116/122). Not done: AC on multi-touch is covered by code but has no e2e (WebKit cannot emulate it); touch and Pencil drag on the iPad is SP-2 (STORY-126).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: two thresholds (4 px mouse, 6 px finger and Pencil, T = max(12 px, 1.5%)), new `tests/e2e/thresholds.spec.ts` covers AC-S003-10 at T-1 and T on Full and Half at five board sizes for mouse, finger and Pencil, AC-S003-8 stacking; clamp, Esc, blur, second finger, rotation cancel (existing). No defects. Observation: on Half the drawn court width is the whole stretched board including the 1.2 m side margins, while on Full it is the court without margin; the AC wording does not say which, tests follow the code. Open: real finger and Apple Pencil drag, multi-touch and scroll on the iPhone and iPad (STORY-116, 122). docs/03 AC-S003-6 ("second finger is ignored") is stale against this story ("a second finger cancels"); the code and tests follow the story. Status stays On review.
+
 ### STORY-004 Keyboard moves
-Req A4. Phase 1. PM P2. Status On review. Depends STORY-003.
+Req A4. Phase 1. PM P2. Status Done. Depends STORY-003.
 As a keyboard user I want to select a piece and move it with arrows.
 AC:
 - Given a focused piece, when I press an arrow, then it moves by 1.25% of drawn court width; with Shift 5%; presses on the same piece within 600 ms merge into one action (docs/03 AC-S004-*; designer aligns DS metre wording).
@@ -153,6 +162,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Announced in a polite live region ("Side 1 player 3 moved to 12.5 m, 8.0 m"; "... is at the edge of the court"); the double focus ring (white outer, accent inner) is checked on Wood, White and Blue. Enter, Space or F2 open the label editor and Escape returns focus to the piece (earlier work, retested).
 - Tests: unit `keyMove.test.ts` (merge window incl. exactly 600 ms and the sliding window, other piece or intent ends the run, add mode, idle, review ignored, clamp and rounding); e2e `keyboard.spec.ts` AC-S004-1..4 in Chromium and WebKit.
 - Assumed (rules.md): there is no separate "pick up" mode, arrows move a focused piece directly, so the Esc-cancels-a-pick-up part of AC-S004-3 has nothing to cancel.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S004-1 (1.25% and 5% in Full, Half and the upright phone court), -2 (600 ms merge, exact boundary in unit tests), -3 (Enter, F2, Escape returns focus), -4 (polite live region, double focus ring on three themes). Defect found and fixed with STORY-006: the Half announcement spoke metres. Screen reader spot-check with VoiceOver and TalkBack belongs to STORY-084 and the owner's device pass, not claimed here.
 
 ### STORY-005 Responsive and wide desktop board
 Req A5. Phase 1. PM P1. Status On review. Depends STORY-001.
@@ -169,8 +181,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: e2e `layout.spec.ts` AC-S005-1..4 in Chromium and WebKit (emulated viewports only).
 - Assumed (rules.md): AC-S005-1's "85% of the viewport width" is measured with the Positions rail closed, because the rail (300 px, open by default from 1280 px per R36) takes space the court cannot also have; the phone court in portrait is height-limited (a 2:1 court cannot be wider on a 360x640 screen), so full width applies where the height allows (390x844: 92%).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: AC-S005-1 (1280x720, 1440x900, 1920x1080: no vertical scroll, court grows to the height limit), -2 (320, 360, 375, 390, 412 px: no horizontal scroll, every tool inside the viewport; also re-probed in this pass), -3 (844x390 right rail), -4 (resize frozen while a pointer is down, emulated). Needs a PM decision: AC-S005-1 says at least 85% of the viewport width, but with the Positions rail open (default from 1280 px, DS R36) the court is 77% at 1440x900; the 85% holds only with the rail closed (developer's assumption). The phone portrait court is 69% of the width at 360x640 (height-limited, 2:1 court) and 92% at 390x844. Open: iOS URL-bar collapse on a real iPhone and iPad. Status stays On review.
+
 ### STORY-006 Half court (goal at top, stretched)
-Req A6, decision 15. Phase 1. PM P1. Status On review. Depends STORY-001.
+Req A6, decision 15. Phase 1. PM P1. Status Done. Depends STORY-001.
 As a user I want a half-court view that fills the board width so that pieces are big enough to work with on a phone.
 AC:
 - Given I switch to Half, then one goal is at the top, the half court is stretched to the whole board width (aspect capped about 2.2:1), pieces stay round, and the view is marked "schematic, not to scale" (QA? new).
@@ -185,8 +200,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/half.test.ts` (goal at top and fill, stretch within [1/2.2, 2.2] by property, Full never stretched, piece radius = disc x scale for any area and theme by property, spots are circles, a recording canvas stand-in proves no non-uniform transform in the GIF frame and that the court sits centred in the 640 x 320 area); e2e `half.spec.ts` (AC-S006-1/4/5/6/7: goal at top, aspect, piece bounding boxes square at five viewport shapes, phone switch, disabled with reason while recording, keyboard, a Half GIF decodes at 640 x 378 with the attacked goalkeeper at the top centre). Commands: `npm run check`, `npm run test:e2e` (Chromium and WebKit).
 - Not verified: real iPad and iPhone passes (owner); visual sign-off of the Half court by the designer.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S006-1, -2 (stretch within 1/2.2..2.2), -4, -5 (pieces round at five shapes), -6, -7 (Half GIF 640 x 320 court frame). DEFECT FOUND AND FIXED: AC-S006-3 says no text, tooltip or caption states a metre distance on Half, but the polite live region said "Side 1 player 2 moved to 30.0 m, 3.7 m" after an arrow key (canonical full-court coordinates). Half now says "<piece> moved" (`key.movedHalf`); regression test `AC-S006-3 the spoken move announcement in Half...` in `tests/e2e/half.spec.ts` failed first, then passed; Full keeps the metre position. Designer visual sign-off of the Half court and real-device passes are not claimed.
+
 ### STORY-007 Per-view state and first entry into half
-Req A7. Phase 1. PM P1. Status On review. Depends STORY-006.
+Req A7. Phase 1. PM P1. Status Done. Depends STORY-006.
 As a user I want each view to remember its own piece positions so that switching does not destroy my setup.
 AC:
 - Given I moved pieces in Full, when I switch to Half and back, then Full positions are unchanged and Half has its own positions.
@@ -200,8 +218,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/views.test.ts` (AC-S007-1..7 including a property over random Full layouts: every piece is on its Full position when visible, else on its default slot, always inside the Half area, offer count equals the moved count) and e2e `views.spec.ts` (AC-S007-1/2/3/4/5/6/7). Commands: `npm run check`, `npm run test:e2e`.
 - Assumed, to confirm: no Undo toast when no piece had to move (AC-S007-2 says a toast appears; with zero pieces moved the text "0 pieces moved" would be meaningless); the ball counts as a piece in "N pieces moved into view".
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S007-1..7 (unit with a property test and e2e; both layouts survive reload; first-entry Undo is a separate offer). Confirmed the developer's assumption: no toast when nothing had to move. No defects.
+
 ### STORY-008 Reset per view
-Req A8. Phase 1. PM P2. Status On review. Depends STORY-007.
+Req A8. Phase 1. PM P2. Status Done. Depends STORY-007.
 As a user I want to reset the current view to default positions.
 AC:
 - Given Reset with a confirmation, then only the current view returns to defaults; the other view is unchanged.
@@ -215,8 +236,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/views.test.ts` (AC-S008-1/2/3/5/6, AC-S109-5), e2e `views.spec.ts` (AC-S008-1/2/3/6, AC-S109-5). AC-S008-4 (Reset never touches colours, numbers, names, GK role) is asserted with STORY-009/014. Commands: `npm run check`, `npm run test:e2e`.
 - Not built: Ctrl/Cmd+Z as a second way to take the Reset Undo (DS 6.7); the 200 ms glide home (pieces jump, as with presets).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S008-1..6 (Reset per view, confirm with step count and Cancel default, 8 s Undo, disabled with a reason while recording and playback, colours, numbers and GK untouched, Half uses the Half default), AC-S109-5. No defects. Not built and not in the AC: Ctrl/Cmd+Z for the Reset Undo, 200 ms glide.
+
 ### STORY-009 Labels: numbers and names, label editing
-Req A9. Phase 1. PM P1. Status On review. Depends STORY-002.
+Req A9. Phase 1. PM P1. Status Done. Depends STORY-002.
 As a user I want shirt numbers (and optionally names) on pieces.
 AC:
 - Goalkeeper toggle (GK marking of a piece) lives in this story, in the same popover (developer question; PM proposal).
@@ -232,8 +256,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Persistence: the look is stored in `futsal.board` (`board.look`) and re-validated field by field on load (old snapshots without it read as the default look; two goalkeepers or none are repaired).
 - Tests: `tests/unit/labels.test.ts` (AC-S009-1..4, 6, AC-S008-4, ZWJ and combining marks, hostile strings, properties, scene modes, pill width, persistence, settings parse) and e2e `labels.spec.ts` (AC-S009-1..6, keyboard, goalkeeper move, markup shown as literal text). Commands: `npm run check`, `npm run test:e2e` (Chromium and WebKit). Not verified: real iPad and iPhone passes; the contrast of labels on all themes is covered by STORY-014 AC-S014-5.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S009-1..6 (labels setting, limits 3 and 12 by grapheme with counters, empty gives the default, hostile strings as literal text, tap versus drag, locked while recording); re-probed that the Labels setting survives a reload. No defects.
+
 ### STORY-010 Ball always distinct
-Req B2. Phase 1. PM P1. Status On review. Depends STORY-002.
+Req B2. Phase 1. PM P1. Status Done. Depends STORY-002.
 As a user I want the ball never to be confused with a player.
 AC:
 - Ball colour is derived and read-only, not a free choice (C-19, OQ-R11), with a shape cue (outline or pattern).
@@ -248,8 +275,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/ball.test.ts` (CIEDE2000 against the published pairs and against an independent oracle written in the test; the exhaustive 990 combinations of Side 1 x Side 2 x goalkeeper (default or ten colours), also with the effective goalkeeper colour of each of the three themes, at least 25 from every player fill; properties for palette and for arbitrary hex colours (never equal to a player fill); default white ball and yellow Side 2; ball scene: pattern, no number, 60 %, last) and e2e `colors.spec.ts` (AC-S010-3, AC-S010-4, Ball check on three boards, no ball control). Commands: `npm run check`, `npm run test:e2e`.
 - Not done: the designer's alignment of the DS 2.5 text ("Ball check" wording, selectable ball colour wording) is a designer task; the Photos and Stickers cue (AC-S010-5) belongs to phase 3.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S010-1 (exhaustive 990 combinations with an independent CIEDE2000 oracle), -2 (live ball shift with a message), -3 (pattern, 60%, no number, last), -4 (white ball, yellow Side 2); no ball control exists. AC-S010-5 belongs to phase 3. Residual stale DS sentence at docs/02 line 405 ("selectable ball colours") is a designer task (N-17), not a product defect.
+
 ### STORY-011 Guest local persistence
-Req A10. Phase 1. PM P2. Status On review. Depends STORY-007.
+Req A10. Phase 1. PM P2. Status Done. Depends STORY-007.
 As a guest I want my board to survive a page reload.
 AC:
 - Given a reload, then positions, view, settings and unsaved recording return from local storage.
@@ -260,6 +290,9 @@ AC:
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - `BoardStore` port with a versioned `localStorage` snapshot (`futsal.board`, `schemaVersion: 0`, `migrate()` stub); stores both view layouts, stacking order, the recording as initial layout plus op log, mode and the add toggle (only while recording); theme is separate. Parse is defensive: corrupt, old or out-of-bounds data gives the default board, and a log that does not replay through the reducer is dropped while the board is kept. Storage is resolved lazily (blocked storage cannot crash the app) and a one-time notice appears when saving fails. Saves after every change and on `pagehide`/`visibilitychange`.
 - Tests: `tests/unit/persist.test.ts` (round trip property, nine corrupt fixtures, hostile storage), e2e `persistence.spec.ts` (AC-S011-1, 2, 5). AC-S011-4 (two tabs): last writer wins by construction (one atomic `setItem`); no multi-tab test. Half-view layout is stored; the Half view UI is now in (STORY-006/007), with a reload test.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S011-1 (both layouts, labels, colours, recording and add toggle after reload), -2 (blocked and full storage), -3 (zero requests, guard), -5 (corrupt and old data; re-probed 12 hostile values for settings and board: default board, no crash, no piece outside the court), NEW AC-S011-4 (two tabs: last writer wins, valid JSON, no exception; `tests/e2e/phase1Qa.spec.ts`). AC-S011-6 (logout) belongs to phase 2. No defects.
 
 ### STORY-012 Spare pieces tray (Later)
 Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
@@ -285,7 +318,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Verified in Chromium and WebKit (desktop engines with resized viewports); no real device.
 
 ### STORY-014 Side and goalkeeper colours
-Req B1. Phase 1. PM P1. Status On review. Depends STORY-013.
+Req B1. Phase 1. PM P1. Status Done. Depends STORY-013.
 As a user I want to choose colours of Side 1, Side 2 and goalkeepers.
 AC:
 - Given a palette (not free colour wheel), when I pick a colour, then all pieces of that group change at once.
@@ -299,6 +332,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/unit/colors.test.ts` (AC-S014-1..6, AC-S008-4 colours, property: sides never equal, persistence and repair of stored colours, warnings including the colour-blind pair green and orange, contrast of every palette colour) and e2e `colors.spec.ts` (AC-S014-1, 2, 3, 4, 6, keyboard, AC-S010-2 live ball shift). Commands: `npm run check`, `npm run test:e2e`.
 - Not built: custom colours (v1, DS 2.5), "last used colours remembered for new boards" (with the tactic library), the phone bottom-sheet form of Settings (it is a centred dialog, as since STORY-013). Designer sign-off of the swatch previews and the default-board advisory lines is pending.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S014-1..6 (palette, Side 2 blocked with a reason, advisory colour-blind and contrast warnings, number contrast 4.5:1, live update without reload including thumbnails and the GIF). No defects. Designer sign-off of the swatch previews is pending and is not claimed.
+
 ### STORY-015 Theme: Wood
 Req 6b. Phase 1. PM P1. Status On review. Depends STORY-001.
 As a user I want the Wood theme (default) as in the owner's reference.
@@ -308,6 +344,9 @@ Design: DS 2.6.
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Wood is the default on first visit; court, keyline, key area, planks, pieces per DS 2.6 (unit test `themes.test.ts`, scene test for keylines). Not verified against the owner's reference photo by a designer (needs designer sign-off).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S015-1 (NEW test: first visit is Wood, no image or foreign request, nothing stored) and AC-S015-2 (reload). Open: comparison of the Wood board with the owner's reference photo needs the designer's sign-off (the AC says matches DS 2.6 and the reference); the Wood GIF-frame golden exists but is not an approval. Status stays On review.
+
 ### STORY-016 Themes: White with lines and Blue
 Req 6b. Phase 1. PM P1. Status On review. Depends STORY-015.
 As a user I want White-with-lines (print-friendly) and Blue themes.
@@ -316,6 +355,9 @@ Design: DS 2.6.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 White and Blue themes via tokens only; geometry identical across themes (scene test); ring contrast at 3:1 on every surface and line contrast per DS 2.6 asserted in `tests/unit/themes.test.ts`. Pieces keep ring system. Designer visual sign-off pending.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S016-2 (ring 3:1 on every surface, lines per DS 2.6, `themes.test.ts`), -3 (NEW: GK badge and extra ring on Wood, White and Blue), -4 (NEW: 30-step GIF under the 3 MB target on each theme). Open: AC-S016-1 goldens for the board (Full landscape and portrait, Half, piece states, thumbnail) are not built, only the GIF frame has goldens (the SVG board uses system fonts); designer visual sign-off. Status stays On review.
 
 ### STORY-017 Theme per viewer, persistence
 Req 6b. Phase 1. PM P1. Status On review (phase 1 scope; tactic detail waits for STORY-043). Depends STORY-016.
@@ -329,6 +371,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 Theme is saved per device in `localStorage` (`futsal.settings`) behind `SettingsStore`, never in a tactic (e2e AC-S015-2 reload test). Playback, tactic detail and GIF use of the theme come with STORY-031 and 035.
 
 Completed (developer, 21.12.2026): playback and the GIF were already wired to the viewer's theme; what was missing was proof. New e2e `tests/e2e/theme.spec.ts` (Chromium and WebKit): AC-S017-1 two browser contexts open byte-identical board data, one with Wood and one with Blue; the court colours differ, the piece sits at the same place, the saved board holds no theme, and the theme exists only in the viewer's own `futsal.settings`; AC-S017-2 changing the theme during playback applies at once while playback continues, through the gear; AC-S017-3 a GIF made under Wood and one under Blue have the matching court or margin colour in the first frame. Not verifiable yet: "tactic detail uses my theme" (the tactic library is phase 2, STORY-043; the same `theme` setting will drive it). Status stays In progress only for that phase 2 part; phase 1 scope is On review.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S017-1 (two contexts, two themes, one board; no theme key in the stored board), -4 (reload, `AC-S015-2`), -5 (NEW: theme change mid-playback keeps slider value, position, step list and stored board), -6 (NEW: Positions thumbnails follow the viewer's theme; GIF follows the theme, `theme.spec.ts`). ID note: `theme.spec.ts` numbers AC-S017-2 and -3 where docs/03 has -5 and -6. Open: AC-S017-3 and "tactic detail uses my theme" wait for STORY-043 (phase 2). Status stays On review.
 
 ### STORY-018 Theme and settings sync to profile (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
@@ -348,13 +393,16 @@ Phase v1. PM P3. Status Backlog. Depends STORY-035.
 As a user I want to pick the theme for the GIF explicitly. AC: Given the GIF dialog, then I can choose a theme, defaulting to the current one.
 
 ### STORY-021 Colour lock while recording
-Req B1. Phase 1. PM P2. Status On review. Depends STORY-014, STORY-022.
+Req B1. Phase 1. PM P2. Status Done. Depends STORY-014, STORY-022.
 As a user I want colours not to change in the middle of a recording.
 AC: Given recording has started, then colour controls are disabled with a hint; theme (viewer-only) stays changeable.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - The reducer refuses `setColor` while `mode === 'recording'` (notice `colorsLocked`), so no route (swatch click, arrow keys, any other caller) can change a colour during a recording; colours picked before Record stay for every step. In Settings the three swatch rows become `aria-disabled` with the title "Colours are locked while there is a recording.", a visible note under the Colours heading says why, pressing a locked swatch toasts the same sentence, and the colours unlock as soon as Stop is pressed (review) or the recording is discarded. The board theme and the Labels setting stay changeable in recording; theme and piece style never touch a recording.
 - Tests: `tests/unit/colors.test.ts` (AC-S021-1: refusal for Side 1, goalkeeper and "automatic", unlock in review and after Discard, pre-Record colours kept) and e2e `colors.spec.ts` (AC-S021-1: disabled rows, hint, toast, no change by click or arrow keys, theme and labels still work, unlock after Stop; the GIF carries the chosen colours). Commands: `npm run check`, `npm run test:e2e`.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S021-1 (reducer refuses setColor while recording, swatch rows aria-disabled with the hint and a toast, theme and labels settings stay changeable, unlock after Stop, GIF carries the chosen colours). Note: the hint says "locked while there is a recording" but colours unlock in review (as the AC says); wording is slightly broader than the behaviour, left as is. No defects.
 
 ---
 
