@@ -91,8 +91,8 @@ All are build-time (`VITE_*`, public by nature: they end up in the bundle). Valu
 | Variable | Values | Used by | Notes |
 |---|---|---|---|
 | `VITE_PHASE2` | `off` (default), `fake`, `real` | `vite.config.ts` (`define` `__PHASE2__`), `src/main.tsx` | anything else stops the build. `npm run build` is `off`; `build:fake` writes `dist-fake/`, `build:real` writes `dist-real/` (both git-ignored) |
-| `VITE_API_BASE_URL` | `https://<platform-api-host>/v1/futsal` | `real` adapters | TODO(slice 9); placeholder only; **Costs:** none by itself; depends on PP-1 |
-| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | `<placeholder>` | `real` adapters | TODO(slice 9); the web config of the platform project; added by the owner after PP-1 |
+| `VITE_API_BASE` | `https://<platform-api-host>/v1/futsal` | `real` adapters | slice 9: the platform-api base URL INCLUDING `/v1/futsal` (no query, no credentials in it; https only, `http` only for `localhost` / `127.0.0.1`); trailing slash is dropped. **Costs:** none by itself; depends on PP-1 |
+| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | `<placeholder>` | `real` adapters | slice 9: the web config of the platform project; added by the owner after PP-1, in a git-ignored `.env` or the shell. ALL FIVE (with `VITE_API_BASE`) must be set, otherwise the real build is "not configured" and shows the not-available message; a value like `<placeholder>` counts as unset. No project id is committed and `.firebaserc` stays absent |
 | `VITE_TELEGRAM_BOT_NAME` | `<placeholder>` | the Telegram widget (`VITE_TELEGRAM_REAL=1`) | slice 5: read by `vite.config.ts` into `__TG_BOT__`; depends on PP-6 and OQ-11 (the bot name). Must be a valid bot name (5 to 32 letters, digits, underscores) or the widget is not built |
 | `VITE_TELEGRAM_REAL` | unset or `1` | the real widget | slice 5: `__TG_REAL__` is true only with `1` AND a bot name AND an account build (`fake` or `real`); off everywhere until PP-6. With it false the widget module, its dynamic import and the script URL are removed from the bundle (`tests/unit/offBuild.test.ts`, which also builds once WITH the flag as a control) |
 
@@ -142,9 +142,11 @@ All items open; each is the owner's decision, not the developer's.
 9. Rollback is written down: hosting rollback does not undo rules, indexes or API (sdlc/project.md "Release").
 10. Deploy mode PP-5 decided; the deploy itself is a separate "go" in the chat.
 
+The detailed owner checklist for the real adapters, with the platform-side changes and every Costs item, is section 17.9 and 17.10.
+
 ## 10. Size budget
 
-`npm run size` has two entries (`package.json` `size-limit`): the guest entry `dist/assets/index-*.js` at most 200 KB gzip (91.9 KB after slice 5; the `off` build) and the phase 2 chunks of the FAKE build, `dist-fake/assets/!(index|inter|worker)-*.js`, at most 150 KB gzip (50.2 KB after slice 5: `boot` about 9 KB with wouter, the screens and the account catalogue; `fake` about 41 KB with the handlers, `MemoryStore`, zod and the contract). `npm run check` builds `dist-fake/` (`build:fake`) before `size`, so the second entry always reads a fresh build. The glob names the three non-phase-2 groups it excludes (entry, fonts, the GIF worker); any new lazy chunk of the account code is counted automatically. The `real` build is smaller (no fake chunk; `boot` and a 0.25 KB `notConfigured`) and is not measured.
+`npm run size` has two entries (`package.json` `size-limit`): the guest entry `dist/assets/index-*.js` at most 200 KB gzip (91.9 KB after slice 5; the `off` build) and the phase 2 chunks of the FAKE build, `dist-fake/assets/!(index|inter|worker)-*.js`, at most 150 KB gzip (50.2 KB after slice 5: `boot` about 9 KB with wouter, the screens and the account catalogue; `fake` about 41 KB with the handlers, `MemoryStore`, zod and the contract). `npm run check` builds `dist-fake/` (`build:fake`) before `size`, so the second entry always reads a fresh build. The glob names the three non-phase-2 groups it excludes (entry, fonts, the GIF worker); any new lazy chunk of the account code is counted automatically. The `real` build is measured by hand, not by `npm run size` (see section 17.7: `check` does not build it).
 
 ## 11. TODO by slice
 
@@ -154,7 +156,7 @@ All items open; each is the owner's decision, not the developer's.
 - Slice 5 (done): client infrastructure, fake adapters over the real handlers, the account gate, the composition root, routing, login, session, profile, pending intent, `playwright.phase2.config.ts` and `tests/e2e-p2/`. Details: section 13.
 - Slice 6 (done): teams UI: Admin console, team screen, join page, team switcher, no-access modal, with `tests/e2e-p2/admin.spec.ts` and `teams.spec.ts`. Details: section 14.
 - Slices 7 and 8: library, comments (done; section 16).
-- Slice 9: real Firebase adapters (dynamic imports, mocked in unit tests), the disabled Telegram widget.
+- Slice 9 (done): real Firebase adapters (dynamic imports, mocked in unit tests, proven against the real rules in the emulator), the disabled Telegram widget with its redirect parser. Section 17.
 
 ## 12. N-test mapping (docs/04 6.7 and docs/03 to the files that check them)
 
@@ -201,7 +203,7 @@ A pure guest at `/` therefore makes exactly the phase 1 requests (the page, its 
 
 ### 13.2 Composition root and adapters
 
-`src/phase2/boot.ts` `loadShell()`: takes an invitation token out of the address bar, builds the services by the flag (`__PHASE2__ === 'fake'` loads `@/adapters/fake`, otherwise the real adapters, which are `src/adapters/firebase/notConfigured.ts` until slice 9: it rejects with `NotConfiguredError` and the shell shows one honest sentence), and returns a shell bound to them. The other mode's adapters are removed from each bundle (checked: the `real` build holds no `MemoryStore`, no synthetic token, no `futsal.fake`).
+`src/phase2/boot.ts` `loadShell()`: takes an invitation token out of the address bar, builds the services by the flag (`__PHASE2__ === 'fake'` loads `@/adapters/fake`, otherwise the real adapters, `src/adapters/firebase/index.ts` (slice 9, section 17): without the five variables it rejects with `NotConfiguredError` and the shell shows one honest sentence), and returns a shell bound to them. The other mode's adapters are removed from each bundle (checked: the `real` build holds no `MemoryStore`, no synthetic token, no `futsal.fake`).
 
 Fake adapters (`src/adapters/fake/`): the REAL handlers (`backend/src`, router `createRouter`, `MemoryStore`, `FakeSessionTokens`) run in the page; `FakeTransport` builds a real `Request`, gets a real `Response` and turns it into a `Result`. `watchX` subscriptions call the real read handlers for the signed-in person and re-run after every write anywhere in the fake world (`setTimeout 0`), calling back only when the answer changed; so they are filtered exactly like the rules (member, drafts, Admin blindness). A read error ends the subscription, and `not_found` is reported as `forbidden` (rules cannot tell "none" from "not yours"), so removing a member errors his listeners within a tick; the client also re-reads its own session after every write, so his `teamIds` change. A transport failure (503, no JSON) is reported as `invalid` (the closed code set has no "unavailable"). The world is seeded through the real endpoints with eight invented people (`personas.ts`) and two teams, and saved to `sessionStorage` `futsal.fake.world` after every write (a reload of the tab keeps it; a new tab starts a fresh world). The bearer token is `sessionStorage` `futsal.fake.token`. The fake world key is the SERVER of this build, not a client cache, and is the one key the no-leftovers scan of AC-S042-3 excludes (a control in the same test proves the scan sees names when it is included).
 
@@ -306,3 +308,100 @@ The Admin never gets here: a person who is only an Admin gets the no-access page
 
 E2E: the team page loading skeleton has its own test id (`team-page-loading`), `openTeam` waits for the role pill, and "no team chip" assertions wait for `teams-settled` (an invisible marker the switcher draws when the teams are loaded and there is nothing to switch); the guest request check waits for the service worker and its cache; the refusal and goBack assertions check real conditions. The gate shows a visible alert with a Retry button when a returning person's account code cannot be loaded; `NotAvailable` (real build, backend not configured) answers account paths with the same sentence instead of nothing; `Modal` has a stack (Escape and Tab only for the top dialog), a counter for `inert`, and returns focus to `[data-account-control]`; the slot element is handed to the gate by a component whose refs are set in a layout effect, and a detached slot is replaced by the live one; dates use `appLocale()`; the Admin console's team delete is off while the team is `deleting`; the create and rename name fields have their own test ids.
 
+## 17. Real Firebase adapters (slice 9, DISABLED)
+
+### 17.1 What exists and when it is used
+
+`src/adapters/firebase/`: `config.ts` (env, `NotConfiguredError`), `transport.ts` (fetch from the route table), `sdk.ts` (the only place that imports Firebase, three dynamic `import()`s), `projection.ts` (documents to port shapes), `client.ts` (the four ports), `index.ts` (`createRealServices`). Selected only when `VITE_PHASE2=real` AND all five variables of section 6 are present; otherwise `NotConfiguredError` and the existing "login is not available" message. Nothing here is deployed or pointed at a project: PP-1, PP-3 and PP-6 are open, and the unit tests use mocked modules, the emulator test uses the local `demo-futsal` project.
+
+Laziness: `createRealServices` only reads the environment. Firebase (app, auth, firestore: separate lazy chunks) is imported at the first port call that needs it (`watchSession`, a watch, `getTactic`, or any call to a `user` route to get the ID token); a public call (`peekInvitation`, the login request itself) loads nothing. A failed chunk load is not remembered, the next call retries. The service worker does not precache these chunks (a guest never downloads them).
+
+### 17.2 Reads: the exact queries (all against `backend/firestore.rules`)
+
+| Port | Firestore | Notes |
+|---|---|---|
+| session | API `GET /session` after sign-in and whenever the mirror changes | the mirror document `apps/futsal/users/{uid}` (own read) is listened to; a change (teams, Admin flag) or a refusal re-reads the session |
+| `watchTeams` (member) | one `doc` listener per team id of the session | a team that is `deleting` or unreadable leaves the list; it is not an error of the list |
+| `watchTeams` (Admin) | `collection(apps/futsal/teams)` | allowed for the Admin only; sorted by `createdAt` |
+| `watchMembers` | `collection(.../members)` `where revokedAt == null` | sorted by `joinedAt`; tombstones and the Telegram id never reach the page |
+| `watchTactics` shared | `where visibility == 'team'` | |
+| `watchTactics` own drafts | `where authorUid == <me>` AND `where visibility == 'private'` | the second clause is only to read fewer documents; the first alone proves the rule. Never one query for both. Filter `team` asks only the first query, `private` only the second, none asks both and merges |
+| `getTactic` | `getDoc(.../tactics/{id})` | absent and refused are both `not_found` (rules cannot tell them apart) |
+| `watchComments` | `orderBy('createdAt', 'asc')`, no `where` | plus a listener on the parent tactic: when it is made private or deleted the thread ends with `forbidden` (closes the open-listener gap of section 16.2) |
+| `watchInvitations` | API `GET /teams/:id/invitations` every 15 s while the screen is open, and at once after the client's own create or revoke | invitations are closed to clients by the rules (the token hash lives there). **Costs:** one small Cloud Run request per poll per open invitation screen |
+| `listAudit` | API `GET /teams/:id/audit` | closed to clients; unchanged |
+
+Documents are projected FIELD BY FIELD and checked with the contract schemas (`projection.ts`); one that does not fit is dropped, not shown half. The list `preview` is derived from the stored `content` with `previewOf` (as `backend/src/dto.ts` does). Every API answer is parsed with the route's strict response schema: a field the contract does not list (a Telegram id, say) makes the call fail as a malformed answer instead of reaching a screen.
+
+Snapshots answered from the local cache only (`metadata.fromCache`) are not shown: they can be a partial list (found in the emulator: the first answer of the members list held only the document another listener of the page had already read).
+
+### 17.3 Indexes
+
+None. No query has an `orderBy` next to a `where` and none uses `array-contains`: the list is sorted, and the tag filter is applied, in the client. Equality-only queries (`authorUid == me AND visibility == 'private'`) are served by merging the automatic single-field indexes. The emulator does not enforce indexes, so this is verified only by reasoning: it must be confirmed in the staging placement (section 17.9, item 8). If it fails there, the fix is one composite index on `tactics (authorUid, visibility)`, or dropping the second clause of the own-drafts query. Cost note: a list reads every matching document, content included (one read per document either way; more bandwidth than a summary-only document).
+
+### 17.4 Revocation and errors (N9)
+
+Findings in the emulator (1.22.0, firebase 13.5.1), both handled:
+
+1. An open listener is not cut when only the membership document it depends on changes (section 12a). Every team-scoped read (tactics, comments, members unless the person is the Admin) joins one shared GUARD per team: listeners on the person's own member document and on the team document. If the member document is missing, has `revokedAt`, or becomes unreadable (`permission-denied`), or the team is not `active` any more or unreadable, ALL listeners of that team are removed and report `forbidden` (the emulator test measures it well under 5 s).
+2. After a `permission-denied` on one listener, the mirror listener of the SAME client stopped delivering the change of `users/{uid}` that was written in the same moment. So a fired guard also re-reads the session through the API and starts the mirror listener afresh; the session then loses the team.
+
+Error mapping: `permission-denied` from a listener is `forbidden` and ends that watch only; any other terminal listener error is `invalid`. HTTP: the body `{code}` is the code when it is one of the eight; without a body 401 and 403 are `forbidden`, 404 `not_found`, 429 `rate_limited`, anything else `invalid`; a 5xx, no network, a timeout (20 s) or a malformed answer is a `TransportFailure` (still `code: 'invalid'`, with a `reason` for tests and logs: the closed code set has no "unavailable", the UI shows the generic sentence, like the fake transport). No token: a `user` route sends nothing and answers `forbidden`. A `forbidden` on the session read signs the person out (a disabled account, N11, is refused by the API within about 30 s even while a listener stays open).
+
+Logout: every listener of the client (including guards and the mirror) is removed, `signOut` of Firebase runs, the session is `null`. If the Firebase chunk cannot be loaded at start the session is reported as `null` (the SDK keeps its own persisted session; the next Log in restores it).
+
+### 17.5 Login and writes
+
+`signInWithTelegram`: `POST /auth/telegram` (public) with the signed fields and the invitation token if any, then `signInWithCustomToken(customToken)`, then the session of the answer is announced and the mirror starts. The auth-state change that the sign-in itself causes is ignored (one `/session` read less). A restored Firebase user reads `GET /session` with the ID token (`Authorization: Bearer`, the SDK refreshes it). Writes are API calls built from the route table (`credentials: 'omit'`, `referrerPolicy: 'no-referrer'`): teams, invitations, members, tactics, comments, profile. The ID token is the only credential; nothing is stored by the adapter (Firebase keeps its own session in IndexedDB).
+
+### 17.6 Telegram widget and the redirect answer (still off)
+
+`TelegramWidget.tsx` is compiled in only with `VITE_TELEGRAM_REAL=1` and a valid `VITE_TELEGRAM_BOT_NAME` in an account build (`build:real` included; verified by `tests/unit/realBuild.test.ts` and `offBuild.test.ts`). It uses the pop-up callback by default. Redirect mode (for in-app browsers) is prepared but not chosen: `widgetAttributes({ authUrl })` (absolute https URL, then `data-auth-url` replaces `data-onauth`), `parseAuthRedirect(search, hash)` reads the signed fields from the query or from `#tgAuthResult=<base64 JSON>` (only the seven fields Telegram signs, values up to 512 characters), the widget removes them from the address (`withoutAuthParams`) and hands them to the same login call; an unusable answer shows the existing "could not log in" sentence. Nothing is verified on the client: expired and tampered answers are refused by the server's one generic error (tests run the parsed payload through the real verifier with the synthetic bot token). PP-6 decides pop-up or redirect.
+
+### 17.7 Size (measured 22.12.2026, `npm run build:real`, placeholder environment, gzip)
+
+| Chunk | Size |
+|---|---|
+| `index-*.js` (guest entry; same code as the off build plus the account gate) | 101.8 KB (the `off` build entry is 92.2 KB; `size-limit` guards the 200 KB cap) |
+| `boot-*.js` (account code, adapters, contract, zod, router) | 23.9 KB, inside the 150 KB account budget |
+| Firebase chunks, all lazy: firestore 175.4, auth 38.4, app + shared 32.1, two small `index.esm` 11.2 and 0.4 | about 257.5 KB together |
+
+The Firebase chunks are NOT counted against the 150 KB account budget (they are third-party and load only after Log in, in parallel with `boot`). No `size-limit` entry was added for them: `npm run check` does not build `dist-real/`, so an entry would fail on a clean checkout. Re-measure with `npm run build:real` after a Firebase upgrade.
+
+### 17.8 PP-3 switch (additions to section 7)
+
+If the owner chooses direct client writes for tactics and comments: in `client.ts` only `saveTactic`, `updateTactic`, `deleteTactic`, `addComment`, `deleteComment` change (Firestore `setDoc`/`updateDoc`/`deleteDoc` built with the same projection in reverse, version check as a transaction or a rule); add `setDoc`, `updateDoc`, `deleteDoc`, `runTransaction` to `FirestoreFns` in `sdk.ts`; the read side, the guards and the mirror do not change. Quotas, `expectedVersion` and `rate_limited` have no Firestore equivalent and need rules or a Cloud Function (section 7, item 5).
+
+### 17.9 What the owner approves or does before a first real deploy (in this order)
+
+1. Approve PP-1 (changes to the platform), PP-3 (API-only writes, as built), PP-4 (the account for the `platform` repo), PP-5 (deploy mode), PP-6 (Telegram front end: pop-up or redirect) and answer OQ-D3 (backups). Each Costs item below is accepted in writing before it is switched on.
+2. Create or name a STAGING placement (a second project or a no-traffic revision). Nothing is tried first in production.
+3. Hand the web config of that placement to the developer through a git-ignored `.env` (never in chat logs or Git): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_API_BASE`, and for Telegram `VITE_TELEGRAM_REAL=1` and `VITE_TELEGRAM_BOT_NAME`.
+4. Build with `VITE_PHASE2=real` (`npm run build:real`); deploy of that build is a separate "go" in the chat. The production hosting build stays `off` until the owner says otherwise.
+5. Decide whether the first real session is a bootstrapped Admin by hand (section 9, item 6).
+6. Review and accept the CSP and the SPA rewrite (section 13.5).
+7. Re-run `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2`, `npm run test:emu` on the commit that is deployed.
+8. In staging, confirm: no composite index is requested by the console for the queries of section 17.2 (17.3); an open listener of a removed member is cut by the guard; the Firestore service behaves like the emulator for revocation (section 12a); a disabled account is refused; custom-token sign-in needs no extra `frame-src`.
+9. Write down the rollback (hosting rollback does not undo rules, indexes or API).
+
+### 17.10 Platform-side changes needed (none made here)
+
+- `apps/futsal/` Firestore Rules from `backend/firestore.rules`, and the `access/{uid}` documents (`enabled`, `apps.futsal` `viewer` or `editor`) written by the platform. No `firestore.indexes.json` entry is planned (17.3).
+- `platform-api`: the futsal route module under `/v1/futsal` (the route table; reads of the real client use only `GET /session` and `GET /teams/:id/invitations`, the rest of `readRoutes` is for the fake and tests), error bodies `{ "code": ... }` with the status codes of section 17.4, 503 when a dependency is down.
+- **Costs:** custom tokens signed with claim `futsal: true` and a `u_` uid (IAM `serviceAccountTokenCreator`).
+- **Costs:** Secret Manager secret for the Telegram bot token.
+- **Costs:** Cloud Run requests: every login, every API write, every `/session` read, the invitation poll (17.2).
+- **Costs:** Firestore reads from listeners: per open team screen one listener per query, the two guard documents, the mirror document, plus one read per changed document per listener; a list reads full documents.
+- **Costs:** Firestore backups or point-in-time recovery if enabled (OQ-D3).
+- CORS on `platform-api` for the hosting origin only: `Access-Control-Allow-Origin` that exact origin, methods `GET, POST, PATCH, DELETE, OPTIONS`, headers `Authorization, Content-Type`, no `Allow-Credentials` (the client sends none).
+- Firebase Auth: the hosting domain in the authorised domains; restrict the web API key to the hosting origin (a restriction, no cost).
+- Hosting: SPA rewrite and CSP `connect-src` for the API origin and `firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` (section 13.5).
+- The first Admin by hand; a single-instance rate limiter is not enough for several Cloud Run instances (section 6a).
+
+### 17.11 Tests
+
+`tests/unit/phase2/firebaseAdapters.test.ts` (mocked `firebase/*`: query shapes, projection without leaks, revocation teardown, error mapping, laziness, no static import, invitations poll), `tests/unit/phase2/telegramRedirect.test.ts` (parser, expired and tampered payloads through the real verifier), `tests/unit/realBuild.test.ts` (the real build has no fake world, Firebase only in lazy chunks, no Telegram script without the flag), `tests/rules/firebaseAdapter.emu.test.ts` (the real adapters over the real rules in the emulator: shapes accepted, Admin blindness, strangers refused, N9 teardown and session refresh).
+
+### 17.12 Not built, open
+
+Offline behaviour of the real listeners (the SDK memory cache is used; cache-only snapshots are hidden, so an offline reload shows loading states, not stale lists); persistence of lists across reloads; a session-expiry banner (needs PP-1 token behaviour); the idempotency key for Save; CORS and index behaviour are unverified without a staging placement.

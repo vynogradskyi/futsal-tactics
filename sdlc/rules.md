@@ -420,3 +420,19 @@ Judgement calls while fixing the independent review of the tactic library. No ga
 - A failure that is not an answer about the tactic (offline, rate limit, thrown error) is shown on the detail as an error with Retry, never as "not found". A malformed tactic id makes no request.
 - The same plain-text rule as the backend (`isPlainText`, moved to `src/core/teams/sanitize.ts`) is checked in the edit and save dialogs before the call; the message is specific (invisible or direction characters), not "changed somewhere else".
 - Still open: the missing idempotency key for Save, the "cleared title" flag, tags (v1), and the real adapter deriving `preview` from the document (slice 9).
+
+## Developer decisions, phase 2 slice 9 (22.12.2026, "assumed, to confirm")
+
+Judgement calls while building the real Firebase adapters (disabled). No gate is touched; no platform repo, project, deploy or Actions; emulator `demo-futsal` only.
+
+- Selection: a `real` build uses the real adapters only when `VITE_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_APP_ID` and `VITE_API_BASE` (full URL with `/v1/futsal`, https, plain http only on loopback) are all set and not `<placeholder>`; otherwise the existing "not available" message. The variable is `VITE_API_BASE` (not `_URL` as docs/08 said before). No project id in Git, `.firebaserc` absent.
+- Transport errors (5xx, no network, timeout, malformed answer) are `invalid` with a `reason` (a `TransportFailure`), because the closed error set has no "unavailable"; the UI shows the generic sentence. Answers are parsed with the strict route schema, so an unexpected field fails the call instead of reaching a screen.
+- Reads use the queries of docs/08 12a; the own-drafts query adds `visibility == 'private'` (fewer reads, same proof). No `orderBy` next to a `where` and no `array-contains`, so no composite index is planned: lists are sorted and tags filtered in the client. Unverified until a staging placement exists (emulator does not enforce indexes).
+- Members of a team and the team's tactics and comments are guarded by listeners on the own member document and the team document; a fired guard also re-reads the session and restarts the mirror listener (emulator finding: a denied listener silenced the mirror of the same client).
+- Cache-only snapshots are not shown (a partial members list was seen in the emulator). Offline, the real listeners show nothing until the server answers.
+- Invitations are read through the API with a 15 s poll while the screen is open (rules close them to clients). Costs: one small request per poll.
+- Comments also watch the parent tactic, so a tactic made private ends an open thread with "no longer available" (as the fake already did).
+- Firebase chunks (about 257 KB gzip together) are lazy and not counted in the 150 KB account budget; no `size-limit` entry, because `check` does not build `dist-real/`. Measured by hand in docs/08 17.7.
+- Telegram: pop-up callback stays the default; redirect mode (`data-auth-url`) and its answer parser are prepared and unit-tested but not chosen (PP-6). The widget still needs `VITE_TELEGRAM_REAL=1` and a bot name.
+- Open: staging checks of 17.9 item 8 (indexes, revocation on the real service, frame-src), CORS, offline behaviour.
+
