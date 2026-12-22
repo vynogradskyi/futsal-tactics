@@ -199,6 +199,8 @@ a.btn { text-decoration: none; }
 @media (max-width: 599px) and (orientation: portrait) {
   .steps { flex: none; display: flex; flex-direction: column; height: 112px; max-height: none; overflow: hidden; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15); padding: 4px 12px calc(4px + var(--safe-bottom)); transition: height 0.2s ease-out; }
   .steps[data-sheet='expanded'] { height: 60dvh; }
+  /* The keyboard covers the bottom of the page: the open sheet takes 60% of what is left, not of the whole screen, and scrolls inside (BUG-001). */
+  [data-keyboard='open'] .steps[data-sheet='expanded'] { height: calc((100dvh - var(--kb)) * 0.6); }
   .steps h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
   .sheet-handle { display: inline-flex; justify-content: center; align-self: stretch; border: 0; background: transparent; flex: none; }
   .sheet-handle .grip { width: 36px; height: 4px; border-radius: 2px; background: #b4bac3; }

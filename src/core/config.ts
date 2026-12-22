@@ -118,8 +118,8 @@ export const config = {
     mergeWindowMs: 600,
     /** The on-screen keyboard counts as open when the visual viewport lost at least this many px at the bottom (a URL bar is less) (STORY-118). */
     minInsetPx: 120,
-    /** Wait before a focused field is scrolled into view, so the keyboard has finished opening, ms. */
-    scrollIntoViewDelayMs: 300,
+    /** A focused field must end at least this far above the keyboard, or it is scrolled into view (BUG-001), px. */
+    fieldClearancePx: 8,
   },
 
   recording: {

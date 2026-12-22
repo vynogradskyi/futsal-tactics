@@ -325,6 +325,28 @@ test('AC-S118-1 a step description stays above the keyboard; a small viewport sh
   expect(await page.evaluate(() => document.documentElement.dataset['keyboard'])).toBeUndefined();
 });
 
+/** BUG-001: the keyboard opens at a time nobody knows: before the focus, right after it, or long after any timer. The field must end above it every time. */
+for (const [w, h, kb] of [[390, 844, 340], [820, 1180, 420], [1180, 820, 380]] as const) {
+  for (const [name, delayMs] of [['at once', 0], ['700 ms after the focus', 700], ['1.5 s after the focus', 1500]] as const) {
+    test(`AC-S118-1 BUG-001 ${w}x${h}: a step description is above the keyboard when it opens ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await fakeKeyboard(page);
+      await page.getByTestId('record').click();
+      await dragBy(page, 's1-1', 60, 20);
+      if (w < 600) await page.getByTestId('sheet-handle').click();
+      const area = page.getByTestId('step-description');
+      await area.focus();
+      if (delayMs > 0) await page.waitForTimeout(delayMs); // no timer in the app may be what saves this
+      await keyboard(page, kb);
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset['keyboard'])).toBe('open');
+      await expect.poll(async () => { const b = (await area.boundingBox())!; return b.y + b.height; }, { message: 'the field ends above the keyboard' }).toBeLessThanOrEqual(h - kb + 1);
+      expect((await area.boundingBox())!.y, 'and is not pushed above the top of the screen').toBeGreaterThanOrEqual(0);
+      await keyboard(page, 0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset['keyboard'])).toBeUndefined();
+    });
+  }
+}
+
 test('AC-S118-1 pinch zoom (visual viewport scale above 1) is never taken for a keyboard', async ({ page }) => {
   await page.addInitScript(() => {
     const vv = Object.assign(new EventTarget(), { height: 400, width: 200, offsetTop: 0, offsetLeft: 0, scale: 2 });
