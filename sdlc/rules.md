@@ -207,3 +207,13 @@ Judgement calls made by the developer role without an owner or PM answer; each i
 - Pixel goldens (STORY-089): the Playwright image comparison with threshold 0.01 and 0.02% differing pixels, three PNGs of about 65 KB each (no PNG optimiser was available offline, so they are plain canvas output). Produced on macOS Chromium; a Linux or CI run may need its own regenerated set. Not in `npm run test:e2e` and not in `npm run check` (it is a separate script, `npm run test:goldens`, part of `npm run verify`); the Definition of Done asks for it when render, gif or tokens change.
 - GIF share failure (STORY-119): only a closed share sheet (AbortError) is silent; any other share error shows a short note and the Save link stays. New catalogue key `gif.shareFailed`.
 - STORY-089 and STORY-119 go to "On review" with the emulation part done; both explicitly list what stays open for the owner's devices, and Firefox is not run (no Firefox project in the Playwright config).
+
+## QA pass 2 decisions (22.12.2026, "assumed, to confirm")
+
+Small judgement calls made by the qa-tester role while fixing defects; the minimal conservative choice each, open to change by the owner or PM.
+
+- A recording log longer than `config.recording.maxOps` (2000) is written to the guest snapshot in its shortest equal form (`compact` in `src/core/recording.ts`) instead of being dropped on the next start. The steps, actions and texts are identical; only the undo history inside that recording is given up after a reload. The reader's 2000-entry limit stays (it guards against hostile data).
+- A step description keeps its line breaks (`cleanMultiline`: LF kept, CRLF and CR become LF, other control characters stripped); a title never holds one. A line break counts as one character of the 500.
+- A drop the recording refuses (step cap) puts the piece back where the recording says it is, as a drop that is too short already did.
+- Not decided here, needs a PM or designer ruling: auto-suggested step titles (AC-S026-1, AC-S028-2/3), the dropped-text Undo toast and the piece named in the merge refusal (AC-S025-2/3), the ghost, dashed path and arrow of the active step (AC-S032-4), the soft warning before a large GIF (AC-S037-2; worst case measured at 6.5 MB for 39 steps with all pieces moving), and whether Undo of a merge or split should remap later text edits instead of dropping them.
+

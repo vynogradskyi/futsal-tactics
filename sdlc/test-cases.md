@@ -41,4 +41,31 @@ Test IDs are the `AC-Sxxx-n` of `docs/03-qa-review.md`. Some older tests carry a
 
 Open (not automated, kept visible): AC-S001-5 and AC-S016-1 board pixel goldens (need a designer-approved baseline; only the GIF frame has goldens), real iPhone/iPad passes (STORY-122), designer sign-off of Wood, White and Blue.
 
+## 3. Phase 1 recording, playback, GIF, offline: QA pass 2 of 22.12.2026 (STORY-013, 019, 022..037, 088)
+
+Added by QA in this pass (all synthetic data; IDs are the `AC-Sxxx-n` of `docs/03-qa-review.md`):
+
+| ID | Case | Kind | File |
+|---|---|---|---|
+| AC-S030-1, S011-5 | A log of more than 2000 operations (hundreds of add-mode replacements) survives a reload in its shortest equal form (defect found and fixed); `compact` folds to the same steps for any sequence (property); a stored log of exactly 2000 opens, 2001 falls back to the default board | U, E2E | `tests/unit/qaPhase1b.test.ts`, `tests/e2e/qaSteps.spec.ts` |
+| AC-S011-5 | 10 wrong-shaped stored boards, injected before the app starts, give the default board and no console error | E2E | `tests/e2e/qaSteps.spec.ts` |
+| AC-S028-4 | A description keeps its line breaks (Enter, paste, reload, playback with `pre-wrap`); markup, RTL and emoji clusters are text (defect found and fixed) | U, E2E | `tests/unit/qaPhase1b.test.ts`, `tests/e2e/qaSteps.spec.ts` |
+| AC-S029-1 | 80-step warning; the 101st drag is refused and the piece goes back to where it was recorded (defect found and fixed); merge makes room; 100 steps answer a click in under 200 ms (AC-S023-2) | E2E | `tests/e2e/qaSteps.spec.ts` |
+| AC-S022-4, S023-1, S024-4, S025/S026/S027-3 | Clamp at the court edge; a row shows the state after its step; net-zero removal through a real drag; merge, refusal, split and Undo of both through the buttons | E2E | `tests/e2e/qaSteps.spec.ts` |
+| AC-S027-1..5, S026-3, S026-4, S025-7 | Undo through every operation kind at session level; 60-intent burst; split and merge keep the end positions; split past the cap is refused | U | `tests/unit/qaPhase1b.test.ts` |
+| AC-S031-4, S031-7 | Playback loops and Pause holds the time; Record, Reset and Undo unavailable; 60 rapid transport presses | E2E | `tests/e2e/qaSteps.spec.ts` |
+| AC-S030-2 | A tab closed without `pagehide`: the recording and its titles are back | E2E | `tests/e2e/qaSteps.spec.ts` |
+| AC-S013, S019-2 | Hostile stored settings read as known values; piece style is always Discs; the board snapshot holds no setting | U | `tests/unit/qaPhase1b.test.ts` |
+| AC-S035-3/4/5, S032-1 | Decoded GIF: 8 pieces moving at once, every frame within 2 px of the timeline (measured 1.14 px) | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S035-11, S119-2 | Longest allowed GIF (39 steps): 430 frames, delays sum 59.0 s, 640 x 378, loop forever, 10 fps in every move; 40 steps: disabled with the real total, also in playback | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S035-11, S034-3 | Size of the worst case (39 steps, all 11 pieces moving) on Wood and Blue under the 8 MB cap (measured 6.4 to 6.6 MB); benchmark B2 under the 3 MB goal (1.95 MB) | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S037-1, -4, -6 | Cancel at 39 steps (dialog gone at once, Worker closed, no download), Escape, focus back, double press, Cancel during a stuck Worker | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S037-2 | Pipeline stops with `GifTooBig` past 8 MB; the dialog says so and Try again works; Cancel is checked between frames | U, E2E | `tests/unit/gifPipeline.test.ts`, `tests/e2e/qaGif.spec.ts` |
+| AC-S035-1, S037-3 | A Worker that never says ready: after 4 s the same full-quality pipeline runs on the main thread (decoded: 640 x 378, 1 + 11n frames, exact delays) | E2E | `tests/e2e/qaGif.spec.ts` |
+| AC-S088-1, update | Network blocked after the first load: reload, record, play, GIF; a new `sw.js` version is offered, not forced, keeps the unsaved recording and drops the old cache | E2E | `tests/e2e/qaUpdate.spec.ts` |
+
+Visual checks done by QA and not automated (looked at decoded GIF frames): Arabic, Hebrew, emoji, Japanese and Latin Extended captions (system font fallback, correct shaping); the Half-court frame (goal at the top).
+
+Open (not automated, kept visible): AC-S035-7 Half-court GIF golden (needs a designer baseline), AC-S025-2/3, AC-S026-1, AC-S028-2/3, AC-S032-4 and the soft warning of AC-S037-2 (not built, PM or designer rulings), real iPhone and iPad passes (STORY-122, STORY-125), the real browser prompt on leaving, HTTPS, Firefox and Edge, Telegram in-app browsers.
+
 ## Только вручную

@@ -49,3 +49,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-089 Browser and device matrix written with emulation evidence; real devices and Firefox open
 2026-12-22 STORY-006 QA: Half keyboard announcement no longer speaks metres (AC-S006-3), regression test added
 2026-12-22 STORY-002..021 QA pass over 16 stories: boundary, stacking, theme, two-tab and GIF-size tests; 10 Done, 6 stay On review
+2026-12-22 STORY-030 QA: a recording over 2000 operations is stored compacted and survives a reload (was silently dropped)
+2026-12-22 STORY-029 QA: a refused drop (101st step) puts the piece back where it was recorded
+2026-12-22 STORY-028 QA: step descriptions keep their line breaks (Enter, paste), regression tests added
+2026-12-22 STORY-013, 019, 022..037, 088 QA pass 2: GIF decode, worst-case size, cancel, stuck Worker, update path; 11 Done, 7 stay On review (025, 026, 028, 032, 035, 037, 088), 034 unchanged

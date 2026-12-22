@@ -303,7 +303,7 @@ Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if 
 # EPIC-002 Settings and themes (phase 1)
 
 ### STORY-013 Settings menu shell
-Req B-settings, decision 12. Phase 1. PM P1. Status On review. Depends STORY-001.
+Req B-settings, decision 12. Phase 1. PM P1. Status Done. Depends STORY-001.
 As a user I want a gear button that opens one Settings menu so that all appearance options are in one place.
 AC:
 - Given board, playback or tactic detail, when I tap the gear, then Settings opens (phone: sheet, desktop: panel) and closes with Esc or outside tap.
@@ -316,6 +316,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Sections: Colours (Side 1, Side 2, goalkeeper, derived ball line, Ball check), Labels, Board theme, Piece style (Discs, STORY-019) and a "This device" note (storage can be cleared by the browser, STORY-120).
 - Tests: e2e `shell-settings.spec.ts` AC-S013-1 (open, Esc, outside tap, focus in and back, reachable in every mode, sheet vs panel geometry), AC-S013-2 (sections), AC-S013-3 (DOM scan: no theme, swatch or ball control outside Settings in idle, recording, review, playback), AC-S013-5 (colour section locked with the reason, theme still works while recording), AC-S013-6 (fits and scrolls at 320, 360, 390, landscape 844x390, desktop). AC-S013-4 (another person's tactic) belongs to phase 2.
 - Verified in Chromium and WebKit (desktop engines with resized viewports); no real device.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S013-1 (gear reachable in idle, recording, review and playback; Esc, Close and a tap on the scrim close; focus goes in and returns to the gear), -2 (sections), -3 (DOM scan in every mode: no theme, colour or ball control outside Settings), -5 (colours locked with the reason, theme free), -6 (320, 360, 390, 844x390, desktop). NEW hostile check: 13 wrong-shaped stored settings (`null`, arrays, wrong types, `__proto__`) all read as known values (`tests/unit/qaPhase1b.test.ts`). AC-S013-4 and "tactic detail" belong to phase 2. No defects. Open: the phone sheet on a real phone, designer sign-off.
 
 ### STORY-014 Side and goalkeeper colours
 Req B1. Phase 1. PM P1. Status Done. Depends STORY-013.
@@ -380,13 +383,16 @@ Phase v1. PM P3. Status Backlog. Depends STORY-017, STORY-043.
 As a logged-in user I want my settings on all my devices. AC: Given login on a second device, then theme and colours come from the profile; local change updates the profile.
 
 ### STORY-019 Piece style: Discs
-Req J-style. Phase 1. PM P2. Status On review. Depends STORY-013.
+Req J-style. Phase 1. PM P2. Status Done. Depends STORY-013.
 As a user I want round discs (default) as the piece style, with the setting ready for Photos and Stickers later.
 AC: Given the style control, then Discs is the only available option in phase 1 and the other two are absent, not disabled.
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Settings has a "Piece style" radio group with exactly one radio, Discs (checked), and a one-line note. Photos and Stickers are absent from the DOM, not disabled (AC-S019-1). The value lives in `futsal.settings` as a viewer preference (`pieceStyle: 'discs'`), never in the board snapshot or a tactic (AC-S019-2); a stored value is not trusted (anything but Discs parses to Discs).
 - Tests: e2e AC-S019-1, AC-S019-2; unit `parseSettings` includes `pieceStyle`.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S019-1 (Discs is the only radio; Photos and Stickers are absent from the DOM), -2 (viewer setting, not in the board snapshot; NEW unit: the snapshot JSON holds no theme, labels or style key; a stored `photos` or `stickers` reads as Discs). No defects.
 
 ### STORY-020 GIF theme choice (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-035.
@@ -411,7 +417,7 @@ QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, 
 Model: docs/01 section 5.
 
 ### STORY-022 Record steps (one drag = one step)
-Req C1, section 5. Phase 1. PM P0. Status On review. Depends STORY-003. Sprint 2; splits 022-A (recording model), 022-B (UI and the pure `timeline()` function, which playback, GIF and the spike share).
+Req C1, section 5. Phase 1. PM P0. Status Done. Depends STORY-003. Sprint 2; splits 022-A (recording model), 022-B (UI and the pure `timeline()` function, which playback, GIF and the spike share).
 As a user I want to start recording and have every drag become a step.
 AC:
 - The recording model stores the initial layout plus actions per step in integer cm; keyframes are derived by `timeline()` (decision 22).
@@ -426,8 +432,11 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Real operation model from the start: `src/core/recording.ts` (initial layout plus append-only op log, steps derived by folding, one reducer for every rule), `src/core/session.ts` (idle, recording, review, playing), UI in `BoardScreen` (Record and Stop with four recording cues: dot, word, red frame, square Stop button).
 - Tests: `recording.test.ts`, `session.test.ts` (AC-S022-1..7, 9), e2e `recording.spec.ts` (AC-S022-1, 2, 3, 5, 7, 9). AC-S022-8 (view, labels, colours, GK locked while recording): now covered by real controls and tests (view switch STORY-006, labels and goalkeeper STORY-009, colours STORY-021). AC-S022-10 (keyframes stored) is SUPERSEDED by the ADR (no keyframes stored; round trip is in `persist.test.ts`).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S022-1..9 (four recording cues, one step per drag, below-threshold drags record nothing, Stop with zero steps, review, confirm before discarding, locked look); NEW e2e AC-S022-4 (a drop far outside the court is clamped to the edge and recorded as one step). AC-S022-10 is superseded by the ADR (no keyframes stored). Found while verifying STORY-029: a refused drop left the piece where it was dropped (fixed, see STORY-029). No defects in the recording model itself.
+
 ### STORY-023 Step list
-Req C2. Phase 1. PM P1. Status On review. Depends STORY-022.
+Req C2. Phase 1. PM P1. Status Done. Depends STORY-022.
 As a user I want to see the list of steps and jump to one.
 AC: Given steps exist, then a list (phone: strip under the court, desktop: side panel) shows step number, title and number of actions; tapping selects it and the board shows the state after that step (docs/03 AC-S023-*).
 Design: DS 7.3.
@@ -435,8 +444,11 @@ Design: DS 7.3.
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Step list with number, title (or "Step n") and number of moves, plus the "Start position" row; selecting shows the state after that step (side panel on wide screens, strip under the board on phones). Tested in `session.test.ts` and e2e. The phone layout is a plain panel, not yet the DS 7.2 bottom sheet (designer follow-up); with the editor open the board gets small on a 390 x 844 phone.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S023-1 (NEW e2e: a row shows the state after that step, the start row the initial layout, and selecting never creates a step), -2 (NEW e2e with 100 steps: median click to next painted frame under 200 ms; the core cost is `AC-PERF-8`). Observation, not an AC (PM or designer to decide): while recording, selecting an earlier step and then dragging appends a NEW step at the end, recorded from the final state, and the board jumps to the final state; nothing is corrupted. The phone sheet is STORY-133. No defects.
+
 ### STORY-024 "Add to current step" toggle
-Req C3, decision 12. Phase 1. PM P1. Status On review. Depends STORY-022.
+Req C3, decision 12. Phase 1. PM P1. Status Done. Depends STORY-022.
 As a user I want several pieces to move at the same time in one step.
 AC:
 - Given the toggle is off (default), then each drag makes a new step.
@@ -448,6 +460,9 @@ Design: DS 7.3.2.
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Toggle "Add to current step" (`aria-pressed`, off at every recording start and on Stop); one action per piece, replace-end rule, net zero removes the action (the UI snaps a drop within the move threshold of the step start to the start), 11-action cap, add mode allowed at the 100-step cap. Tests: `recording.test.ts` (AC-S024-1..6, 8), `session.test.ts` (AC-S024-1, 7), e2e AC-S024-2/7.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S024-1..8 (unit: toggle off at every start, replace-end rule, net zero removes the action and an empty step, the 11-action cap, the ball with players, cap at 100 steps); NEW e2e AC-S024-4 through the real drag (drop back at the step start removes the action, the last action removes the step and the numbering shrinks), AC-S024-7 (toggle restored after a reload while recording). The 11-action cap cannot be reached from the UI (11 pieces) and is covered in the reducer. No defects.
+
 ### STORY-025 Merge with previous
 Req C3. Phase 1. PM P1. Status On review. Depends STORY-024.
 As a user I want to merge a step into the previous one.
@@ -455,6 +470,9 @@ AC: Given two adjacent steps with different pieces, when I merge, then they beco
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Merge with previous in the step editor; refused with a message when the same piece moves in both; the previous title and description win. Works while recording and in review. Tests: `recording.test.ts`.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass (backlog AC): merge with different pieces, the previous title and description win, the first step cannot be merged (button disabled), refusal for a shared piece shows a message and changes nothing, works in recording and review (unit, NEW e2e through the buttons, NEW unit: end positions after a merge equal the later step's). Open, NOT built (docs/03, needs a PM ruling on whether it overrides the backlog AC): AC-S025-2 (the dropped title or description is shown in an Undo toast; today merge is undone with the Undo button and nothing shows the dropped text), AC-S025-3 (the refusal message names the piece; today it says "Both steps move the same piece"). No defects.
 
 ### STORY-026 Split step
 Req C3. Phase 1. PM P2. Status On review. Depends STORY-025.
@@ -464,14 +482,20 @@ AC: Given a step with N actions, then Split creates N steps in the original orde
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Split into one step per action in order, title and description stay on the first. Tests: `recording.test.ts`.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass (backlog AC): one step per action in the original order, title and description stay on the first (unit, NEW e2e), AC-S026-2 (button disabled for one action), -3 (NEW unit: end positions equal the unsplit step), -4 (NEW unit: a split that would pass 100 steps is refused with the cap notice). Open, NOT built: AC-S026-1 "the others get auto-suggested titles" (the other parts have no title and read "Step n"; docs/01 leaves the wording to the designer). Needs a PM or designer decision. No defects.
+
 ### STORY-027 Undo
-Req C4. Phase 1. PM P1. Status On review. Depends STORY-022.
+Req C4. Phase 1. PM P1. Status Done. Depends STORY-022.
 As a user I want to undo the last operation, including merge and split.
 AC: Given any recording operation, when I press Undo, then it is reversed (operation-based; no Redo; reverses merge and split with no time limit inside the recording, C-14); disabled when nothing to undo (docs/03 AC-S027-*).
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Operation-based undo, no redo, reverses merge and split, disabled when nothing to undo, works in review (AC-S027-5). Text edits are off the undo stack (ADR; AC-S027-1 wording change pending with QA). Property test: undo k times equals the state after operation n-k (200 runs). Tests: `recording.test.ts`, e2e AC-S027-2.
 - E2E flake `AC-S027-2` (WebKit, failed once): the test measured the piece in pixels right after Record, while the step panel appearing re-lays the board out a moment later, so "before" and "after Undo" were taken on boards of different size. Fixed in the test: positions are compared as a fraction of the drawn board, read together with the board box in one synchronous call (`boardFraction`), after waiting for the step panel; the shared `settled` helper now waits for the piece box to be identical over three animation frames instead of sleeping. 60 repeats green on Chromium and WebKit; the old failure did not reproduce locally, so the cause is by analysis, not by observation.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S027-1 (property test, 200 runs, structure and positions), -2 (e2e), -3 (NEW e2e: undo of a split joins the parts, undo of a merge restores both steps with their own titles), -4 (disabled with nothing to undo; no redo), -5 (works in review). NEW: a session-level walk through every kind of operation (new step, add, replace, net-zero removal, merge, split, text) undone one by one back to an empty recording that is recording again; a burst of 60 undo, merge and split intents; 40 rapid presses in the browser; the reloaded page equals the one on screen. The wording change of AC-S027-1 (text edits are not on the undo stack, ADR) is accepted by QA. Observation, not fixed: undoing a merge or a split also drops text edits typed afterwards on LATER steps (an earlier review chose this so that no title can land on another step, and an existing test asserts it); the typed title is lost, never misplaced. The owner or PM can ask for an index remap instead. No defects.
 
 ### STORY-028 Step title and description
 Req C5-feedback. Phase 1. PM P1. Status On review. Depends STORY-023.
@@ -482,8 +506,12 @@ Design: DS 7.3.
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Title (80) and description (500) with counters, limits counted in grapheme clusters, control characters stripped, over-limit input cut. Description shown in the editor only; playback caption and GIF caption come with STORY-033/035. Tests: `recording.test.ts`, e2e AC-S028.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- DEFECT FOUND AND FIXED: a description lost its line breaks. The reducer stripped every control character, line feed included, so Enter in the description did nothing (STORY-118 says Enter is a line break there) and pasted lines were glued together ("one" + "two" gave "onetwo"), although AC-S028-4 and the playback caption (`white-space: pre-wrap`) expect line breaks. `cleanMultiline` keeps LF, turns CRLF and CR into LF and still strips every other control character; the title still never holds a line break. Regression: unit `qaPhase1b.test.ts` and e2e `qaSteps.spec.ts` (Enter, reload, playback shows two lines).
+- Pass: AC-S028-1 (80 and 500 by grapheme, counters, an emoji family counts as one), -4 (NEW: markup is text in the list and the playback caption, RTL stored whole, line breaks kept), -5 (the GIF caption has the title only; looked at decoded frames with Arabic, Hebrew, emoji, Japanese and Latin Extended titles: shaped correctly, system font fallback as documented). Open, NOT built: AC-S028-2 and -3 (auto-generated title that regenerates and names up to two pieces; today a step without a title reads "Step n" and its GIF caption strip is empty) - needs a PM or designer decision on wording and on the empty-caption rule of AC-S035-6. AC-S028-6 is phase 2. AC-S028-7 (Russian and Ukrainian at 200% zoom) waits for the catalogues of phase 2.
+
 ### STORY-029 Recording limits
-Req C-caps. Phase 1. PM P1. Status On review. Depends STORY-022.
+Req C-caps. Phase 1. PM P1. Status Done. Depends STORY-022.
 AC (C-17; limits table docs/01 OQ-12):
 - Given 80 steps, then a warning appears.
 - Given 100 steps, when a drag would create a new step, then it is refused: the piece returns to where it started and a message appears (board always equals the recorded state). Drags may still be added to the current step in add mode; merging frees room.
@@ -492,8 +520,12 @@ AC (C-17; limits table docs/01 OQ-12):
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Warning from 80 steps, refusal at 100 (piece returns, notice shown), merge frees room, 11 actions per step; same for guest and logged in (one reducer). Tests: `recording.test.ts` (AC-S029-1, 2), `session.test.ts`.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- DEFECT FOUND AND FIXED: a drop that the recording refused (the 101st step) left the piece where it was dropped. The reducer kept the layout and showed the notice, but React wrote no style because nothing had changed, so the board showed a position that was never recorded (AC-S029-1: "the piece returns to where it started"). `SvgBoard` now puts every piece where the scene says after the render that follows a drop. Regression: e2e `AC-S029-1` in `tests/e2e/qaSteps.spec.ts` (fails without the fix: the piece stayed 98 px away).
+- Pass: AC-S029-1 (warning at 80, step 100 is the last, the 101st drag is refused with the cap message and the piece goes back; unit and e2e with 100 real drags), -2 (merging makes room), -3 (one reducer for guest and logged in), add mode still works at the cap. No further defects.
+
 ### STORY-030 Leaving with unsaved recording
-Req C6. Phase 1. PM P2. Status On review. Depends STORY-022.
+Req C6. Phase 1. PM P2. Status Done. Depends STORY-022.
 As a user I want a warning before I lose a recording.
 AC: Given unsaved steps, when I reload, close or start a new recording, then I am warned; guest recording survives reload by STORY-011.
 
@@ -503,10 +535,14 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Assumed (rules.md): AC-S030-2's "Restore your last board" is automatic, with no confirmation step.
 - Verified in Chromium and WebKit. A hard kill of a real tab and the real browser prompt are not testable in Playwright and stay for the owner.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- DEFECT FOUND AND FIXED: a long recording vanished on reload. The snapshot reader refuses logs over 2000 operations (a hostile-data limit), but the live log has no limit: hundreds of replaced drags in add mode are one entry each, so 2500 drags of one piece in one step stored a log the next start rejected and the user came back to an empty board. A log over the limit is now stored in its shortest equal form (`compact`: one move per action and one text op per step; the undo history inside the recording is what is given up, no step, action or text is). Regression: unit (reload of a 2500-entry log keeps steps, titles, add toggle and mode; property: `compact` folds to the same steps for any operation sequence, 300 runs) and e2e (a stored log of exactly 2000 opens at once and stays responsive, one more falls back to the default board).
+- Pass: AC-S030-1 (`beforeunload` only with unsaved steps, in-app Keep recording and Discard), -2 (NEW e2e: the tab closed without `pagehide`: the next visit has the recording and its titles; the snapshot is written after every change), -3. Hostile storage: 11 wrong-shaped snapshots give the default board without an error. NOTE: the existing e2e `AC-S011-5` (corrupt stored board) is weaker than it looks, because the old page writes its own state on `pagehide` over the corrupt value before the reload; the new hostile tests inject the value before the app starts (`addInitScript`) and cover the case for real. Open: the real browser prompt and a real tab kill cannot be driven by Playwright (owner).
+
 # EPIC-004 Playback and GIF (phase 1)
 
 ### STORY-031 Playback
-Req D1. Phase 1. PM P0. Status On review. Depends STORY-022.
+Req D1. Phase 1. PM P0. Status Done. Depends STORY-022.
 As a user I want to play my recording so that I can see the sequence.
 AC:
 - Given steps, when I press Play, then pieces follow ONE `timeline()` (C-26): 0.5 s hold at the very start, then for each step a 1.0 s move plus a 0.5 s hold; playback loops (docs/03 AC-S031-*).
@@ -517,6 +553,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - `positionsAt`, `stepIndexAt`, `totalMs`, `keyframes` in `src/core/timeline.ts` (the one timeline for playback and GIF): 0.5 s hold, then per step 1.0 s move (linear) plus 0.5 s hold, no extra end hold; playback loops; pause and resume keep the time; pieces are locked; Record is disabled; Settings stays reachable; `prefers-reduced-motion` snaps a move to its end.
 - Tests: `timeline.test.ts` (AC-S031-1, 2, 5, 7 incl. n = 1, 2, 30, 39, 40, 100; no drift property), e2e AC-S031-1/2/3/4. AC-S031-6 is implemented (`effectiveTime`) but has no e2e (needs reduced-motion emulation).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S031-1, -2, -3, -5, -7 (timeline unit tests incl. n = 1, 2, 30, 39, 40, 100; e2e seek to start, middle and end), NEW e2e: playback loops (the position wraps) and Pause holds the time; AC-S031-4 (pieces cannot be dragged, Record disabled, Reset is aria-disabled and says why, Undo absent, Settings reachable); AC-S031-6 = the PM-confirmed reduced-motion step-by-step mode (existing e2e: Next shows the step end at once, no auto-loop until "Play automatically", the scrubber inside a move shows the step end). Hostile: 60 rapid Play, Pause, Next and Previous presses leave the slider inside 0..max. No defects.
+
 ### STORY-032 Simultaneous actions in playback
 Req D1. Phase 1. PM P1. Status On review. Depends STORY-031, STORY-024.
 AC: Given a step with several actions, then all pieces move in parallel during the same 1.0 s (QA? new).
@@ -524,8 +563,11 @@ AC: Given a step with several actions, then all pieces move in parallel during t
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 All actions of a step interpolate in parallel in `positionsAt` (unit test).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass (backlog AC): all actions of a step move in parallel over the same 1.0 s (unit: AC-S032-1..3 incl. the ball); NEW e2e on the decoded GIF: 8 pieces moving in one step, every one of the 12 frames shows every piece within 1.14 px of the timeline position (96 samples, Chromium and WebKit). Open, NOT built: AC-S032-4 (the active step highlights every action with a ghost, a dashed path and an arrow, up to 11); there is no such drawing today. Needs a designer spec and a PM ruling. No defects.
+
 ### STORY-033 Playback controls
-Req D2. Phase 1. PM P2. Status On review. Depends STORY-031.
+Req D2. Phase 1. PM P2. Status Done. Depends STORY-031.
 As a user I want to step forward and back and scrub. AC: Given playback, then previous, next, and a progress bar work; current step title and description are shown (docs/03 AC-S033-*).
 Design: DS 8.1.
 
@@ -533,6 +575,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Previous, Next, Play or Pause, scrub slider with `aria-valuetext`, Close (as before) plus the new caption: the title of the current step ("Step n" when it has none, "Start position" during the opening hold) and its description, four lines at most with its own scroll, keyboard-focusable. The caption announces politely only while paused (or in the reduced-motion step mode), never while playing, so a loop is not chatty.
 - Tests: e2e AC-S033-1 (caption follows Next and Previous; long description keeps four lines and scrolls at 390 px), AC-S033-2 (every control at least 44 px, Enter on Next, Home on the slider). Earlier: timeline, reduced-motion step mode.
 - Verified in Chromium and WebKit.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S033-1 (previous, next and the scrubber land on step boundaries; the caption shows the title or "Step n", "Start position" in the opening hold, and the description with four lines and its own scroll; the description now keeps its line breaks, see STORY-028), -2 (all controls 44 px and keyboard operable, Home on the slider). Hostile: 60 rapid presses. Real VoiceOver pass is the owner's. No defects.
 
 ### STORY-034 GIF feasibility spike
 Req D3, risk R1. Phase 1. PM P0. Status In progress (partial: desktop numbers only, no device verdict). Depends STORY-001, STORY-002 and the `timeline()` function (not on playback, STORY-031; decision 22). Carried out as STORY-125 (SP-1).
@@ -546,6 +591,9 @@ AC:
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Pipeline built and measured on DESKTOP headless browsers only: a 30-step recording (B2-like, one piece moving per step) gives a 418 KB GIF in 0.8 s in Chromium and 427 KB in 1.4 s in WebKit (annotation of `tests/e2e/gif.spec.ts`, "AC-S034 desktop reference run"). That is far inside 20 s and 3 MB, but it is NOT the verdict the story asks for: the device run on the 10.5-inch iPad and the iPhone 17 Pro, the 11-piece benchmarks B1 to B4, the 39-step case and ten consecutive exports are the owner's (SP-1, STORY-125). The go or no-go is the owner's. No quality-reducing fallback (480 px, 8 fps, a lower step cap) was built or enabled.
 - Delta frames (only the changed rectangle, transparent index elsewhere) and a palette of exact frequent colours plus median cut make size small; the worst case is many pieces moving at once on the Wood plank texture and has not been measured yet.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass on the automatable ACs: no quality-reducing fallback exists or is switched on: `config.gif` fixes 640 x 378 and 10 fps, the pipeline has no scaling, frame skipping or step cap, and the main-thread fallback runs the same pipeline (NEW e2e decodes a fallback GIF: 640 x 378, 1 + 11n frames, exact delays; NEW unit asserts the constants); bundled Latin and Cyrillic fonts; the frame is drawn by the same `buildScene` as the board. Desktop numbers (Chromium, WebKit): 30 steps one piece 0.4 to 0.55 MB under 1 s; B2 (30 steps, 4 pieces moving, Blue) 1.95 MB in 1.7 to 2.2 s; 39 steps one piece 549 to 558 KB; worst case (39 steps, all 11 pieces moving every step) 6.4 to 6.6 MB in 1.9 to 2.7 s. B3 (Half) and B4 (photos, phase 3) are not measured. Status unchanged: the device verdict, the go or no-go and the B1 to B4 matrix on the iPad and iPhone are the owner's (STORY-125).
 
 ### STORY-035 GIF generation
 Req D3. Phase 1. PM P0. Status On review (device verification pending). Depends STORY-034 (STORY-125 result), STORY-031. Order: 035, then 037, then 036. Splits 035-A (frame render), 035-B (Worker and encoder), 035-C (limits and message).
@@ -568,8 +616,13 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - NOT done and why: bundled Latin and Cyrillic fonts (`FONT_STACK` is `system-ui`, so AC-S035-8 determinism holds on one machine only, and Cyrillic relies on system fonts; needs a font subset chosen with the designer), golden frames per theme and view (AC-S035-7, with the designer's baseline), RTL titles (AC-S035-9), "with photos" (phase 3), half-court GIF is rendered through the same path but has no e2e.
 - Bundled caption font (developer, 21.12.2026, BD-19): Inter Bold (SIL OFL 1.1), Latin 24 KB plus Cyrillic 8 KB woff2 (32 KB), copied from the `@fontsource/inter` 5.3.2 package into `src/gif/fonts/` with the licence (`OFL-Inter.txt`, `README.md`). `src/gif/fonts.ts` loads them with `FontFace` into the Worker scope (or `document` on the main-thread fallback) from same-origin URLs; they are emitted by Vite as hashed assets, so the service worker precaches them, they are NOT in the initial JS bundle (`npm run size`: 88.1 KB gzip of 200) and there is no runtime download from anyone else. Load failure or a 3 s timeout (`config.gif.fontLoadMs`) falls back to the system stack: an export never fails because of the font. Caption and credit use it (`GIF_FONT_STACK`); the piece numbers on the court keep the system font. Latin Extended is not bundled (+36 KB; see `sdlc/rules.md`). Test: e2e AC-S035-12 (Cyrillic and Latin title, same-origin woff2 requests, both files in the precache). Determinism across machines for caption glyphs now holds for Latin and Cyrillic; not verified on a real iPad (Safari support of `FontFace` in a Worker is a device check, the fallback covers it).
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: Worker (a Worker is created; the page stays responsive), one 640 x 378 frame for Full and Half (Half looked at: the goal at the top, Side 1 attacking), `GIF89a` with the loop-forever extension, delays that sum exactly to 0.5 s + 1.5 s x steps (3.5 s for 2 steps, 59.0 s for 39 with 430 frames), 39 steps enable the button and 40 disable it with the real total (60.5 s, also in playback), nothing cut or sped up, caption `i/n Title` and the credit line, description never drawn, bundled fonts, determinism (unit). NEW: every frame of a decoded 8-piece step shows all pieces within 1.14 px of the timeline (AC-S035-4, -5); Arabic, Hebrew, emoji, Japanese and Latin Extended titles draw correctly (AC-S035-9, system fallback beyond the bundled Latin and Cyrillic).
+- Sizes measured on desktop (not a device verdict): 39 steps, one piece moving: 549 to 558 KB, 1.3 to 1.9 s. Benchmark B2 (30 steps, 4 pieces moving, Blue): 1.95 MB, 1.7 to 2.2 s. Worst case (39 steps, ALL 11 pieces moving in every step): 6.4 to 6.6 MB on Wood and Blue, 1.9 to 2.7 s: under the 8 MB hard cap, over the 3 MB goal. No quality reduction exists anywhere (see STORY-034). The conflict note on AC-S035-11 (39 steps against 8 MB) does not occur in these desktop numbers, but the worst case is at 80% of the cap, so the owner should watch it on the devices (canvas rasterisation can differ a little between engines: Chromium and WebKit already differ by about 2%).
+- Open: AC-S035-7 golden frames for each view (the three themes have Full goldens; Half has none and needs a designer baseline, goldens are not changed by QA), real iPad and iPhone runs (STORY-125). No defects.
+
 ### STORY-036 Download GIF button
-Req feedback 5. Phase 1. PM P0. Status On review (device verification pending). Depends STORY-035, STORY-037 (order 035, 037, 036; decision 22).
+Req feedback 5. Phase 1. PM P0. Status Done. Depends STORY-035, STORY-037 (order 035, 037, 036; decision 22).
 As a user I want a clearly visible "Download GIF" button.
 Share option (developer question 7; PM proposal, approved by default): on devices where the browser supports file sharing (`canShare`), the dialog also offers "Share / Save to Photos"; where it does not, only the download is shown.
 AC: Given a recording, then the button is visible on the board and playback (not hidden in a menu), disabled with a visible reason when there are no steps or when the recording is longer than 60 s (STORY-035; BD-06); works for a guest without login; file name is generic, no personal data. The downloaded GIF has the caption strip with the step title and the credit line (STORY-035, C-25); the credit text is a config constant until OQ-11 is decided.
@@ -578,6 +631,9 @@ Design: DS 8.1, 9.3; [GIF modal].
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Download GIF is visible after Stop (review) and during playback, disabled with a visible reason when there are no steps or more than 39 steps, works for a guest, generic file name `tactic.gif`, and offers "Share or save to Photos" only where `navigator.canShare` accepts a file. Tests: `gif.spec.ts` (AC-S036). The preview image uses a blob URL: the production CSP in `firebase.json` already allows `img-src blob:` but `connect-src 'none'` and the worker need devops review before any deploy.
 
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S036-1 (the button is on the board after Stop and in the playback bar, not in a menu; absent while recording and idle), -2 (the one design choice is "hidden without a recording; disabled with the visible reason when over 60 s"), -3 (guest, no backend request: the guard checks every e2e test; generic file name `tactic.gif`), the share path only where `canShare` accepts a file (existing e2e `gifIpad.spec.ts`). Pressing the button twice opens one dialog. AC-S036-1 "tactic detail" is phase 2. Open: AC-S036-4 (Telegram in-app browser, real device). No defects.
+
 ### STORY-037 GIF progress, cancel, limits
 Req D3. Phase 1. PM P1. Status On review (device verification pending). Depends STORY-035 (before STORY-036).
 AC: Given GIF creation, then a progress dialog "Creating GIF" shows percentage and Cancel; at over 8 MB the user gets a message and a suggestion to shorten; failure leaves the app intact.
@@ -585,6 +641,10 @@ Design: [GIF modal].
 
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 Progress dialog with a determinate bar and frame counter, Cancel terminates the Worker (or stops the main-thread loop between frames), a failure or an output over the 8 MB hard cap gives a message and a retry, the app stays intact. Tests: `gif.spec.ts` (AC-S037 cancel then export again). The over-8 MB path is covered by code (`GifTooBig`) but has no automated test (no fixture reaches 8 MB).
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass: AC-S037-1 (NEW e2e at 39 steps: Cancel closes the dialog at once, the Worker is terminated, no download is offered, the recording is untouched; NEW unit: the pipeline checks Cancel between frames and stops), -2 first half (NEW unit: a noisy export stops with `GifTooBig` once the encoder passes 8 MB, long before the last frame; NEW e2e: the dialog says "larger than 8.0 MB ... Shorten the recording" and Try again runs a normal export), -3 (existing: a Worker failure shows the message and Retry, the board is intact), -4 (NEW: double press gives one dialog; Cancel then reopen works; Cancel during the wait for a stuck Worker ends cleanly), -6 (NEW: Escape cancels, focus returns to the button, progressbar with a value, aria-modal). Worker timeout: a Worker that never says ready is dropped after 4 s and the same full-quality pipeline runs on the main thread (NEW e2e decodes that GIF: 640 x 378, 1 + 11n frames, exact delays). AC-S037-5: heap flat over ten exports in Chromium (existing `AC-S119-3`; WebKit has no equivalent).
+- Open, NOT built: the second half of AC-S037-2 (a soft warning before starting an "estimated large job"); no estimator or threshold is defined. The worst case measured above is 6.5 MB for 39 steps with all pieces moving, so the PM or owner can now pick a threshold. No defects.
 
 ### STORY-038 Playback speed and loop on/off control (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-031. N-07 (decision 21): endless looping of playback and GIF is MVP (STORY-031, 035); this story is only the user-visible control. AC: Given playback and the GIF dialog, then speed 0.5x-2x and a loop on/off (and loop count) can be set; defaults stay as in MVP.
@@ -883,7 +943,7 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: e2e `perf.spec.ts`, unit `perf.test.ts`. Headless numbers on a desktop; they guard against regressions and are not a device measurement. NOT verified: the Tier-1 iPhone 17 Pro and the Android reference phone (M1 p75 2.5 s, QA O-1 still to be named), frame rate while dragging on a phone (AC-PERF-6), memory (AC-PERF-10), playback frame rate (AC-PERF-9). Those are device checks for the owner (STORY-122). GIF timing is STORY-034/119.
 
 ### STORY-088 Offline after first load (M4)
-Phase 1. PM P2. Status In progress (partial: desktop emulation done; HTTPS device proof pending). Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
+Phase 1. PM P2. Status On review (desktop emulation verified by QA; HTTPS device proof, real Safari, Firefox and Edge open). Depends STORY-011, STORY-131 (SP-7), STORY-132 (HTTPS delivery).
 AC (decision 22: offline after first load is MVP, with a service worker):
 - Given the app was loaded once, then it opens offline and the guest board, recording, playback and GIF work with the network blocked (fonts and worker bundled, BD-19).
 - After the first load no request goes to a third-party origin; same-origin static fetches (service worker, `version.json`, bundled assets) are allowed.
@@ -895,6 +955,9 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 - Tests: `tests/e2e/offline.spec.ts` (Chromium and WebKit, network blocked after the first load: reload, drag, record and GIF all work; `version.json`). This is emulation on desktop engines. Safari on the Tier-1 iPad and iPhone, Add to Home Screen and an HTTPS URL (SP-7, STORY-132) remain the owner's real-device checks; the worker needs HTTPS, so a local LAN HTTP run cannot prove it.
 - Done since: GIF caption fonts are bundled and precached (STORY-035, BD-19). Not done: the update path across two real builds (needs two deployments), Telegram in-app browsers (phase 2).
 - Devops before any deploy: the CSP in `firebase.json` (`default-src 'none'`, `connect-src 'none'`) must allow the app's own scripts, styles, workers, `sw.js` and same-origin fetches; it was written for the static prototype only.
+
+QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
+- Pass in emulation: AC-S088-1 (NEW e2e on a small static server: after the first load the network is blocked, the page reloads, a drag, a recording, playback and a GIF export all work, and no request leaves the origin; existing `offline.spec.ts` as well), update strategy (NEW e2e: the same build is served with a changed `sw.js` version: the new version is OFFERED in a bar and not forced, the running page and its unsaved recording stay as they were, "Reload to update" reloads straight into the same recording, the old cache is deleted and only the new one remains). Supported browsers: Chromium and WebKit pass. Not claimed: Safari on the real iPad and iPhone, an HTTPS URL, Add to Home Screen, Firefox and Edge (no Firefox project is configured), Telegram in-app browsers (phase 2), and an update across two real deployments (the swap above is an emulation). No defects.
 
 ### STORY-089 Browser and device matrix
 Phase 1-2. PM P2. Status On review (matrix and emulation evidence written; manual passes open for the owner).
@@ -1272,6 +1335,17 @@ AC:
 - Handoffs (decision 21): designer: Positions menu as a SIDE menu (DS 8.17), per-court preset pills, GIF over 60 s warning and disabled button, former-member delete control (N-13), no username in lists (N-15), no selectable ball (N-09); devops: N-05 align docs/04 (former-member delete exception, 13.4 items decided), separate bot per environment, JPEG accepted next to WebP, consent record stored with the photo, promotion audit entry; QA: verify Safari capabilities on the 10.5-inch iPad first, owner-as-coach usability session, GIF 39/40-step boundary, N-12 and Admin self-promotion criteria.
 - Handoffs (decision 22): designer and devops align docs/02 and docs/04 with integer-cm coordinates, no keyframes and no name snapshot in saved tactics, the side Positions menu, the service worker; QA runs STORY-124 (AC-CAP-1) and the owner-as-coach session; STORY-088 acceptance names supported browsers.
 - Open for the owner: only the gates in the table at the top (PP-1, OQ-11, PP-4, PP-5, PP-3, PP-6, OQ-D3, OQ-9), plus information: the Android reference phone.
+
+# Bugs found outside a task
+
+### BUG-001 Step description ends 6 px behind the on-screen keyboard when the keyboard opens late
+Found by QA on 22.12.2026 while checking why `AC-S118-1 a step description stays above the keyboard` (`tests/e2e/touch.spec.ts`) fails under load. Related story: STORY-118 (not in this QA pass). Status Backlog. Severity: low (6 px, emulated).
+- Where seen: Playwright Chromium and WebKit, 390 x 844 phone viewport, the fake `visualViewport` keyboard of that test. No real device.
+- Steps: record one step, expand the step sheet, focus the description field, wait 700 ms, then open the (fake) keyboard at 340 px.
+- Actual (fact, repeatable every time): the field's bottom edge is at 510 px; the keyboard top is at 504 px, so the last 6 px of the field are covered.
+- Expected: the field is fully above the keyboard (bottom at most 505, as the existing test asserts).
+- Fact: `useKeyboardInset` calls `scrollIntoView({ block: 'center' })` once, 300 ms after focus, only if the keyboard is already open. When the keyboard opens later (as the test does under CPU load, where the 300 ms pass first) nothing scrolls. Hypothesis, not verified: scrolling on open as well is not enough, because a probe that did call `scrollIntoView` after the keyboard opened still left the field at 510; the step panel then overflows its `.workspace` box (scrollHeight 506 against a client height of 324, no scrolling there), so the fix is probably in the CSS of the sheet with the keyboard open, not in the scroll call. On a real phone the keyboard animation is about 250 to 350 ms, so a late open is plausible.
+- The existing test is therefore load-sensitive (failed 7 of 8 repeated parallel WebKit runs on the unchanged tree, passes when run alone); it is NOT changed or weakened.
 
 # Templates
 
