@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { config } from '@/core/config';
 import { classifyDrag, grabOffset, startThreshold, type DragOutcome, type PointerKind } from '@/core/gesture';
 import type { LookColors } from '@/core/palette';
@@ -73,6 +73,8 @@ export function SvgBoard(p: SvgBoardProps) {
   /** Pointers that are down, by id and type: the second finger cancels a drag, a palm resting while a Pencil draws is ignored. */
   const pointers = useRef(new Map<number, string>());
   const returnTimer = useRef(0);
+  /** A drop was handed to the parent: once it has rendered, every piece is put where the scene says (a refused move changes nothing, so React writes nothing). */
+  const syncAfterDrop = useRef(false);
   // Handlers read the latest props through a ref, so they never act on stale closures.
   const props = useRef(p);
   props.current = p;
@@ -89,6 +91,21 @@ export function SvgBoard(p: SvgBoardProps) {
   );
   const nodes = useRef(pieces);
   nodes.current = pieces;
+
+  // The recording can refuse a drop (the 100-step cap, the 11-action cap): the layout then stays as it was and React writes no style, so the piece
+  // would be left where it was dropped and the board would show a state that was never recorded. After the render that follows a drop the
+  // pieces are set to the scene (the same value React writes for an accepted move).
+  useLayoutEffect(() => {
+    if (!syncAfterDrop.current) return;
+    syncAfterDrop.current = false;
+    const svg = svgRef.current;
+    if (!svg) return;
+    for (const n of pieces) {
+      if (drag.current?.id === n.id) continue;
+      const el = svg.querySelector<SVGElement>(`[data-piece="${n.id}"]`);
+      if (el) el.style.transform = nodeCss(n);
+    }
+  }, [pieces]);
 
   // Window-level listeners are installed per drag, so DOM reordering during a drag cannot lose the gesture.
   const listeners = useRef<{ move: (e: PointerEvent) => void; up: (e: PointerEvent) => void; cancel: (e: PointerEvent) => void } | null>(null);
@@ -117,7 +134,10 @@ export function SvgBoard(p: SvgBoardProps) {
     if (outcome.kind === 'move') {
       const s = v.toScreen(d.last);
       d.el.style.transform = css(s, d.scale);
-      if (notify) cur.onMove(d.id, d.last);
+      if (notify) {
+        syncAfterDrop.current = true;
+        cur.onMove(d.id, d.last);
+      }
       return;
     }
     // Not a move: the piece returns to where it started, in every mode (STORY-003). Restore from the latest scene, never from a stored string.
