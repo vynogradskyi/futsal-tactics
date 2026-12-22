@@ -1433,6 +1433,25 @@ AC:
 - Handoffs (decision 22): designer and devops align docs/02 and docs/04 with integer-cm coordinates, no keyframes and no name snapshot in saved tactics, the side Positions menu, the service worker; QA runs STORY-124 (AC-CAP-1) and the owner-as-coach session; STORY-088 acceptance names supported browsers.
 - Open for the owner: only the gates in the table at the top (PP-1, OQ-11, PP-4, PP-5, PP-3, PP-6, OQ-D3, OQ-9), plus information: the Android reference phone.
 
+### STORY-134 Ball sticks to a player
+Req A3, docs/01 change log 27. Phase 1. Priority: not yet set by the owner. Status On review. Depends STORY-002, STORY-003, STORY-022.
+As a coach I want the ball to stick to a player and move with them so that I can show a player running with the ball.
+AC:
+- Given a free ball, when I drag it to a gap of 8 px or less from a player's disc and drop it, then it sticks to that player's edge on the side it came from.
+- Given a held ball, when I drag it until the gap exceeds 16 px, then it unsticks; dropped away from every player it is free.
+- Given a player holding the ball, when I drag that player, then the ball moves with them, during the drag and after the drop; a cancelled drag returns both.
+- Given a held ball, when I drag from inside the holder's visible disc, then the player is dragged, not the ball.
+- Given a recording, when I drag the holder, then one step with one action is recorded, and playback and GIF show the ball moving with the player; Undo returns both.
+- Given a pass or release step, when it plays, then the ball travels from the holder to the new holder or drop point.
+- Given phone, iPad and desktop, Full and Half court, then a held ball touches its holder (no gap, no full overlap), also after a reload and in the GIF.
+- Given the keyboard only, then I can attach, carry and release the ball, and the holder is announced in English, Russian and Ukrainian.
+Design: docs/02 4.4.1 (owner answers P-1 to P-3 recorded there).
+
+Result of implementation and verification (developer, 22.12.2026, branch `VVinogradskiy/feature-discussion`):
+- A held ball is `hold: { by, angle }` on the ball's position, in layouts, actions and the stored board (optional, `schemaVersion` unchanged, older boards read as before). The drawn position comes from `src/render/scene/possession.ts`, shared by the board, the step trail, playback and the GIF. Gaps and snap time are in `config.possession`.
+- Tests: `tests/unit/possession.test.ts`, `tests/e2e/possession.spec.ts`. `npm run check`, `npm run test:e2e` (637 passed, 3 skipped) and `npm run test:goldens` are green.
+- Not done: Russian and Ukrainian announcements (the app has the English catalogue only); no check on a real iPhone or iPad with a finger or Pencil; the GIF with a carried ball is covered by the shared geometry, not by its own pixel golden; QA criteria in docs/03 are not written.
+
 # Bugs found outside a task
 
 ### BUG-001 Step description ends 6 px behind the on-screen keyboard when the keyboard opens late

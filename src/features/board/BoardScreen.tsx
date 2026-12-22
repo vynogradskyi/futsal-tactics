@@ -6,7 +6,8 @@ import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, st
 import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
-import type { LabelMode, PieceId, Point, ThemeKey } from '@/core/types';
+import type { LabelMode, PieceId, Spot, ThemeKey } from '@/core/types';
+import { drawnLayout } from '@/render/scene/possession';
 import { canUndo } from '@/core/recording';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 import { totalSeconds } from '@/core/config';
@@ -98,54 +99,71 @@ export function BoardScreen() {
 
   const layout = useMemo(() => {
     if (playing && session.rec) {
-      return positionsAt(session.rec.initial, steps, effectiveTime(playback.t, steps.length, playback.stepMode));
+      return positionsAt(session.rec.initial, steps, effectiveTime(playback.t, steps.length, playback.stepMode), (l) => drawnLayout(viewport, l, session.board.look.pieces));
     }
     return displayedLayout(session);
-  }, [playing, session, steps, playback.t, playback.stepMode]);
+  }, [playing, session, steps, playback.t, playback.stepMode, viewport]);
 
   // The active step on the court: a ghost, a dashed path and an arrow for every action (AC-S032-4). Not while it plays: then the pieces themselves move.
   const trail = useMemo<Trail | null>(() => {
     const active = steps[session.activeStep];
     if (playing || !session.rec || !active) return null;
-    return { before: positionsAfter(session.rec.initial, steps, session.activeStep), actions: active.actions };
+    const { initial } = session.rec;
+    return { before: positionsAfter(initial, steps, session.activeStep), after: positionsAfter(initial, steps, session.activeStep + 1), actions: active.actions };
   }, [playing, session.rec, session.activeStep, steps]);
 
   const order = useMemo(() => (dragId ? [...session.board.order.filter((o) => o !== dragId), dragId] : session.board.order), [dragId, session.board.order]);
 
+  // Picking the ball up or letting it go is said in its own polite region, so the recording's message does not replace it.
+  const [ballNote, setBallNote] = useState('');
+  const noteBall = useCallback(
+    (to: Spot) => {
+      const holder = session.board.look.pieces.find((p) => p.id === to.hold?.by);
+      if (holder) setBallNote(t('ball.picked', { holder: pieceLabel(holder) }));
+      else if (layout.ball.hold) setBallNote(t('ball.released'));
+    },
+    [session.board.look.pieces, layout],
+  );
+
   const onMove = useCallback(
-    (id: PieceId, to: Point) => {
+    (id: PieceId, to: Spot) => {
+      if (id === 'ball') noteBall(to);
       let target = to;
       // Add mode: ending within the move threshold of the piece's position at the start of the step is net zero (BD-02).
       if (session.mode === 'recording' && session.addToStep && session.rec && steps.length > 0) {
         const start = positionsAfter(session.rec.initial, steps, steps.length - 1)[id];
         const a = viewport.toScreen(start);
         const b = viewport.toScreen(to);
-        if (Math.hypot(a.x - b.x, a.y - b.y) < viewport.moveThreshold()) target = start;
+        // A held ball has no position of its own: the reducer compares holder and side instead.
+        if (!start.hold && !to.hold && Math.hypot(a.x - b.x, a.y - b.y) < viewport.moveThreshold()) target = start;
       }
       dispatch({ type: 'move', id, to: target });
     },
-    [session, steps, viewport],
+    [session, steps, viewport, noteBall],
   );
 
   // Arrow keys (STORY-004): the move is committed by the reducer; what happened is said in a polite live region.
   const [announcement, setAnnouncement] = useState('');
   const onKeyMove = useCallback(
-    (id: PieceId, to: Point, at: number) => {
+    (id: PieceId, to: Spot, at: number) => {
       const info = session.board.look.pieces.find((p) => p.id === id);
       const label = info ? pieceLabel(info) : id;
       const next = clampToView(session.board.view, to);
       const here = layout[id];
-      if (next.x === here.x && next.y === here.y) {
+      const held = next.hold ?? here.hold;
+      if (next.x === here.x && next.y === here.y && next.hold?.by === here.hold?.by && next.hold?.angle === here.hold?.angle) {
         setAnnouncement(t('key.edge', { label }));
         return;
       }
       dispatch({ type: 'keyMove', id, to, at });
+      if (id === 'ball' && held) noteBall(to);
       // The Half court is schematic and not to scale: no distance in metres is spoken there (AC-S006-3).
-      setAnnouncement(session.board.view === 'half' ? t('key.movedHalf', { label }) : t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
+      if (id === 'ball' && held) setAnnouncement('');
+      else setAnnouncement(session.board.view === 'half' ? t('key.movedHalf', { label }) : t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
       // A moved piece goes on top, which reorders the SVG nodes and drops focus: give it back after the render.
       requestAnimationFrame(() => (document.querySelector(`[data-piece="${id}"]`) as SVGElement | null)?.focus());
     },
-    [session.board.look.pieces, session.board.view, layout],
+    [session.board.look.pieces, session.board.view, layout, noteBall],
   );
 
   // What a recording just did, said politely and once (AC-S084-4): a step recorded, a move added to or taken out of a step, merge, split, undo.
@@ -465,6 +483,7 @@ export function BoardScreen() {
         </div>
       ) : null}
       <p className="sr-only" role="status" aria-live="polite" data-testid="move-announcement">{announcement}</p>
+      <p className="sr-only" role="status" aria-live="polite" data-testid="ball-announcement">{ballNote}</p>
       <Toast notice={session.notice} pieces={session.board.look.pieces} onDone={dismiss} />
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}

@@ -6,12 +6,15 @@ import type { LookColors } from '@/core/palette';
 import type { Viewport } from '@/core/viewport';
 import { t } from '@/i18n';
 import { buildPieces } from '@/render/scene/buildScene';
+import { drawnLayout } from '@/render/scene/possession';
 import { PieceBody, pieceTransform } from '@/render/svg/SceneSvg';
 import { TOKENS } from '@/render/tokens';
 
 export interface Trail {
   /** Where every piece stood before the active step. */
   readonly before: Layout;
+  /** Where every piece stands after it: a pass ends touching the receiver there. */
+  readonly after: Layout;
   /** The actions of the active step: up to 11, all drawn at once. */
   readonly actions: readonly Action[];
 }
@@ -51,7 +54,7 @@ export function StepTrail({ trail, viewport: vp, theme, pieces, labels, colors }
         const node = ghosts.find((n) => n.id === a.pieceId);
         if (!node) return null;
         const from = { x: node.x, y: node.y };
-        const to = vp.toScreen(a.to);
+        const to = vp.toScreen(drawnLayout(vp, trail.after, pieces)[a.pieceId]);
         const len = Math.hypot(to.x - from.x, to.y - from.y);
         if (len === 0) return null;
         const ux = (to.x - from.x) / len;

@@ -105,6 +105,8 @@ Inputs: owner requirements and decisions; `docs/02-design-draft.md` (designer, "
 6. Risks extended.
 7. D6 (admin UI) proposed to move to v1 with a hand-managed allowlist. Now superseded by decision 4.
 
+27. Ball possession (owner request, 22.12.2026), reverses "no possession in MVP": a ball dragged to within a few pixels of a player sticks to that player, dragging the ball away unsticks it, and dragging the player takes the ball along. Design (docs/02 4.4.1) approved by the owner the same day; story STORY-134.
+
 ## 1. Vision and success metrics
 
 A web-based magnetic tactics board for futsal. A coach opens the app, sees the court immediately, drags pieces with no signup, records a sequence of moves as a step-by-step animation, then saves it to their team, shares it with the team and exports it as a GIF. An Admin creates teams; a team admin invites the players; a player may belong to several teams; each tactic and its discussion live in exactly one team and are invisible to other teams and to the Admin.
@@ -193,7 +195,7 @@ PM observations for the designer, not decisions:
 4a. GIF longer than 60 s (N-11, Decided = default, decision 21). Total duration = 0.5 s + 1.5 s x n steps. A GIF is allowed only if the total is at most 60 s, that is up to 39 steps (59.0 s); from 40 steps (60.5 s) up to the 100-step cap the recording is too long for a GIF. Then the creator sees a WARNING (shown when the total passes 60 s and in the GIF dialog) and the Download GIF button is DISABLED with the reason; playback, saving and sharing still work; nothing is truncated or sped up silently. Message proposal: "This recording lasts {total} s. A GIF can be at most 60 s (about 39 steps). Merge or delete steps to download it." Acceptance: 39 steps enable the button; 40 steps disable it and show the message with the real total; merging back to 39 re-enables it; playback of 100 steps still works.
 5. Coordinates (Decided = default, decision 22): the unit is INTEGER CENTIMETRES in the canonical full-court frame (x 0..4000, y 0..2000; values may lie outside the court in the out-of-play margin). This resolves the earlier statements "normalised", "units of 10 cm" (DS, prototype) and "1/100 m" (docs/04): the one stated unit is the centimetre; designer and devops align. All earlier wording "normalised" in this file means "in the canonical frame, in cm". Phone portrait rotation is a render transform only. Recommendation for designer and architect: keep half-court layouts in the same full-court frame (a half layout simply occupies one half), so a single renderer and a single coordinate system serve both views (A6). Decision 15: the half view is drawn with a non-uniform scale (goal at the top, stretched to the board width), which changes only how normalised coordinates are drawn, never what is stored; distances in the half view are therefore not metric and no rule may depend on metres there.
 6. Initial frame: positions of the active view layout at the moment Record is pressed.
-7. Ball: an independent piece, no possession in MVP.
+7. Ball: an independent piece that a player can hold (change log 27). A held ball moves with its holder; it is released by dragging it away. Design: docs/02 4.4.1; STORY-134.
 8. Schema: a step holds a list of actions (already planned in Draft 02, now used in MVP: B6 moved from v1 to MVP). Every tactic carries a `schemaVersion`. A tactic saved with only single-action steps and one with multi-action steps use the same format.
 9. Limits: 100 steps (warning at 80); the cap counts steps, not actions. A step holds at most one action per piece, so at most 11 actions. At the cap (C-17, Decided) a drag that would create a new step is refused: the piece returns to where it started and a visible message appears, so the board always equals the recorded state and the last GIF frame stays correct. Drags may still be added to the current step in add mode, and merging steps frees room.
 10. Stop with zero steps: no animation; message "Make at least one move"; recording continues.
@@ -612,7 +614,7 @@ Rule: QA's proposed resolution is adopted unless an owner decision or gate says 
 - Futsal only at first.
 - No login to use the board itself.
 - No dark interface theme in MVP (light chrome only; DS section 2.4). Board themes are in scope (section 6b).
-- No ball possession, drawing tools or path recording in MVP.
+- No drawing tools or path recording in MVP. (Ball possession is no longer a non-goal, change log 27.)
 - No global public gallery (pending OQ-T1).
 
 ## 9. Key risks

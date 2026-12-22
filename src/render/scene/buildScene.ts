@@ -7,6 +7,7 @@ import type { Viewport } from '@/core/viewport';
 import { pieceDiameter } from '@/core/viewport';
 import { THEMES, TOKENS } from '../tokens';
 import { GK_OUTER_RADIUS, OUTER_RADIUS, pieceItems, type PieceColors } from './pieces';
+import { drawnLayout } from './possession';
 import type { Item, PieceNode, Scene } from './types';
 
 export interface SceneInput {
@@ -87,10 +88,11 @@ export function buildPieces(input: SceneInput): PieceNode[] {
   const full: PieceId[] = [...order, ...PIECE_IDS.filter((id) => id !== 'ball' && !seen.has(id)), 'ball'];
 
   const shortSide = Math.min(vp.width, vp.height);
+  const layout = drawnLayout(vp, input.layout as Layout, input.pieces);
   const disc = pieceDiameter(shortSide);
   return full.map((id) => {
     const info = infos.get(id) ?? pieceInfo(id);
-    const pos = input.layout[id];
+    const pos = layout[id];
     const s = vp.toScreen(pos);
     const scale = (disc / config.piece.baseDiameter) * (info.kind === 'ball' ? config.piece.ballRatio : 1);
     const selected = input.selected === id;

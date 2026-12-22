@@ -406,8 +406,52 @@ Requirement: GKs must be recognizable without relying on color, and both sides' 
 - **The ball never shares a color with a player or a goalkeeper** (rule and thresholds in 2.5): blocked in the picker when too close to Side 1, Side 2 or goalkeeper blue, and auto-shifted when a later player-color choice comes too close.
 - Pattern-distinct, independent of color: five dark (or white, on a dark ball) patches plus seams around a center pentagon, drawn in whichever of `#111` / white contrasts better with the chosen ball color; **no number**, never an inner ring, 60% size, always on top (z-order). Players are flat discs with a number and a solid or dashed inner ring, so the two shapes read differently even in grayscale.
 - Per theme: white ball on Wood (dark ring carries 9.5:1), White (dark ring 17.4:1), Blue (white ring 4.8:1 and dark ring 3.6:1), and on every key area and margin as listed in 2.1. Shown live in the Settings "Ball check" strip (8.13) with the correct goalkeeper blue per theme.
-- No magnetism to players in MVP (possession is an owner question, Q4 in the PM doc). Visual option for v1: when the ball is released within 0.7 m of a player, show a faint link line; the player-ball pair then moves together (possession).
+- Magnetism to players: the ball sticks to a player and moves with that player (4.4.1; owner request, 22.12.2026).
 - Ball may leave the court into the margin (kick-in, corner).
+
+#### 4.4.1 Ball possession: the ball sticks to a player (owner request, 22.12.2026; **Decided**: approved by the owner with the proposals for P-1 to P-3; STORY-134)
+
+Purpose: show a player running with the ball by dragging only the player.
+
+**States.** The ball is either **free** (its own court position, as before) or **held** by exactly one player (any side, goalkeeper included). A player holds at most the one ball.
+
+**Attach, release, carry.**
+
+| Gesture | Result |
+|---|---|
+| Ball dragged so that the gap between the ball's edge and a player's disc edge is 8 px or less (overlap included) | The ball jumps to the player's edge (gap 0) while still under the finger, and the player gets a highlight ring. Dropping there makes the ball **held** |
+| Held ball (or ball snapped during the current drag) pulled until the gap exceeds 16 px | It unsticks and follows the pointer again. Dropping makes it **free** (or held, if another player is in range) |
+| Held ball dragged around its holder, inside the range | It stays held, on the new side of the player |
+| Holder dragged | The ball moves with the player, live during the drag, on the same side. A cancelled or too-short drag returns both |
+| Another player dragged onto a free ball | Nothing attaches: only moving the **ball** gives possession (question P-1) |
+
+- Distances are screen px between the drawn shapes, so the feel is the same on every screen. Two thresholds (8 in, 16 out) stop flicker at the border. The out distance is never below the move threshold, so a release is always a real move. Both values are config.
+- Two players in range: the nearest one wins; a tie goes to the topmost.
+- The side of the player where the ball sits is the direction from which it arrived (any angle). The coach can thus show a ball on the left or right foot.
+- The move threshold of a drag (section 10) still applies: a drag too short to count returns the ball to where it was.
+
+**Look.** A held ball touches the player's disc and stays on top; the touching position is the only permanent cue (no link line, no badge). The highlight ring on the candidate player appears only during the ball drag. The snap jump is 80 ms, none under reduced motion.
+
+**Hit testing.** A held ball's 44 px hit area overlaps the player's. Inside the player's **visible disc** the touch goes to the player; only outside the disc does it go to the ball. Otherwise a coach who means to move the player would pull the ball off.
+
+**Keyboard and screen reader.** Arrow keys on the holder carry the ball. Arrow keys on the ball use the same attach rule; on a held ball they release it, just beyond the out distance in the arrow direction. The ball's accessible name adds the holder ("Ball, held by number 4, Side 1"); attach and release are announced politely. Text goes to i18n keys (EN, RU, UK).
+
+**Recording and playback.**
+
+- Attaching, releasing or changing side is one ball action. Carrying is **not** an action: a player's run with the ball is one step with one player action. Undo of that run brings the ball back too.
+- A step is played with the existing linear motion. A held ball follows its holder. A release travels from the holder's edge to the drop point. A pass to player B travels to B's edge at B's position at the **end** of the step, so in add-to-step mode a pass to a running player lands on that player.
+- The step trail (7.4) draws no separate path for a carried ball; a pass or release is drawn as a ball path, as today.
+- The GIF and thumbnails draw the held ball touching the player at their own piece sizes.
+
+**What is stored.** A relation, not a distance: the holder's piece id and the angle (canonical court frame), in the initial layout and in ball actions. The ball's drawn position is derived from the holder and the drawn piece sizes. Coordinates alone would not work, because pieces are not to scale: a touching ball on a phone would leave a gap or overlap on a desktop, on the stretched half court or in a GIF. Boards saved before this feature have no holder, so their ball is free.
+
+**Other operations.** Possession belongs to each view's layout. Reset and presets give a free ball (question P-2). A held ball stays with its holder on the first entry into Half court, even when the holder moves to a default slot.
+
+**Owner answers (22.12.2026).**
+
+- P-1. Dragging a player onto a free ball does not pick it up.
+- P-2. The presets give a free ball; a held ball in Start attack and Start defence is not part of STORY-134.
+- P-3. 8 px in and 16 px out, to be tried on a phone and tuned if needed.
 
 ### 4.7 Photo and sticker pieces (Draft 04 revision 4; photos and squads **Decided** for MVP, geometry and the setting are Approved decisions)
 
@@ -1412,7 +1456,7 @@ Done: "GIF ready - 1.8 MB" with Download (primary) and Share/Copy (where support
 | Multi-touch | The first pointer owns the drag; extra pointers are ignored. Two fingers on the board never creates a step; a pointer-cancel (system gesture, call) returns the piece to where it began |
 | Finger occlusion | While dragging, the piece lifts (scale 1.12) and a 64 px translucent halo shows the grab zone. No vertical offset in MVP (keeps drop precision predictable); QA to validate on 360 px devices, and an optional "drag offset" setting is the fallback (O12) |
 | Start threshold | 4 px mouse, 6 px touch; under that it's a tap (select) |
-| Snapping | No grid snapping. Magnet-like soft behavior only at the court bounds (slide along the edge). Optional v1: snap to markings (penalty mark, center) with a 0.4 m radius and a tick haptic |
+| Snapping | No grid snapping. Magnet-like behavior at the court bounds (slide along the edge) and between the ball and a player (4.4.1). Optional v1: snap to markings (penalty mark, center) with a 0.4 m radius and a tick haptic |
 | Overlap | Pieces may overlap; overlap is allowed; the dragged piece is on top. Tight clusters: pick the topmost; a long-press (400 ms) on a stack cycles to the piece underneath (v1) |
 | Edge handling | Pieces cannot leave the bounds; reaching an edge highlights the frame briefly. Edge gestures (iOS back swipe) can conflict within 16 px of the screen edge; the frame (10 px) plus 4 px page padding keeps pieces away from the OS gesture zone |
 | Haptics | `navigator.vibrate(8)` on pick-up and drop where supported (not iOS); no reliance on it |
@@ -1558,7 +1602,7 @@ Extra design requests to the PM (new, from this draft):
 - O11. Closed: the allowlist and its admin UI are replaced by the Team model (PM decision 4). Team member management is in 8.11.
 - O12. Phone drag: if testing shows the finger hides the piece, may we add a "lift offset" (piece rendered about 24 px above the finger)? Default would stay without.
 - O13. Languages for UI and default (PM Q8): affects font subsets and layout checks.
-- O14. Ball possession (PM Q4): does the ball stick to a player?
+- O14. Ball possession (PM Q4): does the ball stick to a player? **Answered 22.12.2026: yes** (4.4.1; decided, P-1 to P-3).
 - O15. Blue theme decoration: the reference has a red and white stripe and a logo disc in the top band, plus a lettered caption. Draw none of it (proposal, saves board space), or add the stripe on desktop only?
 - O16. Default red and default GK blue on the Blue court are 1.1:1 and 1.2:1 (2.6). Accept the ring system and the navy GK override (approved default), or add a Blue-only lighter red, or a thicker white ring on Blue?
 - O17. Global public gallery and per-tactic public links (PM OQ-T1): open. Not designed here. If approved later, the Team gallery header can take a scope control and Save a third visibility option.

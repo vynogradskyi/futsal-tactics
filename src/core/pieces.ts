@@ -1,5 +1,5 @@
 import { config } from './config';
-import type { Layout, PieceId, PieceInfo, Point, ViewKind } from './types';
+import type { Layout, PieceId, PieceInfo, Point, Spot, ViewKind } from './types';
 
 export const PIECE_IDS: readonly PieceId[] = [
   's1-gk', 's1-1', 's1-2', 's1-3', 's1-4',
@@ -50,11 +50,12 @@ export function boundsOf(view: ViewKind): { xMin: number; xMax: number; yMin: nu
     : { xMin: half.xMin, xMax: half.xMax, yMin: half.yMin, yMax: half.yMax };
 }
 
-export function clampToView(view: ViewKind, p: Point): Point {
+export function clampToView(view: ViewKind, p: Spot): Spot {
   const b = boundsOf(view);
   return {
     x: Math.min(b.xMax, Math.max(b.xMin, Math.round(p.x))),
     y: Math.min(b.yMax, Math.max(b.yMin, Math.round(p.y))),
+    ...(p.hold ? { hold: p.hold } : {}),
   };
 }
 
