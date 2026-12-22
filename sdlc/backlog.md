@@ -862,7 +862,7 @@ Design: DS 8.4.
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S059-1 the active team's shared tactics with the author's display name or 'Former member'; drafts of others never appear (checked for another player and the team admin); AC-S059-2 is the backend and rules test (N7). Tests: library.spec.ts.
 
 ### STORY-060 Tactic detail
-Req F4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Missing: the comment thread (STORY-064, slice 8). Depends STORY-059, STORY-031.
+Req F4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). The comment thread on the detail is STORY-064 (slice 8, built). Depends STORY-059, STORY-031.
 AC: Given a tactic, then it opens with playback, step list, Download GIF, theme per viewer, and comments (STORY-064); a viewer without access sees "not found" only.
 Design: DS 8.5; [s-detail].
 
@@ -892,13 +892,15 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 # EPIC-008 Comments (phase 2, minimal)
 
 ### STORY-064 Comment on a tactic
-Req F3. Phase 2. PM P2. Status Backlog. Depends STORY-060.
+Req F3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-060.
 As a team member I want to comment on the whole tactic.
 AC: Given a shared tactic, then members add a plain-text comment (up to 500 chars) shown with author and time, oldest first; no comments on drafts; no per-step comments (docs/03 AC-S064-*).
 Design: DS 8.5.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers and the Firestore emulator; synthetic data): AC-S064-1 members add plain-text comments (1 to 500 characters, counter, send off over the limit, markup and links stay inert text), flat list oldest first with display name (or "Former member"), time and a "tactic author" mark, one thread for the whole tactic (no field among the steps); AC-S064-2 a draft has no section and makes no comment request, an Admin without a role gets the no-access page and no thread or count; AC-S064-4 the server limit (20 a minute by default, mechanism only) shows "You are commenting too fast" and keeps the text; AC-S064-5 quota, other team, deleted tactic, team in `deleting` refused (backend suites); AC-S064-6 the newest 50 are shown with "Show earlier comments" (quota is 200 per tactic here). Empty, loading, error with retry, offline and "no longer available" states; labelled field, status region on add, focus returns to the thread heading after a delete. Tests: tests/e2e-p2/comments.spec.ts (Chromium and WebKit), tests/unit/teams/commentView.test.ts, tests/rules/negative.emu.test.ts (the list query with orderBy), backend suite comments.suite.ts. Not built: Share, "log in to comment" for guests (a guest cannot reach a tactic), edit (STORY-066, v1).
+
 ### STORY-065 Delete comments
-Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status Backlog. Depends STORY-064.
+Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-064.
 Decided (decisions 17 and 19, docs/01 OQ-R7 and OQ-R7b): the comment's author deletes his own comment; a team admin deletes any comment in his team; nobody else. The tactic's author gets no extra right (QA's C-10 suggestion of adding the tactic author is NOT adopted). Platform Admin never sees comments.
 AC:
 - Given my own comment, when I delete it, then it disappears for everyone in the team.
@@ -906,6 +908,8 @@ AC:
 - Given I am a player who is neither the comment's author nor a team admin (including the tactic's author), then no Delete is offered and a direct request is refused by the rules.
 - Given the platform Admin without membership, then comments are not readable or deletable (STORY-055).
 - Deleting a comment never changes or deletes the tactic. Acceptance tests: docs/03 AC-S065-* (QA to align with the decision).
+
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers and the Firestore emulator; synthetic data): AC-S065-1 the matrix is checked in the UI for the comment author, the tactic author (no Delete on another's comment), another player, a team admin of the team (Delete on every comment), a person of another team (not found) and the Admin (no-access page), and in the API and rules (N41); AC-S065-2 delete asks "Delete this comment?" naming the team, is immediate and the thread updates for everyone; AC-S065-3 a removed member's comments read "Former member" and a team admin still deletes them; AC-S065-4 making a shared tactic private hides the thread from everyone (stricter than "everyone but the author": the rules and `can()` allow no read of a draft's thread, even the author's; sharing again brings the thread back, nothing was deleted). Deleting the tactic removes its thread. Tests: comments.spec.ts, comments.suite.ts, negative.emu.test.ts.
 
 ### STORY-066 Comment moderation and edit (v1)
 Phase v1. PM P3. Status Backlog. Depends STORY-064. AC: edit own comment with an "edited" mark; Admin tools stay without access to content. There is NO reporting feature (decision 21): moderation is deletion by the team admin only (STORY-065).

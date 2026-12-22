@@ -152,7 +152,7 @@ All items open; each is the owner's decision, not the developer's.
 - Slice 4 (done): real rules (`backend/firestore.rules`), `FirestoreStore` (`backend/src/store/firestore.ts`, demo project and loopback only), emulator tests: `tests/backend/firestoreStore.emu.test.ts` (the shared Store suite), `tests/backend/api.emu.test.ts` (the slice 3 API suites over Firestore), `tests/rules/matrix.emu.test.ts` (isolation matrix generated from `can()`), `tests/rules/negative.emu.test.ts` (N1 to N16, N41, N42, N43, N44, N46, all writes denied), `tests/rules/live.emu.test.ts` (revocation, `deleting`, disabled account over time). World builder: `tests/rules/world.ts` (the real handlers over `FirestoreStore`). Rules notes: section 12a.
 - Slice 5 (done): client infrastructure, fake adapters over the real handlers, the account gate, the composition root, routing, login, session, profile, pending intent, `playwright.phase2.config.ts` and `tests/e2e-p2/`. Details: section 13.
 - Slice 6 (done): teams UI: Admin console, team screen, join page, team switcher, no-access modal, with `tests/e2e-p2/admin.spec.ts` and `teams.spec.ts`. Details: section 14.
-- Slices 7 and 8: library, comments.
+- Slices 7 and 8: library, comments (done; section 16).
 - Slice 9: real Firebase adapters (dynamic imports, mocked in unit tests), the disabled Telegram widget.
 
 ## 12. N-test mapping (docs/04 6.7 and docs/03 to the files that check them)
@@ -245,7 +245,7 @@ Data comes only through the ports (`watchTeams`, `watchMembers`, `watchInvitatio
 
 ### 14.3 What is not here
 
-Comments (slice 8), real adapters (slice 9), "Open an invitation" by pasting a link, Undo for Revoke, the leave dialog's roster list and "also delete my shared tactics", the privacy notice (STORY-079). Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 6".
+Real adapters (slice 9), "Open an invitation" by pasting a link, Undo for Revoke, the leave dialog's roster list and "also delete my shared tactics", the privacy notice (STORY-079). Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 6".
 
 ## 15. Tactic library and Save (slice 7)
 
@@ -276,4 +276,21 @@ The account menu lists My tactics and Team tactics for a member of a team (`navI
 
 ### 15.4 Not built
 
-Tags field in the Save dialog and tag chips (STORY-062: search by name and tag over the list exists, tags cannot be entered yet), merge and split of saved steps and editing labels or colours of a saved tactic (v1, STORY-104), Duplicate, Share sheet, comments on the detail (slice 8), sorting menu, a hover preview. Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 7".
+Tags field in the Save dialog and tag chips (STORY-062: search by name and tag over the list exists, tags cannot be entered yet), merge and split of saved steps and editing labels or colours of a saved tactic (v1, STORY-104), Duplicate, Share sheet, sorting menu, a hover preview. Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 7".
+
+## 16. Comments and review fixes (slice 8)
+
+### 16.1 The thread on the tactic detail
+
+`src/phase2/library/Comments.tsx`, drawn by `TacticPage` after the step list, only for a SHARED tactic (a draft draws nothing and makes no comment request). One flat thread for the whole tactic, oldest first; each comment shows the author's display name from the members list (or "Former member"; the author's id is never in the page), the time (`<time datetime>`), a "tactic author" mark and the plain text (a text node with `white-space: pre-wrap`, never markup, never a link). The field is labelled, has a counter (`n/500`, "Too long by n" over the limit) and the Send button is off for an empty, whitespace-only or over-long text, offline, or while a call runs; Ctrl or Cmd plus Enter sends. A successful send clears the field, keeps focus in it and says "Comment added." in a status region. Delete is offered by `can(actor, 'comment.delete', ...)` (the comment's author or a team admin of the team; never the tactic's author as such, never the Admin), asks for a named confirmation, and on success focus goes to the thread heading (`Modal` got `returnFocus`, because the opener is gone). States: loading, empty, error with "Try again" (re-subscribes), offline (thread readable, send and delete off, the typed text kept), "no longer available" (the tactic was made private or removed while the page was open), and refusals as sentences: rate limited, quota (200 per tactic here), invalid, access lost. A thread longer than 50 shows the newest 50 and "Show earlier comments (n)" (`src/core/teams/commentView.ts`, unit-tested).
+
+The Admin never gets here: a person who is only an Admin gets the no-access page (and no request), a person of another team gets "not found".
+
+### 16.2 What the real adapter must do (list query)
+
+`watchComments(teamId, tacticId)` is ONE listener: `collection('apps/futsal/teams/{teamId}/tactics/{tacticId}/comments')` with `orderBy('createdAt', 'asc')` and no `where`. The rule is `isMember(teamId)` and the parent tactic's `visibility == 'team'` (a `get()` on the parent), evaluated per request, so the query needs no filter to be provable; a count query on the same path follows the same rule. It uses the automatic single-field index on `createdAt` (no composite index). No `limit` (the quota is 200 per tactic; the screen shows the newest 50). `tests/rules/negative.emu.test.ts` runs exactly this query against the emulator: allowed for a member of a shared tactic and ordered, denied for a draft, the Admin, a non-member and no login. An open listener is not re-evaluated when the parent tactic is made private (finding of slice 4, section 12a): so with the real adapter the open thread stays on screen until the next read (a reload or a retry is denied); a tactic watch on the detail page would close that and is left to slice 9; the fake adapter re-runs the real read handler after every write, so it errors at once with `forbidden` and the page shows "no longer available". Comments created in the same millisecond have no defined order between them (ids are random); a real clock makes that a non-issue and the tie is not worth a sequence field.
+
+### 16.3 Review fixes of slices 5 and 6
+
+E2E: the team page loading skeleton has its own test id (`team-page-loading`), `openTeam` waits for the role pill, and "no team chip" assertions wait for `teams-settled` (an invisible marker the switcher draws when the teams are loaded and there is nothing to switch); the guest request check waits for the service worker and its cache; the refusal and goBack assertions check real conditions. The gate shows a visible alert with a Retry button when a returning person's account code cannot be loaded; `NotAvailable` (real build, backend not configured) answers account paths with the same sentence instead of nothing; `Modal` has a stack (Escape and Tab only for the top dialog), a counter for `inert`, and returns focus to `[data-account-control]`; the slot element is handed to the gate by a component whose refs are set in a layout effect, and a detached slot is replaced by the live one; dates use `appLocale()`; the Admin console's team delete is off while the team is `deleting`; the create and rename name fields have their own test ids.
+
