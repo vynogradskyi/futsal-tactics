@@ -1,11 +1,140 @@
 rules_version = '2';
 
-// Phase 2 rules (staging copy, nothing is deployed from this repository: docs/08).
-// Slice 1: deny everything. Slice 4 adds the read rules of docs/04 6.4; all writes stay API-only (`allow write: if false`).
+// Futsal Firestore Rules, phase 2 staging copy (docs/04 6.4, docs/08). NOTHING is deployed from this repository: the file moves
+// into the platform repository only after the owner's gates (PP-1, PP-3) are decided.
+//
+// Principles
+//  - Deny by default; every path not named below is closed (also `apps/futsal/analytics`, collection-group queries, N46).
+//  - ALL client writes are denied (`allow write: if false`): every change goes through the platform API (Admin SDK). The
+//    direct-write variant (gate PP-3) is kept as a commented block at the end ("PP-3-alt") and is NOT active.
+//  - Reads of team content: active members of an OPEN team only. A team in `deleting` closes everything at once, for members.
+//  - The platform Admin (`access/{uid}.apps.futsal == 'editor'`) reads team documents and member lists, nothing else:
+//    never tactics, drafts, comments, invitations, and no count of them (a list or count query on those is denied).
+//    An Admin who is also a member reads that team through the MEMBERSHIP, as any member does.
+//  - A revoked member (`revokedAt != null`, or no member document) is out on the next request; open listeners get permission-denied.
+//  - A disabled or missing `access/{uid}` document closes everything for that account (N11); `globalRole` is never consulted (N4).
+//
+// The permission matrix in src/core/teams/permissions.ts (`can()`) is the single source of truth; tests/rules/matrix.emu.test.ts
+// derives the expected answer of each read from it.
+//
+// Queries: a list query is allowed only when the filters PROVE every returned document is readable (Firestore Rules do not filter).
+//  - tactics: the client queries `where('visibility', '==', 'team')` (shared) and `where('authorUid', '==', uid)` (own drafts), never both in one query.
+//  - members: `where('revokedAt', '==', null)`.
+//  - audit: `where('teamId', '==', teamId)` (team admins only).
+//  - teams: list is Admin only; a member reads his teams by id (the ids are in his own `users/{uid}` mirror).
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---- identity and gate --------------------------------------------------------------------------------------------
+
+    // A futsal custom token: provider custom, claim futsal, opaque uid (u_ + 20 [a-z0-9]).
+    function tg() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.get('futsal', false) == true
+        && request.auth.uid.matches('u_[a-z0-9]{20}');
+    }
+    function accessPath() { return /databases/$(database)/documents/access/$(request.auth.uid); }
+    // The platform's access document: enabled, with the futsal app listed. NOT globalRole (N4).
+    function gate() {
+      return tg()
+        && exists(accessPath())
+        && get(accessPath()).data.get('enabled', false) == true
+        && get(accessPath()).data.get('apps', {}).get('futsal', '') in ['viewer', 'editor'];
+    }
+    function isAdmin() { return gate() && get(accessPath()).data.apps.futsal == 'editor'; }
+
+    // ---- team and membership ------------------------------------------------------------------------------------------
+
+    function teamPath(teamId) { return /databases/$(database)/documents/apps/futsal/teams/$(teamId); }
+    function memberPath(teamId) { return /databases/$(database)/documents/apps/futsal/teams/$(teamId)/members/$(request.auth.uid); }
+    function teamOpen(teamId) { return exists(teamPath(teamId)) && get(teamPath(teamId)).data.status == 'active'; }
+    // Active member of an OPEN team (`deleting` closes everything for members).
+    function isMember(teamId) {
+      return gate() && teamOpen(teamId) && exists(memberPath(teamId)) && get(memberPath(teamId)).data.revokedAt == null;
+    }
+    function isTeamAdmin(teamId) { return isMember(teamId) && get(memberPath(teamId)).data.role == 'teamAdmin'; }
+
+    // ---- rules --------------------------------------------------------------------------------------------------------
+
+    // Team document: name, status, member count, team admin summary. The Admin reads every team (also `deleting`), a member his open team.
+    // `list` is the Admin's only: a member cannot list teams (he reads his own by id), so no other team is discoverable (N5).
+    match /apps/futsal/teams/{teamId} {
+      allow get: if isAdmin() || isMember(teamId);
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Member list: name, role, dates (no Telegram id, no counts of content). Tombstones of removed members are invisible to clients.
+    match /apps/futsal/teams/{teamId}/members/{uid} {
+      allow get, list: if resource.data.revokedAt == null && (isAdmin() || isMember(teamId));
+      allow write: if false;
+    }
+
+    // Tactics: members only, NOT the Admin. A draft (`visibility == 'private'`) is read by its author only, even from a team admin.
+    match /apps/futsal/teams/{teamId}/tactics/{tacticId} {
+      allow get, list: if isMember(teamId)
+        && (resource.data.visibility == 'team' || resource.data.authorUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Comments: members only, and only on a shared tactic.
+    match /apps/futsal/teams/{teamId}/tactics/{tacticId}/comments/{commentId} {
+      allow get, list: if isMember(teamId)
+        && get(/databases/$(database)/documents/apps/futsal/teams/$(teamId)/tactics/$(tacticId)).data.visibility == 'team';
+      allow write: if false;
+    }
+
+    // Invitations and the token index: closed, the API lists and redeems them.
+    match /apps/futsal/teams/{teamId}/invites/{inviteId} { allow read, write: if false; }
+    match /apps/futsal/inviteIndex/{tokenHash}           { allow read, write: if false; }
+
+    // Mirror for the UI (teamIds, isAdmin): own document only.
+    match /apps/futsal/users/{uid} {
+      allow get: if gate() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Closed: the numeric Telegram id lives only here and in profiles; the unique-name guard is internal.
+    match /apps/futsal/telegramIndex/{id}   { allow read, write: if false; }
+    match /apps/futsal/profiles/{uid}       { allow read, write: if false; }
+    match /apps/futsal/teamNames/{keyHash}  { allow read, write: if false; }
+
+    // Audit: records of role grants, removals, invitations. A team admin of that team reads its records (opaque ids only); nobody writes.
+    match /apps/futsal/audit/{auditId} {
+      allow get, list: if resource.data.teamId is string && isTeamAdmin(resource.data.teamId);
+      allow write: if false;
+    }
+
+    // Everything else is closed (apps/futsal/analytics, unlisted collections, collection-group queries, other apps' paths).
     match /{document=**} {
       allow read, write: if false;
     }
+
+    // =================================================================================================================
+    // PP-3-alt: direct client writes for tactics and comments. NOT ACTIVE. Decided by the owner's gate PP-3 (docs/04 13.1).
+    // To enable: replace `allow write: if false` in the two matches above by these clauses, add `validTactic`/`validComment`
+    // (field allow-lists, size limits, no `from`/`after`, N42), switch the adapters (docs/08 section 7), and add a rules test
+    // for every clause (N8, N41). The author checks and the `deleting` closure come from isMember().
+    //
+    //   match /apps/futsal/teams/{teamId}/tactics/{tacticId} {
+    //     allow create: if isMember(teamId) && request.resource.data.authorUid == request.auth.uid
+    //       && request.resource.data.visibility in ['private', 'team'] && validTactic(request.resource.data);
+    //     allow update: if isMember(teamId) && resource.data.authorUid == request.auth.uid
+    //       && request.resource.data.authorUid == resource.data.authorUid
+    //       && request.resource.data.createdAt == resource.data.createdAt && validTactic(request.resource.data);
+    //     // the author deletes his own; a team admin of THIS team may delete (never edit) a FORMER member's tactic (authorUid == null)
+    //     allow delete: if isMember(teamId) && (resource.data.authorUid == request.auth.uid
+    //       || (resource.data.authorUid == null && isTeamAdmin(teamId)));
+    //   }
+    //   match /apps/futsal/teams/{teamId}/tactics/{tacticId}/comments/{commentId} {
+    //     allow create: if isMember(teamId) && request.resource.data.authorUid == request.auth.uid && validComment(request.resource.data)
+    //       && get(/databases/$(database)/documents/apps/futsal/teams/$(teamId)/tactics/$(tacticId)).data.visibility == 'team';
+    //     // the comment's author and any team admin of THIS team; never the tactic's author, never the Admin (N41)
+    //     allow delete: if isMember(teamId) && (resource.data.authorUid == request.auth.uid || isTeamAdmin(teamId));
+    //     allow update: if false;
+    //   }
+    // =================================================================================================================
   }
 }

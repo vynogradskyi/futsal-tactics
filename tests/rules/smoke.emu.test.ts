@@ -5,7 +5,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 /**
  * Smoke test of the emulator set-up (slice 1): the emulator runs, the rules file is loaded and enforced.
- * Project id is `demo-futsal` (never a real project). Real rules tests arrive with slice 4.
+ * Project id is `demo-futsal` (never a real project). The real rules tests are matrix, negative and live (slice 4).
  */
 let env: RulesTestEnvironment;
 
