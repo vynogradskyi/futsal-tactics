@@ -29,7 +29,7 @@ Change log of this file:
 
 | Gate | Meaning | Status | Blocks / unblocks |
 |---|---|---|---|
-| PP-1 | Changes to the shared platform repo (rules, API, Secret Manager) | CLOSED, approved 22.12.2026, on a STAGING project first; nothing to the production platform without a separate owner go | Unblocks the phase 3 port into the platform repo and staging work (EPIC-005, 006, 007, 008, 012 server side; STORY-095..097 as far as PP-4 and PP-5 allow). Production changes still need a separate go |
+| PP-1 | Changes to the shared platform repo (rules, API, Secret Manager) | CLOSED, approved 22.12.2026, no separate staging project (owner revision, 22.12.2026): the first placement is an isolated own service in the existing platform project, see `sdlc/rules.md` "no staging project"; each Costs step still needs a separate owner go | Unblocks the phase 3 port into the platform repo and staging work (EPIC-005, 006, 007, 008, 012 server side; STORY-095..097 as far as PP-4 and PP-5 allow). Production changes still need a separate go |
 | PP-3 | Write path | CLOSED, approved 22.12.2026: API-only writes (clients read through Firestore Rules, every write goes through `platform-api`) | Unblocks STORY-090, 057, 064, 067 (design of data access); the PP-3-alt clauses in the Rules stay a commented block |
 | PP-4 | GitHub account that owns the private `platform` repo | CLOSED, approved 22.12.2026: `vynogradskyi` | Unblocks branching and PRs in `platform` (phase 3), STORY-095 |
 | PP-6 | Telegram front end | CLOSED, approved 22.12.2026: Telegram pop-up (callback) widget; redirect mode only with a `state` parameter (option b of docs/08 17.6) | Unblocks the real widget on staging (STORY-040, 041); the real bot still needs OQ-11 |

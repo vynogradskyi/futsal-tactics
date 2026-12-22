@@ -136,7 +136,7 @@ All items open; each is the owner's decision, not the developer's.
 1. PP-1 approved, with the cost items of section 8 accepted in writing.
 2. PP-4 decided; the `platform` branch and PR are opened by the account the owner names.
 3. PP-3 decided (section 7); rules and handlers match the decision.
-4. PP-6 decided; the real Telegram login is tried against a staging placement (docs/04 5.3: a second project or a no-traffic revision), never first in production.
+4. PP-6 decided; the real Telegram login is tried first in an isolated service of the existing platform project (owner decision 22.12.2026, section 18.0; no staging project), with a test bot and synthetic data, never first in production.
 5. All tests green: `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2`, `npm run test:emu`, with the negative tests of docs/04 6.7 (N1 to N16, N41, N42, N44) among them.
 6. The first Admin is bootstrapped by the owner by hand (docs/04 6.6); no file in this repository creates an Admin.
 7. CSP and the SPA fallback of `firebase.json` are reviewed with devops. The live `firebase.json` is NOT changed by this staging work; the exact change for a real deploy (section 13.5) is: a rewrite of the account paths to `/index.html`, `connect-src` for the API origin and the Firebase endpoints, and, only if PP-6 picks the widget, `script-src`/`frame-src` for Telegram.
@@ -379,13 +379,13 @@ If the owner chooses direct client writes for tactics and comments: in `client.t
 ### 17.9 What the owner approves or does before a first real deploy (in this order)
 
 1. Approve PP-1 (changes to the platform), PP-3 (API-only writes, as built), PP-4 (the account for the `platform` repo), PP-5 (deploy mode), PP-6 (Telegram front end: pop-up or redirect) and answer OQ-D3 (backups). Each Costs item below is accepted in writing before it is switched on.
-2. Create or name a STAGING placement (a second project or a no-traffic revision). Nothing is tried first in production.
+2. ~~Create or name a STAGING placement.~~ Revised 22.12.2026: there is no staging project; the first placement is an own Cloud Run service `futsal-api` in the existing project, with the mitigations of section 18.0 and `docs/09-go-live-runbook.md`.
 3. Hand the web config of that placement to the developer through a git-ignored `.env` (never in chat logs or Git): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_API_BASE`, and for Telegram `VITE_TELEGRAM_REAL=1` and `VITE_TELEGRAM_BOT_NAME`.
 4. Build with `VITE_PHASE2=real` (`npm run build:real`); deploy of that build is a separate "go" in the chat. The production hosting build stays `off` until the owner says otherwise.
 5. Decide whether the first real session is a bootstrapped Admin by hand (section 9, item 6).
 6. Review and accept the CSP and the SPA rewrite (section 13.5).
 7. Re-run `npm run check`, `npm run test:e2e`, `npm run test:e2e:p2`, `npm run test:emu` on the commit that is deployed.
-8. In staging, confirm: no composite index is requested by the console for the queries of section 17.2 (17.3); an open listener of a removed member is cut by the guard; the Firestore service behaves like the emulator for revocation (section 12a); a disabled account is refused; custom-token sign-in needs no extra `frame-src` and loads no iframe from `authDomain` (the app uses `initializeAuth`, no resolver) - check the Network panel under the planned CSP; the first answer of a one-member team and of an empty list arrives (cache-equal answers).
+8. In the isolated test placement (section 18.0), confirm: no composite index is requested by the console for the queries of section 17.2 (17.3); an open listener of a removed member is cut by the guard; the Firestore service behaves like the emulator for revocation (section 12a); a disabled account is refused; custom-token sign-in needs no extra `frame-src` and loads no iframe from `authDomain` (the app uses `initializeAuth`, no resolver) - check the Network panel under the planned CSP; the first answer of a one-member team and of an empty list arrives (cache-equal answers).
 9. Write down the rollback (hosting rollback does not undo rules, indexes or API).
 10. **Pre-deploy gate: no idempotency key on Save and createTeam.** The contract has no client request id, so a call whose answer was lost after the server stored it can be repeated (a duplicate tactic or team; the UI ignores a second press while a call runs, which does not cover a lost answer or a retry). Either the owner accepts the duplicates (quotas bound them: 5 teams, tactic quota) or the contract gets a request id (a PP-3 related change) BEFORE the first real deploy. Not decided by the developer.
 
@@ -416,11 +416,15 @@ Offline behaviour of the real listeners (the SDK memory cache is used; cache-onl
 
 Status: code and emulator tests done on a feature branch; **nothing is merged, deployed or switched on**. Sources: owner decisions of 22.12.2026 (PP-1 on a staging project first, PP-3 API-only writes, PP-4 account `vynogradskyi`, PP-6 pop-up widget), `docs/04` sections 5 to 6, `docs/09-go-live-runbook.md` (the ordered manual and devops steps).
 
+### 18.0 Owner decision of 22.12.2026: no staging project
+
+The owner revised PP-1: there is no separate staging project; the first deploy and the tests happen in the existing platform project `vynogradskyi-platform`, under these mitigations (all are steps in `docs/09-go-live-runbook.md`): (1) the futsal API is its own Cloud Run service `futsal-api` with its own service account, `platform-api` is not redeployed; (2) data only under `apps/futsal` and the closed futsal collections, Rules only for those paths, and the Rules of the other apps unchanged, proven by a regression guard (`npm run futsal:rules-diff` in the platform repository: every line that differs from the saved ACTIVE ruleset must be a futsal line; plus the whole platform suite with the same counts before and after); (3) synthetic data only, a separate TEST Telegram bot first, one secret per bot; (4) minimal IAM on the futsal service account only (`roles/datastore.user`, `roles/iam.serviceAccountTokenCreator` on itself, `roles/secretmanager.secretAccessor` on its own secret). **Accepted risk:** test data lives in the production project, so also in its backups for up to 56 days. Remaining caveat: Firestore Rules are one ruleset per project, so the Rules deploy is the one step that touches shared state; the guard and a before and after check of the other apps are what protect it. Records: `sdlc/rules.md`.
+
 ### 18.1 Branches and commits
 
 | Repository | Branch | Base | Notes |
 |---|---|---|---|
-| `vynogradskyi/platform` (private, HTTPS remote) | `feat/futsal-app` | `origin/codex/platform-foundation` (the platform's default branch) `9e6328b` | five feature commits plus the review-fix commit; docs in `docs/futsal.md`. The platform's `main` equivalent is never pushed to |
+| `vynogradskyi/platform` (private, HTTPS remote) | `feat/futsal-app` | `origin/codex/platform-foundation` (the platform's default branch) `9e6328b` | feature commits, a review-fix commit and the Rules regression guard (`scripts/futsal-rules-diff*.ts`); docs in `docs/futsal.md`. The platform's `main` equivalent is never pushed to |
 | this repository | `feat/phase-3-platform-port` | `main` | gate records and phase renaming, backend changes for the port, `tools/port-to-platform.mjs`, docs 08 and 09 |
 
 ### 18.2 What went where
@@ -465,15 +469,15 @@ Hand-written only in the platform: `api/src/futsal/platform/{routes,config,runti
 | `npm run test:futsal-auth` (real Admin SDK: Telegram payload to custom token to Auth emulator to ID token to the API; password and claim-less tokens refused) | platform | pass |
 | `npm run test:futsal-admin` (the owner command, 8 tests) | platform | pass |
 
-Not exercised by any test: a real Telegram login (widget, bot, `/setdomain`), a real Firebase project (Rules billing, indexes, IAM `signBlob`, Secret Manager), Cloud Run, CORS from a real browser, the production Firestore service's behaviour of open listeners. Those are the staging checks of `docs/09`.
+Not exercised by any test: a real Telegram login (widget, bot, `/setdomain`), a real Firebase project (Rules billing, indexes, IAM `signBlob`, Secret Manager), Cloud Run, CORS from a real browser, the production Firestore service's behaviour of open listeners. Those are the test checks of `docs/09`.
 
 ### 18.5 Risks and open points
 
-- **Scale limits** (reviewer findings, accepted for staging, documented in the platform `docs/futsal.md`): the quota counts lock a range inside the save transaction; invitations and audit records are not pruned and several paths read them all; a big team delete walks the subcollections document by document. Fix before many large teams: counters on the team document, pruning, `BulkWriter`.
+- **Scale limits** (reviewer findings, accepted for the test round, documented in the platform `docs/futsal.md`): the quota counts lock a range inside the save transaction; invitations and audit records are not pruned and several paths read them all; a big team delete walks the subcollections document by document. Fix before many large teams: counters on the team document, pruning, `BulkWriter`.
 - **Replay of a login payload** inside its 5 minutes (no one-time record); only the pop-up widget is allowed (PP-6); the redirect mode needs the `state` parameter first (17.6, option b) and is not built.
 - **Strict Telegram field list**: a field Telegram adds later would make logins fail with `invalid` until `telegram.ts` is relaxed.
-- **Client address and proxy hops**: `TRUSTED_PROXY_HOPS` is shared with the other APIs; verify it for the real path in staging (rate limits are per user and per client address).
-- **Idempotency key** (17.9 item 10) is still the owner's decision before PRODUCTION; staging may run without it.
-- **Open listeners** (12a, 17.4) behave as measured on the emulator; staging must confirm them on the real service.
+- **Client address and proxy hops**: `TRUSTED_PROXY_HOPS` is shared with the other APIs; verify it for the real path in the test placement (rate limits are per user and per client address).
+- **Idempotency key** (17.9 item 10) is still the owner's decision before PRODUCTION; the test round may run without it.
+- **Open listeners** (12a, 17.4) behave as measured on the emulator; the test placement must confirm them on the real service.
 - **Admin consistency**: `access.apps.futsal` and `users.isAdmin` must agree; only the command changes them.
-- **Costs** (each needs the owner's go; none is switched on): a Blaze staging project, Secret Manager, IAM `serviceAccountTokenCreator` on the API's service account, Cloud Run requests, Firestore reads (the Rules gate reads up to four documents per client read), optional backups or PITR (OQ-D3).
+- **Costs** (each needs the owner's go; none is switched on): a new Cloud Run service, Secret Manager, IAM `serviceAccountTokenCreator` on the API's service account, Cloud Run requests, Firestore reads (the Rules gate reads up to four documents per client read), optional backups or PITR (OQ-D3).

@@ -113,7 +113,7 @@ Do not treat these as approved or start work that depends on them. PP-1, PP-3, P
 
 Owner-confirmed on 22.12.2026 ("approve all defaults"), confirming the sessions of 21.12.2026. Detail: `docs/04-platform-integration.md`, `docs/08-platform-port-plan.md`.
 
-- PP-1 approved: changes to the shared `platform` repository go on a STAGING project first. Nothing is changed in the production platform without a separate owner go.
+- PP-1 approved: changes to the shared `platform` repository. (Revised the same day, see "Owner decision: no staging project" below: the first placement is the existing platform project, isolated.)
 - PP-3 approved: API-only writes. Clients read through Firestore Rules; every write goes through `platform-api`. The Rules ship `allow write: if false`; the PP-3-alt block stays a comment.
 - PP-4 approved: the GitHub account that owns the private `platform` repository is `vynogradskyi`.
 - PP-6 approved: Telegram pop-up (callback) widget. Redirect mode is allowed only with a `state` parameter (option b of `docs/08` 17.6).
@@ -474,3 +474,9 @@ QA defects QA-D1..D8 and the designer's review findings. No gate is touched; the
 - Design 8: the Admin no-access page keeps the modal (PM ruling: a dialog) with identical text and shows the same card inline behind it, with links to the board and to Admin, so the page is not dead.
 - Minors: the snackbar respects the bottom safe area and the keyboard; the library tile has a `title` and an ellipsis; the visibility pill is an icon plus the word and the word is "Shared" (was "Team") like the filter; team admins are listed first in member lists; the disabled Leave and Make-player buttons point to their reason with `aria-describedby`; the lock emoji is an inline SVG, and the not-found and no-team states carry an SVG icon; the comment Send button is aligned right.
 
+## Owner decision, no staging project (22.12.2026)
+
+- Decision: there is NO separate staging project. The first deploy and the tests of login and teams happen in the existing platform project `vynogradskyi-platform`. This revises the "staging first" wording of PP-1, `docs/04` 5.3 and `docs/08` 17.9 item 2.
+- Mitigations (required, not optional): the futsal API is its own Cloud Run service (`futsal-api`, own service account; a tagged no-traffic revision is the fallback); data only under `apps/futsal` and the closed futsal collections, Rules only for those paths; the Rules and tests of the existing apps stay green and unchanged, checked by the Rules diff guard and the full platform suite before and after; synthetic data only; a separate TEST Telegram bot first, one secret per bot; minimal IAM on the futsal service account only.
+- Risk accepted by the owner: test data lives in production backups for up to 56 days.
+- Where it is carried out: `docs/09-go-live-runbook.md`, `docs/08` section 18.0; platform repository `docs/futsal.md`. Each Costs step still needs the owner's separate go.

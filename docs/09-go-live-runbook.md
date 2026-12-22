@@ -1,61 +1,69 @@
-# Go-live runbook: login and teams on a STAGING placement (phase 3)
+# Go-live runbook: login and teams in the existing platform project, isolated (phase 3)
 
-Status 22.12.2026: written with the port (`docs/08-platform-port-plan.md`, section 18). **Nothing in this file has been run.** No project was created, no secret exists, no IAM role was granted, nothing was deployed. Every step below is an owner decision; a step marked **[Costs]** can raise a Google Cloud or Firebase bill and is done only after the owner says "go" for that step.
+Status 22.12.2026: written with the port (`docs/08-platform-port-plan.md`, section 18). **Nothing in this file has been run.** No resource was created, no secret exists, no IAM role was granted, nothing was deployed. Every step is an owner decision; a step marked **[Costs]** can raise a Google Cloud or Firebase bill and is done only after the owner says "go" for that step.
+
+**Owner decision 22.12.2026 (supersedes the earlier "staging project first"):** there is no separate staging project. The first deploy and the first tests happen in the existing platform project `vynogradskyi-platform` (`P` below), under these mitigations, all of which are steps of this file:
+
+1. The futsal API is its **own Cloud Run service** `futsal-api` with its own service account; `platform-api` is not redeployed and keeps its revision, variables and traffic.
+2. Data only under `apps/futsal` and the closed futsal collections; Rules only for those paths. The Rules of the other apps stay unchanged: a diff guard (`npm run futsal:rules-diff`) and the whole platform test suite must be green before any Rules deploy.
+3. Synthetic data only. A separate TEST Telegram bot first; one secret per bot.
+4. Minimal IAM, granted to the futsal service account only.
+5. **Accepted risk:** the test data lives in the production project, so it is also in its backups for up to 56 days (the owner accepted this).
 
 Rules that hold for all steps:
 
-- STAGING first, in a Firebase project that is not `vynogradskyi-platform`. Production gets nothing until section 8 (production) is approved separately.
-- No secret is typed into a file, a chat, Git or a shell history that is synced. The bot token is read into Secret Manager from the terminal prompt (step 4) and nowhere else.
-- No service account key file is ever created.
-- Who does it: **[owner]** = needs the owner's Telegram or Google account, or a payment decision. **[devops]** = can be executed by the devops agent with the owner's `gcloud`/`firebase` login on the owner's machine, one command at a time, each reported back.
-- Code to release: the platform branch `feat/futsal-app` (after its review and merge decision by the owner) and this repository's branch `feat/phase-3-platform-port`. `docs/futsal.md` in the platform repository is the technical twin of this file.
+- No secret is typed into a file, a chat, Git or a synced shell history. The bot token goes into Secret Manager from a terminal prompt (step 4) and nowhere else. No service account key file is ever created.
+- Who does it: **[owner]** = needs the owner's Telegram or Google account, or a payment decision. **[devops]** = can be executed by the devops agent with the owner's `firebase login` / `gcloud` session on the owner's machine, one command at a time, each reported back.
+- Code to release: the platform branch `feat/futsal-app` (after the owner's review and merge decision) and this repository's branch `feat/phase-3-platform-port`. `docs/futsal.md` in the platform repository is the technical twin of this file.
 
-Placeholders used below: `STG` = the staging Firebase/GCP project id, `REGION` = `europe-west1` (the platform's region), `STG_HOST` = the staging site host (for example the Firebase Hosting default `STG.web.app` or a staging domain), `STG_API` = the Cloud Run URL of `platform-api` in `STG`, `SA` = `platform-api@STG.iam.gserviceaccount.com`.
+Placeholders: `P` = `vynogradskyi-platform`, `REGION` = `europe-west1`, `SITE_HOST` = the host of the test site (a Hosting preview channel or the future `futsal-tactics.vynogradskyi.com`), `API` = the Cloud Run URL of the new `futsal-api` service, `SA` = `futsal-api@P.iam.gserviceaccount.com`, `SECRET` = `futsal-bot-token-test`.
 
-## 0. Before anything: answers the owner still owes
+## 0. Answers the owner still owes
 
 | Item | State | Needed before |
 |---|---|---|
-| PP-1, PP-3, PP-4, PP-6 | approved 22.12.2026 | done |
-| PP-5 (deploy mode: manual `firebase deploy` or a workflow) | open | production, not staging |
-| OQ-D3 (does the platform have backups or point-in-time recovery) | devops checks it read-only, in parallel | any real data; before production |
-| OQ-9 (legal check for photographing people) | open | phase 4 (photos), not this phase |
-| OQ-11 (product name) | open | the bot display name and the site host are chosen with a working name now; they can change later |
-| Idempotency key on Save and createTeam (`docs/08` 17.9 item 10) | open, owner decision | production (staging may run without) |
+| PP-1, PP-3, PP-4, PP-6 | approved 22.12.2026 (PP-1 as revised above) | done |
+| PP-5 (deploy mode: manual or a workflow) | open | the production bot and a permanent release; not the test round |
+| OQ-D3 (backups or point-in-time recovery) | devops checks it read-only, in parallel | any real (non-test) data |
+| OQ-9 (legal check, photos) | open | phase 4 (photos) |
+| OQ-11 (product name) | open | a public bot name; the test bot uses a working name |
+| Idempotency key on Save and createTeam (`docs/08` 17.9 item 10) | open, owner decision | real users |
 
-## 1. Create the staging project **[Costs]** [owner, devops helps]
+## 1. Prepare the project [devops, owner approves each **[Costs]** item]
 
-1. [owner] Decide the project id `STG` (a new id, never `vynogradskyi-platform`) and accept that the Blaze plan is required for Cloud Run, Secret Manager and signing. A staging project with no traffic costs close to nothing, but it is a billing account link: the owner's explicit "go".
-2. [owner] Create the project in the Firebase console (or `firebase projects:create STG`) and link the billing account.
-3. [devops] Enable the services: Firestore (native mode, region `REGION`, production mode), Authentication (enable it; no sign-in provider needs switching on, custom tokens work without one), Cloud Run, Cloud Build, Artifact Registry, Secret Manager, IAM Credentials.
-4. [devops] Create the Cloud Run service account the platform uses (`platform-api`), as in the platform's existing setup; copy the settings the production service uses (memory 1 Gi, no min instances, `maxScale` as production). Do NOT set min instances (a standing cost).
-5. [devops] Add a Firebase **web app** to `STG` and keep its config values (`apiKey`, `authDomain`, `projectId`, `appId`) in the owner's git-ignored `.env` only (step 7). The `apiKey` of a web app is not a secret in the cryptographic sense but is kept out of Git here by project rule.
-6. [devops] Set a budget alert on the staging billing account (a low number, for example 10 USD) so a mistake is visible.
+No new project and no billing change: `P` already runs on Blaze with `platform-api`.
 
-Check: `gcloud projects describe STG` works; `firebase use STG` selects it; `vynogradskyi-platform` is not selected anywhere in the shell used from now on (`gcloud config get-value project`, `.firebaserc`).
+1. [devops] Confirm the tools target the right project and nothing else: `gcloud config get-value project` is `P`; read the current `platform-api` service YAML into the ignored `backups/` (rollback copy); note its revision name.
+2. [devops] Enable only what is missing: `secretmanager.googleapis.com`, `iamcredentials.googleapis.com` (Cloud Run, Cloud Build, Artifact Registry and Firestore are already on). Enabling an API is free; its use is in section 10.
+3. [devops] Add a Firebase **web app** for the futsal client (`firebase apps:create web futsal-board --project P`) and keep its config (`apiKey`, `authDomain`, `projectId`, `appId`) in the owner's git-ignored `.env` only (step 7.2). The Auth service is already enabled; no sign-in provider needs switching on (custom tokens need none).
+4. [devops] Confirm a budget alert exists on the billing account of `P`; if not, the owner adds a low one.
+5. [devops] Create the service account for the new service: `gcloud iam service-accounts create futsal-api --project P`. It gets **no role yet**; roles are granted in steps 4 and 5.
+6. [devops] **Regression baseline** (do before touching Rules): in the platform checkout run `npm run check`, `npm run test:rules`, `npm run api:test` and note the counts. Save the ACTIVE Firestore ruleset (and the Storage ruleset) into `backups/` (the Firebase console, or the Rules API through `npx firebase`), and run
+   `npm run futsal:rules-diff -- backups/<saved firestore ruleset>` and `npm run futsal:rules-diff -- backups/<saved storage ruleset> storage.rules`.
+   Both must print `OK: only futsal lines differ`. Any other line is a stop: report it to the owner, do not deploy.
 
-## 2. Telegram bot for staging [owner]
+## 2. TEST Telegram bot [owner]
 
 Only the owner can do this; it needs the owner's Telegram account.
 
-1. In Telegram open `@BotFather`, send `/newbot`. Name: a staging name such as "Futsal Board Staging" (the product name OQ-11 is open; a working name is fine). Username: must end in `bot`, for example `futsal_board_staging_bot`. Write down only the username (not secret). BotFather answers with the bot token: **do not paste it anywhere except step 4.**
-2. Send `/setdomain`, choose the bot, enter `STG_HOST` (host only, no `https://`, no path). The widget refuses to log in on any other host. If the host changes later (a custom domain), repeat this.
-3. Do not use the production bot for staging. One bot per environment, one secret per environment: a staging token leak must not touch production users.
+1. In Telegram open `@BotFather`, send `/newbot`. Name: a test name such as "Futsal Board Test" (the product name OQ-11 is open; a working name is fine). Username: must end in `bot`, for example `futsal_board_test_bot`. Write down only the username (not secret). BotFather answers with the bot token: **do not paste it anywhere except step 4.**
+2. Send `/setdomain`, choose the bot, enter `SITE_HOST` (host only, no `https://`, no path). The widget refuses to log in on any other host. If the host changes later (a custom domain), repeat this.
+3. The test bot is only for this round and for synthetic accounts. A later production bot is a second bot with its own secret: one bot, one secret, so a test-token leak never touches real users.
 4. If the token is ever shown in a chat or screen share, send `/revoke` to BotFather for that bot and store the new token (step 4 again).
 
 Check: opening `https://t.me/<username>` shows the bot. The domain is shown by `/mybots` then Bot Settings then Domain.
 
-## 3. Platform code on staging: Rules first, API with the flag OFF **[Costs]** [devops, owner approves each]
+## 3. Rules first, then the new service with the flag OFF **[Costs]** [devops, owner approves each]
 
 Work in the platform checkout, on the commit that is to be released.
 
-1. [devops] Run the full set from `docs/futsal.md` "Release order" step 1: `npm run check`, `npm run test:rules`, `npm run api:test`, `npm run test:futsal`, `npm run test:futsal-auth`, `npm run test:futsal-admin` (Java 21 for the emulators). All must pass on that exact commit.
-2. [devops] Save the active Firestore ruleset of `STG` into the git-ignored `backups/` (the project is new, so it is probably the default; still save it) and diff it against the repository `firestore.rules`.
-3. [devops] `npx firebase deploy --only firestore:rules --project STG`. Storage rules are deployed only if the staging project already uses Storage. No index deploy is needed (no composite index; `docs/08` 17.3 and section 18.3 item 6).
-4. [owner, **Costs**] Create the secret for the token (step 4 below), grant IAM (step 5 below).
-5. [devops] Deploy `platform-api` to `STG` with `FUTSAL_API_ENABLED` **unset** (flag off), the same way earlier releases did (`gcloud run deploy platform-api --source api --region REGION --project STG`, keeping the service account). Keep the other platform variables the same as in the platform's staging setup.
+1. [devops] Run the full set from `docs/futsal.md` on the exact commit to release: `npm run check`, `npm run test:rules`, `npm run api:test`, `npm run test:futsal`, `npm run test:futsal-auth`, `npm run test:futsal-admin` (Java 21 for the emulators). The counts of the family tree and todo suites must equal the baseline of step 1.6 and be green.
+2. [devops] Re-run the Rules diff guard of step 1.6 against the saved ACTIVE ruleset immediately before the deploy (it may have moved since).
+3. [devops, owner's "go"] `npx firebase deploy --only firestore:rules --project P`. This replaces the project's single ruleset; the guard proved that only futsal lines are added. Storage rules only if the guard shows futsal lines only (the change there is the schema list). No index deploy is needed (no composite index; `docs/08` 17.3 and section 18.3 item 6). After the deploy, re-run a read check of the other apps through their own smoke commands (`npm run healthcheck` or the platform's documented check) and note the result.
+4. [owner, **Costs**] Create the secret (step 4) and grant the IAM roles (step 5) to the futsal service account.
+5. [devops, **Costs**] Create the NEW service from the `api` source with the futsal service account and the flag off: `gcloud run deploy futsal-api --source api --region REGION --project P --service-account SA --allow-unauthenticated` plus the same memory and `maxScale` settings as `platform-api`, **no min instances**, and none of the family tree, todo or `ALLOWED_ORIGINS` variables (so those apps stay off in this service). `--allow-unauthenticated` is how `platform-api` is exposed; every futsal route checks a Firebase ID token itself. `platform-api` is NOT redeployed. (The alternative, a `--no-traffic --tag futsal-test` revision of `platform-api`, shares its service account and so gives up the minimal-IAM mitigation; use it only if the owner prefers it.)
 
-Check: `GET STG_API/health` is ok; `GET STG_API/v1/futsal/session` answers **404** (flag off); the platform's other tools answer as before.
+Check: `GET API/health` is ok; `GET API/v1/futsal/session` answers **404** (flag off); `platform-api` still serves the same revision (compare with step 1.1) and its own checks answer as before.
 
 ## 4. Secret for the bot token **[Costs]** [owner]
 
@@ -63,38 +71,39 @@ One secret per environment, created by the owner so the token never passes throu
 
 ```sh
 # in the owner's terminal; the token is typed or pasted at the prompt, never as an argument
-read -rs FUTSAL_TOKEN_INPUT && printf '%s' "$FUTSAL_TOKEN_INPUT" | gcloud secrets create futsal-bot-token-staging --project STG --replication-policy=automatic --data-file=- ; unset FUTSAL_TOKEN_INPUT
+read -rs FUTSAL_TOKEN_INPUT && printf '%s' "$FUTSAL_TOKEN_INPUT" | gcloud secrets create SECRET --project P --replication-policy=automatic --data-file=- ; unset FUTSAL_TOKEN_INPUT
 ```
 
 - Use `printf` with no trailing newline (the config check rejects a token with whitespace).
-- The service account reads it: `gcloud secrets add-iam-policy-binding futsal-bot-token-staging --project STG --member=serviceAccount:SA --role=roles/secretmanager.secretAccessor` (grant on the secret, not on the project).
+- The futsal service account reads it: `gcloud secrets add-iam-policy-binding SECRET --project P --member=serviceAccount:SA --role=roles/secretmanager.secretAccessor` (on the secret, not on the project; `platform-api` gets nothing).
 - Never `echo` the token, never put it in `--set-env-vars`, never store it in a `.env` file.
 
-Check: `gcloud secrets versions list futsal-bot-token-staging --project STG` shows version 1 enabled. (Do not run `access`, that prints the token.)
+Check: `gcloud secrets versions list SECRET --project P` shows version 1 enabled. (Do not run `access`, that prints the token.)
 
-## 5. IAM for signing custom tokens **[Costs]** [owner approves, devops runs]
+## 5. IAM for the futsal service account **[Costs]** [owner approves, devops runs]
 
-`createCustomToken` signs through IAM `signBlob`; the API's service account must be allowed to sign as itself:
+The only roles `SA` gets, nothing for any other account. `createCustomToken` signs through IAM `signBlob`, so `SA` may sign as itself; it also needs Firestore access:
 
 ```sh
-gcloud iam service-accounts add-iam-policy-binding SA --project STG --member=serviceAccount:SA --role=roles/iam.serviceAccountTokenCreator
+gcloud iam service-accounts add-iam-policy-binding SA --project P --member=serviceAccount:SA --role=roles/iam.serviceAccountTokenCreator
+gcloud projects add-iam-policy-binding P --member=serviceAccount:SA --role=roles/datastore.user
 ```
 
-(On the service account resource, not the project.) No key file is created. Without this role the first login answers 503 and the log shows a permission error for `iam.serviceAccounts.signBlob`.
+The first is on the service account resource, the second is project level (Firestore has no narrower scope; the other apps' data is protected by their Rules for clients, and the futsal code only touches its own paths: this is why the port is tested as a unit and the isolation suite runs first). No key file is created, no Storage, no Cloud Run admin role. Without this role the first login answers 503 and the log shows a permission error for `iam.serviceAccounts.signBlob`.
 
-## 6. Switch the API on in staging [devops]
+## 6. Switch the API on in the new service [devops]
 
-1. Set the variables on a **new revision** (the flag turns on there, the revision before it stays the rollback):
+1. Update `futsal-api` (a new revision; the flag-off revision stays the rollback). `platform-api` is not touched:
    - `FUTSAL_API_ENABLED=true`
-   - `FUTSAL_ORIGINS=https://STG_HOST` (exact origins, comma separated, no path or trailing slash; `http://localhost` is not allowed; local development uses the emulator)
-   - `TRUSTED_PROXY_HOPS` as the platform's other APIs use it (see the "Limits" part of the platform `docs/futsal.md`; verify the real client address below)
-   - the secret: `--set-secrets FUTSAL_BOT_TOKEN=futsal-bot-token-staging:latest`
+   - `FUTSAL_ORIGINS=https://SITE_HOST` (exact origins, comma separated, no path or trailing slash; `http://localhost` is not allowed; local development uses the emulator)
+   - `TRUSTED_PROXY_HOPS` (see "Limits" in the platform `docs/futsal.md`; verify the real client address below). Do not copy it blindly from `platform-api`: this service is reached directly, not through Hosting
+   - the secret: `--set-secrets FUTSAL_BOT_TOKEN=SECRET:latest`
 2. A malformed token or an invalid origin list disables only futsal (the log names the variable, never the value).
 
 Checks, in this order, recording the result of each:
 
-1. `GET STG_API/v1/futsal/session` without a token: **403** `{"code":"forbidden"}`.
-2. A CORS preflight from `https://STG_HOST` to `/v1/futsal/session` answers with that exact origin and the methods and headers of the platform `docs/futsal.md`; an origin not in the list gets no CORS header.
+1. `GET API/v1/futsal/session` without a token: **403** `{"code":"forbidden"}`.
+2. A CORS preflight from `https://SITE_HOST` to `/v1/futsal/session` answers with that exact origin and the methods and headers of the platform `docs/futsal.md`; an origin not in the list gets no CORS header.
 3. Client address: two requests from two networks appear with different addresses in the log (so the per-address limit works on the real client, not on the load balancer). If they are equal, correct `TRUSTED_PROXY_HOPS` before continuing.
 4. The log has no WARNING or ERROR about futsal configuration.
 
@@ -102,11 +111,11 @@ Checks, in this order, recording the result of each:
 
 ### 7.1 The first Admin [owner]
 
-Only the owner knows their Telegram numeric id (Telegram shows it with `@userinfobot`, or the owner reads it from the login payload). It is typed only in the owner's terminal. In the platform checkout, authenticated with the owner's Google account (`gcloud auth application-default login`, no key file):
+Only the owner knows their Telegram numeric id (Telegram shows it with `@userinfobot`). It is typed only in the owner's terminal. In the platform checkout, with the owner's existing Firebase CLI session (`npx firebase login`; the command reuses it in memory, no key file, no `gcloud` credentials):
 
 ```sh
-npm run futsal:admin -- grant --project STG --allow-project STG --telegram-id <id> --display-name <name>            # dry run, prints what would be written
-npm run futsal:admin -- grant --project STG --allow-project STG --telegram-id <id> --display-name <name> --apply
+npm run futsal:admin -- grant --project P --allow-project P --telegram-id <id> --display-name <name>            # dry run, prints what would be written
+npm run futsal:admin -- grant --project P --allow-project P --telegram-id <id> --display-name <name> --apply
 ```
 
 It writes four documents in one transaction and is idempotent. The command never prints the id back.
@@ -117,57 +126,58 @@ In this repository, in the git-ignored `.env` (never committed):
 
 ```
 VITE_PHASE2=real
-VITE_FIREBASE_API_KEY=...        # the web app of STG, step 1.5
-VITE_FIREBASE_AUTH_DOMAIN=STG.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=STG
+VITE_FIREBASE_API_KEY=...        # the web app of step 1.3
+VITE_FIREBASE_AUTH_DOMAIN=P.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=P
 VITE_FIREBASE_APP_ID=...
-VITE_API_BASE=STG_API/v1/futsal   # https, including /v1/futsal, no trailing slash
+VITE_API_BASE=API/v1/futsal   # https, including /v1/futsal, no trailing slash
 VITE_TELEGRAM_REAL=1
 VITE_TELEGRAM_BOT_NAME=<bot username from step 2, without @>
 ```
 
 Then `npm run build:real`. The guest build (`VITE_PHASE2` off) stays the production hosting build.
 
-### 7.3 Hosting for the staging site **[Costs]** (small) [devops]
+### 7.3 Hosting for the test site **[Costs]** (small) [devops]
 
-1. A Hosting site (or preview channel) in `STG` whose host is `STG_HOST`. The BotFather domain (step 2) must be exactly this host.
+1. A **separate Hosting site or a preview channel** of `P` whose host is `SITE_HOST` (never the existing sites' live channels). The BotFather domain (step 2) must be exactly this host.
 2. `firebase.json` for the real build needs three changes versus the current file (the current CSP is `default-src 'none'; ... connect-src 'self'`, which blocks the widget and the API). The owner reviews and accepts them (`docs/08` 13.5, 17.9 item 6):
    - SPA rewrite: `** -> /index.html` (the app has client routes such as `/teams/...`);
-   - `connect-src 'self' STG_API https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`;
+   - `connect-src 'self' API https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`;
    - `script-src 'self' https://telegram.org` and `frame-src https://oauth.telegram.org` for the pop-up widget script. The widget opens a pop-up window; whether the iframe fallback of the script needs more is checked in the browser console under this CSP, and only what the console reports is added.
-3. Keep this as a **separate staging config** (for example `firebase.staging.json` or a hosting target) so the production file does not change.
-4. `npx firebase deploy --only hosting --project STG` is a separate "go" in the chat (AGENTS.md: deploy is manual and asks first).
+3. Keep this as a **separate config** (for example `firebase.futsal-test.json` or a hosting target) so the file of the live guest site does not change.
+4. The Hosting deploy of the test site is a separate "go" in the chat (AGENTS.md: deploy is manual and asks first); the live guest site is not redeployed.
 
-### 7.4 First login and staging checks [owner + devops]
+### 7.4 First login and test checks [owner + devops]
 
-From a phone and a desktop browser on `https://STG_HOST`:
+From a phone and a desktop browser on `https://SITE_HOST`:
 
 1. Log in with Telegram (pop-up). Expect: signed in, the session shows the account, no Telegram id anywhere in the interface or in the answers.
-2. Create a team, an invitation, accept it from a second Telegram account (a second real account is needed; use a test account of the owner), save a tactic as a draft and shared, comment, remove the member.
+2. Create a team, an invitation, accept it from a second Telegram account (a second Telegram account is needed; use a test account of the owner, synthetic names only), save a tactic as a draft and shared, comment, remove the member.
 3. Run the list from `docs/08` 17.9 item 8: the console does not ask for a composite index; an open listener of a removed member is cut; a disabled account is refused (`futsal:admin disable`, then `enable`); a custom-token sign-in loads no iframe from `authDomain` (Network panel under the CSP above); the first answer of a one-member team and of an empty list arrives.
 4. Check logs: no error with the bot token, no id, no payload in any log line.
 5. Delete the team and confirm everything under it is gone (Firestore console, read only).
 
-Record every result, with what was not checked, in `docs/10-staging-notes.md` (that file belongs to the devops agent; this file only points to it).
+Record every result, with what was not checked, in the devops notes `docs/10-staging-notes.md` (the file belongs to the devops agent and is not edited from here). After all checks, re-run the regression baseline of step 1.6 (suites and the other apps' smoke checks) and note that nothing changed for `platform-api`.
 
 ## 8. Rollback
 
-- API: send traffic back to the previous revision (`gcloud run services update-traffic platform-api --region REGION --project STG --to-revisions <previous>=100`), or unset `FUTSAL_API_ENABLED` (every futsal route is 404 again and no CORS header is sent).
-- Rules: release the ruleset saved in step 3.2.
+- API: unset `FUTSAL_API_ENABLED` on `futsal-api` (every futsal route is 404 again and no CORS header is sent) or delete the service (`gcloud run services delete futsal-api --region REGION --project P`); `platform-api` was never touched.
+- Rules: release the ruleset saved in step 1.6 again (`npx firebase deploy --only firestore:rules` from a copy of that file). This also removes the futsal block; the futsal documents stay in Firestore and are inert.
+- Secret and IAM: delete the secret versions and remove the three role bindings of step 5.
 - Hosting: `firebase hosting:rollback` or the previous release in the console. It undoes neither Rules nor the API.
 - A person: `futsal:admin disable` (revokes refresh tokens; Rules refuse on the next request, the API within 30 s).
-- Data: team delete is hard and irreversible by design; staging data is synthetic or the owner's own test data.
+- Data: team delete is hard and irreversible by design. Test data is synthetic; after the round the owner deletes the test teams and the test accounts (`futsal:admin disable`, then delete the futsal collections' test documents through the Firebase console). Copies of that data remain in the project backups for up to 56 days (accepted risk, section decision above).
 
-## 9. Production (not part of this phase)
+## 9. Real users (not part of this round)
 
-Only after staging passes and the owner writes "go" for production, separately:
-PP-5 decided; OQ-D3 answered (backup or PITR); idempotency-key decision made (`docs/08` 17.9 item 10); a production bot and `futsal-bot-token` secret; the same sequence 3 to 7 on `vynogradskyi-platform` with the production ruleset diff showing only the futsal block, the `futsal` entries of `validAccess` and comments; production CORS origin; the production Hosting build. Photos and stickers (phase 4) additionally need OQ-9 and a Storage design.
+Only after the test round passes and the owner writes "go" separately: PP-5 decided; OQ-D3 answered (backup or point-in-time recovery); idempotency-key decision made (`docs/08` 17.9 item 10); a second, production bot with its own secret; the production site host and CORS origin; the production Hosting build; the test accounts and teams removed. Photos and stickers (phase 4) additionally need OQ-9 and a Storage design.
 
 ## 10. Costs summary (nothing here is switched on)
 
 | Item | Cost shape |
 |---|---|
-| Blaze billing on the staging project | pay as you go; a budget alert is set in step 1.6 |
+| The existing Blaze billing of `P` | pay as you go; check the budget alert (step 1.4) |
+| A new Cloud Run service `futsal-api` | per request, no min instances, scales to zero |
 | Cloud Run `platform-api` requests | every login, write, `/session` read and invitation poll (visible screens only); no min instances |
 | Firestore reads | the Rules gate reads up to four documents per client read; listeners read each changed document; lists read full documents |
 | Secret Manager | one secret, one version, a few accesses per cold start |
