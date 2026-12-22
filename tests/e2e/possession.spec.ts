@@ -93,6 +93,7 @@ test('keyboard: arrows carry the ball with its holder and release it from the ba
   await page.locator('[data-piece="s1-4"]').focus();
   await page.keyboard.press('Shift+ArrowUp');
   await expect.poll(() => apart(page, 'ball', 's1-4')).toBeCloseTo(touching, 0);
+  await settled(page, 's1-4'); // the app gives the player its focus back on the next frame; only then move on
   await page.locator('[data-piece="ball"]').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('[data-piece="ball"]')).toHaveAttribute('aria-label', 'Ball');
