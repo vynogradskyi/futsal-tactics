@@ -1364,3 +1364,19 @@ Scope: STORY-040..065 (login, teams, roles, invitations, library, comments, Admi
 | QA-D6 | Minor | AC-S064-4 | The same comment sent twice in a row is stored twice; docs/03 says duplicates are throttled | two identical comments |
 
 No Blocker or Critical defect: no cross-team, draft or Admin exposure, no Telegram id or opaque id leak, and no cascade residue was found; the guest board makes no backend request (phase 1 suite, AC-PERF-4). Counts of this pass: 17 new passing UI tests (34 runs on two browsers), 7 new passing API tests, 6 open-defect UI tests (12 skipped runs) and 2 open-defect API tests (expected failures).
+
+**Status after the fixes (developer, 22.12.2026).** All eight defects were handled the same day; the failing tests were turned into regression tests (`tests/e2e-p2/qa-open-defects.spec.ts`, `tests/backend/qaOpenDefects.test.ts`).
+
+| Id | Status | How |
+|---|---|---|
+| QA-D1 | Fixed | The tactic page makes the team of the tactic found the active one (chip, Team tactics and Save follow); a team the person is not in is still "not found" |
+| QA-D7 | Fixed (backend) | Leaving or being removed revokes the person's pending invitations in the same transaction (`revokeMembership`): the link is unavailable, its index entry is gone, it is not listed |
+| QA-D5 | Fixed | The Leave dialog says the drafts are deleted immediately and permanently and shared tactics stay as "Former member" (a team admin also reads that the links he made stop working); the Remove dialog says the same about the removed person |
+| QA-D2 | Fixed | `overflow-wrap: anywhere` and `min-width: 0` on pages, cards, list items and dialogs; no horizontal scroll at 360 px on Join, Teams, Profile (Chromium and WebKit) |
+| QA-D3 | Fixed | The Create team form ignores a second submit while the first is in flight (a ref, not only state) |
+| QA-D8 | Fixed | Create link and Revoke ignore a second press while one is in flight |
+| QA-D4 | Fixed | Escape, a press outside and Cancel in the edit dialog ask "Discard your changes?" (Keep editing / Discard changes) when anything changed; nothing changed closes at once |
+| QA-D6 | Decided, not fixed on the server | The comment form already ignores a second press (in flight) and clears the field on success, so a double press stores one comment (new e2e test). The server does not dedupe: two identical sentences sent as two requests are both stored; the API test `QA-D6` pins that and the reason. To confirm with the owner (rules.md, 22.12.2026 decisions) |
+
+Design review of the same day (screenshots, designer): all 8 findings and the minors were done, see `sdlc/rules.md`, "Developer decisions, phase 2 QA and design fixes". New tests: `tests/e2e-p2/qa-design.spec.ts` (header at 360 px, bottom sheet, invitation page for a guest, test marks, no-access page, order of members), the off-build test now also forbids the "Test build" tag.
+

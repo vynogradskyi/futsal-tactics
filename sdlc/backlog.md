@@ -754,6 +754,8 @@ Design: DS 8.14; [s-admin].
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S046-1 create and rename: name 3 to 40 characters with a counter, blank, short and over-length refused, a duplicate (any case) and a rename onto an existing name refused with one message (e2e); AC-S046-2 a non-Admin has no Admin entry and /admin shows "not found" (e2e); AC-S046-3 the console shows the banner "No access to tactics", names, team admins and member lists, no counts of content (e2e).
 
+QA fix evidence (developer, 22.12.2026): QA-D3 double press on Create team makes one team and no error (in-flight guard); regression test `QA-D3` in tests/e2e-p2/qa-open-defects.spec.ts; Join, Teams and Profile have no horizontal scroll with a 40-character name (QA-D2, same file).
+
 ### STORY-047 Appoint and remove team admin
 Req I12. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-046, STORY-049, STORY-050.
 AC (C-07):
@@ -781,6 +783,8 @@ Design: DS 8.10, 8.11.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S049-1 a team admin creates a single-use link (7 days left shown, Copy with "Copied" text, shown once, not listed again, not in storage); the Admin does not see player links; a player has no panel; AC-S049-3 Revoke ends it at once; AC-S049-4 a used and a revoked link give the same neutral page, byte-equal text, no team name (e2e). AC-S049-5 the exact 7-day boundary is a backend unit test (N36); the UI shows days left only (no clock hook in the fake build on purpose).
 
+QA fix evidence (developer, 22.12.2026): QA-D8 double press on Create link makes one link (in-flight guard); QA-D7 a team admin who leaves or is removed has his pending links revoked in the same transaction, the link is unavailable and not listed (tests/backend/qaOpenDefects.test.ts, passes as a normal test); guest on the join page has no header Log in and sees 'You're invited to join a team' and Open the board (tests/e2e-p2/qa-design.spec.ts).
+
 ### STORY-050 Join via invitation
 Req I5. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-049, STORY-040.
 AC: Given an open link, when the user logs in, then the account (if new, created only now, C-09) and the membership are created in one step and they join the team as Player; if already a member, a notice is shown; above the cap of 5 teams, joining is refused with a message.
@@ -801,12 +805,16 @@ AC (C-28): Given leave or remove, then membership access ends within 5 s includi
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S052-1 a team admin removes a player after a named confirmation (Cancel keeps him), a player leaves after a confirmation; both end in the no-team state; the removed person opening the team address gets "not found"; the live loss within one tick is the unit test N9; AC-S052-3 the only team admin cannot leave (e2e).
 
+QA fix evidence (developer, 22.12.2026): QA-D5 the Leave and Remove dialogs say drafts are deleted immediately and permanently and shared tactics stay as 'Former member' (e2e QA-D5); QA-D7 in STORY-049. Still open: the roster-entry list in the leave dialog.
+
 ### STORY-053 Team switcher
 Req I8. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the library lists that read the active team (slice 7). Depends STORY-050.
 AC: Given several teams (cap 5), then a switcher in the shell selects the active team; the choice persists; the library shows only that team.
 Design: DS 8.9.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S053-1 the chip shows only for two or more teams, the sheet lists the teams with the role in words and "N of 5 teams", the choice is kept per account across reload and re-login (`useActiveTeam`, `activeTeamStore`); AC-S053-3 an Admin who is also in teams gets the Admin console as one more entry (e2e).
+
+QA fix evidence (developer, 22.12.2026): QA-D1 opening a tactic of another own team by its address makes that team active, so the chip, Team tactics and Save follow (e2e QA-D1).
 
 ### STORY-054 No-team state
 Req I9, D2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login). Depends STORY-040.
@@ -874,6 +882,8 @@ AC: Given my tactic, then I can rename, switch Draft/Shared, edit title/descript
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S061-1 the author renames, switches Draft or Shared and edits step titles and descriptions; AC-S061-2 Shared to Draft hides it for members at once; AC-S061-3 delete asks first and the link is then 'not found'; AC-S061-4 a team admin deletes a former member's tactic (labelled 'Former member'), never edits it, and has no Delete on an active member's; AC-S061-5 a version conflict is a message. Review fix: a title emptied in the dialog shows a hint that an empty title shows the generated one (a saved step always has a caption, sdlc/rules.md); characters the backend refuses are named before the call. AC-S061-6 (warn on leaving unsaved edits) is not built: the edit dialog saves or closes.
 
+QA fix evidence (developer, 22.12.2026): QA-D4 / AC-S061-6 Escape, scrim or Cancel with changed text asks 'Discard your changes?' (Keep editing / Discard changes); unchanged closes at once (e2e QA-D4).
+
 ### STORY-062 Search and tags (v1)
 Req G. Phase v1. PM P3. Status Partly implemented locally, gated by PP-3; missing: entering tags (the Save dialog has no tag field) and tag chips; the search by name and tag over the visible list exists (browser side). Phase v1 (developer, 22.12.2026). Depends STORY-059.
 AC: Given tags and a search field, then the team list filters by name and tag; results never include drafts of others.
@@ -898,6 +908,8 @@ AC: Given a shared tactic, then members add a plain-text comment (up to 500 char
 Design: DS 8.5.
 
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers and the Firestore emulator; synthetic data): AC-S064-1 members add plain-text comments (1 to 500 characters, counter, send off over the limit, markup and links stay inert text), flat list oldest first with display name (or "Former member"), time and a "tactic author" mark, one thread for the whole tactic (no field among the steps); AC-S064-2 a draft has no section and makes no comment request, an Admin without a role gets the no-access page and no thread or count; AC-S064-4 the server limit (20 a minute by default, mechanism only) shows "You are commenting too fast" and keeps the text; AC-S064-5 quota, other team, deleted tactic, team in `deleting` refused (backend suites); AC-S064-6 the newest 50 are shown with "Show earlier comments" (quota is 200 per tactic here). Empty, loading, error with retry, offline and "no longer available" states; labelled field, status region on add, focus returns to the thread heading after a delete. Tests: tests/e2e-p2/comments.spec.ts (Chromium and WebKit), tests/unit/teams/commentView.test.ts, tests/rules/negative.emu.test.ts (the list query with orderBy), backend suite comments.suite.ts. Not built: Share, "log in to comment" for guests (a guest cannot reach a tactic), edit (STORY-066, v1).
+
+QA fix evidence (developer, 22.12.2026): QA-D6 a double press on Send stores one comment and clears the field (e2e QA-D6); no server dedupe by decision (API test QA-D6, rules.md 22.12.2026, to confirm).
 
 ### STORY-065 Delete comments
 Req F3, OQ-R7, OQ-R7b. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-064.
