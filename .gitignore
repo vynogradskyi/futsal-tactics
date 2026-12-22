@@ -16,3 +16,6 @@ node_modules/
 *.tsbuildinfo
 # private local material (kit convention)
 /Data/
+
+# generated Firebase Hosting root (tools/build-public.mjs)
+/public/

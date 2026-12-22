@@ -24,7 +24,7 @@ Language: English. Written 2026-12-21 by devops from `docs/07-deploy-plan.md`, `
 |---|---|---|---|
 | Local | `public/` built from the allow-list; no local server defined (`firebase emulators:start --only hosting` is a candidate, **to confirm**) | none | works |
 | Preview channel `preview` | temporary Hosting channel, does not touch `live`, allowed on Spark | `https://<FIREBASE_PROJECT_ID>--preview-<hash>.web.app` (the exact URL is printed by the deploy command; hash not recorded here because it contains the project id) | deployed 2026-12-21, EXPIRES 2026-12-28 (`--expires 7d`); the owner opened it, the Firebase Auth "authorized domains" warning appeared (see notes for the real app) |
-| Live | `live` channel of the default site | `https://<FIREBASE_PROJECT_ID>.web.app`, then the custom domain | NOT deployed yet |
+| Live | `live` channel of the default site | `https://<FIREBASE_PROJECT_ID>.web.app`, then the custom domain | 2026-12-22: the real app (phase 1 board) deployed by hand, see "Release 2026-12-22" |
 | Emulators | Hosting emulator; Auth/Firestore emulators come with phase 2 in the `platform` repo | localhost | later, not set up |
 
 Preview channel deploys, live deploys, DNS changes and `.firebaserc` each need the owner's "go" in the chat. Report the status of local, preview and live separately.
@@ -101,6 +101,14 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Preview channels, `hosting:clone` and rollbacks cost nothing on Spark. GitHub Actions minutes are the owner's reason for no CI before 1 January 2027.
 - Anything that could raise the bill or change a plan (Blaze, Cloud Run/Functions, Secret Manager, extra Hosting sites beyond quota, CI minutes, Storage) is reported to the owner first and needs confirmation before it is started.
 
+## Release 2026-12-22: the real app
+
+- Deployed by hand on the owner's explicit request: `npm run build && node tools/build-public.mjs`, then `firebase deploy --only hosting --project "$FIREBASE_PROJECT_ID"`. Hosting only; nothing that costs money.
+- `public/` is now generated and git-ignored: `dist/` (app, service worker `sw.js`, `version.json`, hashed `assets/`) + `404.html` and `robots.txt` (still Disallow all and noindex headers, OQ-11 open) + `/prototype/` and `/probe/` (kept, own looser CSP). The old hand-written landing page is gone (the app is at `/`).
+- `firebase.json` headers: app CSP `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; manifest-src 'self'` (no inline script); `no-cache` everywhere except `/assets/**` (`public, max-age=31536000, immutable`); `/prototype/**` and `/probe/**` keep the static-page CSP. No rewrites.
+- Verified before deploy: the Hosting emulator on a loopback port served `public/` with the real `firebase.json`; the e2e suite (88 tests, chromium and webkit: GIF export, offline reload through the service worker, update flow, zero foreign requests, no console errors) passed against it.
+- Rollback: Firebase console, Hosting, Release history, "Rollback" on the previous release; or redeploy the previous commit (`git checkout <sha>`, build, deploy). Rollbacks are free on Spark.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
@@ -111,7 +119,7 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 
 ## Notes for the future real app (phase 1 app and later)
 
-- The current `firebase.json` suits only the static prototype and probe. Revisit before the app ships: CSP (`default-src 'none'`, `connect-src 'none'` and `'unsafe-inline'` are for static pages only; do not copy them into the app), `connect-src 'self'` at least for `version.json` and the service worker, then the platform API origin and Google APIs for phase 2 (the precedent used `https://*.googleapis.com` and the `platform-api` Cloud Run host; ship report-only first), and `frame-src https://oauth.telegram.org` plus `script-src https://telegram.org` if the Telegram widget is used (PP-6), and a `Cross-Origin-Opener-Policy: same-origin-allow-popups` for popup login.
+- (Done 2026-12-22 for the phase 1 app, see "Release 2026-12-22".) For phase 2 revisit CSP (`default-src 'none'`, `connect-src 'none'` and `'unsafe-inline'` are for static pages only; do not copy them into the app), `connect-src 'self'` at least for `version.json` and the service worker, then the platform API origin and Google APIs for phase 2 (the precedent used `https://*.googleapis.com` and the `platform-api` Cloud Run host; ship report-only first), and `frame-src https://oauth.telegram.org` plus `script-src https://telegram.org` if the Telegram widget is used (PP-6), and a `Cross-Origin-Opener-Policy: same-origin-allow-popups` for popup login.
 - Service worker: `Cache-Control: no-cache` for `sw.js`, `index.html` and `version.json`; long-lived `public, max-age=31536000, immutable` only for hashed `/assets/**`; the worker needs `worker-src 'self'`. Add an SPA rewrite to `index.html` only for the real app routes, and keep a real 404 for static paths.
 - `tools/build-public.mjs` allow-list will include the Vite output (`dist`); the "unexpected file" checks stay.
 - Telegram BotFather `/setdomain` allows one domain per bot: the production bot uses `futsal-tactics.vynogradskyi.com`; staging bots use the `web.app` address. Do not bind a test bot to the production domain by accident. The login widget needs the domain live over HTTPS first.
