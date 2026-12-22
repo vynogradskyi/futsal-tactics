@@ -746,49 +746,65 @@ Req I13. Phase 2. PM P1. Status Backlog. Depends STORY-040.
 AC: Given a documented hand-run step, then one account becomes Admin without any UI; to be revisited before production (owner note).
 
 ### STORY-046 Admin: create and rename team
-Req I1. Phase 2. PM P1. Status Backlog. Depends STORY-045.
+Req I1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-045.
 AC: Given the Admin screen, then the Admin creates a team with a unique name (3-40 chars) and renames it; non-Admins get no access and the screen is not offered (QA?).
 Design: DS 8.14; [s-admin].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S046-1 create and rename: name 3 to 40 characters with a counter, blank, short and over-length refused, a duplicate (any case) and a rename onto an existing name refused with one message (e2e); AC-S046-2 a non-Admin has no Admin entry and /admin shows "not found" (e2e); AC-S046-3 the console shows the banner "No access to tactics", names, team admins and member lists, no counts of content (e2e).
+
 ### STORY-047 Appoint and remove team admin
-Req I12. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-049, STORY-050.
+Req I12. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-046, STORY-049, STORY-050.
 AC (C-07):
 - Given a team, then the Admin creates a single-use, 7-day, revocable team-admin invitation link (same mechanism as STORY-049, role team admin), because the Admin does not know people's Telegram IDs.
 - Given a team with members, then the Admin can also promote an existing member to team admin through a separate PROMOTE call (N-08: accepting a link as an existing member is a no-op and never promotes); several team admins are allowed.
 - Given an Admin who is also a Player of the team, then he MAY promote himself (decision 21); the promotion is audited (who, team, when), visible to the team's team admins.
 - Removing or demoting the last team admin is refused (STORY-056).
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S047-1 the Admin creates a team-admin link in the console (shown once, Copy, open links with expiry, Revoke) and a new person joins as team admin; the Admin can promote a member; AC-S047-3 a team admin sees no promote, demote or team-admin-link control; AC-S055-5 the creator opening his own team-admin link gets the neutral page; self-promotion by an Admin who is a player: see STORY-055 (e2e). Backend rules and N48 are slice 3/4.
+
 ### STORY-048 Delete team (hard)
-Req I3. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-080.
+Req I3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the cleanup of roster, photos and stickers (phase 3, STORY-080). Depends STORY-046, STORY-080.
 AC: Given delete, then the Admin must type the team name; deletion is irreversible and removes tactics, comments, invitations and (phase 3) roster, photos and stickers immediately.
 Design: [delete team modal].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S048-1 the dialog shows the team name to type, the irreversibility warning and no digits or counts; Delete permanently stays disabled until the exact name (case-sensitive, trimmed) is typed; Cancel keeps the team (e2e); AC-S048-3 after deletion the team is gone from the console and an unused link of it gives the neutral page; its members are in the no-team state (e2e). Cascade itself: slice 3/4 tests.
+
 ### STORY-049 Invitation links
-Req I3, I4. Phase 2. PM P1. Status Backlog. Depends STORY-046, STORY-040.
+Req I3, I4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-046, STORY-040.
 As a team admin I want to invite a player by a link.
 AC (C-07, C-08):
 - Given create invitation, then a single-use link valid 7 days appears; the team admin sees pending invitations and can revoke one; no reusable link, no pre-adding by name or username.
 - Given a used, expired (including exactly at the expiry instant), revoked, malformed, unknown or deleted-team link, then ONE neutral "not available" page with the same response is shown; no team name, no hint which case it was.
 Design: DS 8.10, 8.11.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S049-1 a team admin creates a single-use link (7 days left shown, Copy with "Copied" text, shown once, not listed again, not in storage); the Admin does not see player links; a player has no panel; AC-S049-3 Revoke ends it at once; AC-S049-4 a used and a revoked link give the same neutral page, byte-equal text, no team name (e2e). AC-S049-5 the exact 7-day boundary is a backend unit test (N36); the UI shows days left only (no clock hook in the fake build on purpose).
+
 ### STORY-050 Join via invitation
-Req I5. Phase 2. PM P1. Status Backlog. Depends STORY-049, STORY-040.
+Req I5. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-049, STORY-040.
 AC: Given an open link, when the user logs in, then the account (if new, created only now, C-09) and the membership are created in one step and they join the team as Player; if already a member, a notice is shown; above the cap of 5 teams, joining is refused with a message.
 Design: DS 8.10.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S050-1 a link shows the team name, a guest logs in, then joins and lands on the team; AC-S050-4 a member opening a link of his own team is told "You're already in ...", nothing changes and the link is not used up (a stranger still joins with it); AC-S050-5 at 5 teams the sixth join shows the cap message with a Your teams button and the link is not used up; AC-S050-6 a person who left joins again only with a new link (e2e). AC-S050-2 (race) is a backend transaction test; AC-S050-7 (in-app browser) is a device check for QA.
+
 ### STORY-051 Team screen and member list
-Req I6. Phase 2. PM P2. Status Backlog. Depends STORY-050.
+Req I6. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-050.
 AC: Given a member, then they see team name and members; team admins also see invitations and actions; the Admin sees names and member lists only. No Telegram ID, username or numeric ID is shown to anyone (STORY-123).
 Design: DS 8.11; [s-teams].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S051-1 team name, a role pill with one sentence, members by display name and role word, "(you)"; AC-S051-2 a team admin also sees the invitation panel, remove buttons and the promotion history, a player a read-only view with a lock line; the Admin sees names and lists only in the console; AC-ID-* no Telegram id, username or opaque id in any text or attribute of the team, profile, console and switcher pages (e2e scan).
+
 ### STORY-052 Leave team and remove player
-Req I7. Phase 2. PM P2. Status Backlog. Depends STORY-050, STORY-080.
+Req I7. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the roster-entry list in the leave dialog and "also delete my shared tactics" (need tactics and roster, slice 7 and phase 3). Depends STORY-050, STORY-080.
 AC (C-28): Given leave or remove, then membership access ends within 5 s including open listeners; disabling an account takes effect within 30 s (API cache); personal data per STORY-080/081; the last team admin cannot leave without a successor. Devops aligns docs/04 to the two numbers.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S052-1 a team admin removes a player after a named confirmation (Cancel keeps him), a player leaves after a confirmation; both end in the no-team state; the removed person opening the team address gets "not found"; the live loss within one tick is the unit test N9; AC-S052-3 the only team admin cannot leave (e2e).
+
 ### STORY-053 Team switcher
-Req I8. Phase 2. PM P1. Status Backlog. Depends STORY-050.
+Req I8. Phase 2. PM P1. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram); missing: the library lists that read the active team (slice 7). Depends STORY-050.
 AC: Given several teams (cap 5), then a switcher in the shell selects the active team; the choice persists; the library shows only that team.
 Design: DS 8.9.
+
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S053-1 the chip shows only for two or more teams, the sheet lists the teams with the role in words and "N of 5 teams", the choice is kept per account across reload and re-login (`useActiveTeam`, `activeTeamStore`); AC-S053-3 an Admin who is also in teams gets the Admin console as one more entry (e2e).
 
 ### STORY-054 No-team state
 Req I9, D2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login). Depends STORY-040.
@@ -800,15 +816,19 @@ Design: DS 8.12.
 Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S054-2 a stranger (no account, no invitation) gets `invitation_required`, the friendly screen ("You are not invited yet", "Nothing was saved: no account was created for you.", Back), no session or token, and the guest board stays usable (e2e); AC-S054-4 the backend store is byte-equal before and after the refusal (unit test, the backend rate-limit part is slice 3), repeated refusals create nothing; AC-S054-1 a former member lands on the no-team page ("You're not in a team yet", "Ask a team admin to invite you", no Create a team) and the board works as for a guest. An Admin who is no member sees the Admin area, not the no-team text. Save to a team being unavailable is checked when Save exists (slice 7).
 
 ### STORY-055 Admin sees no team content (blindness)
-Req I14. Phase 2. PM P0. Status Backlog. Depends STORY-090.
+Req I14. Phase 2. PM P0. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-090.
 AC:
 - Given an Admin without membership, then any attempt to read tactics, drafts, comments, roster, photos or counts is denied by the rules and the UI shows a "no access" modal; covered by isolation tests (STORY-090).
 - Admin self-appointment (Decided = default, decision 20, OQ-D5): given a team-admin invitation, then its creator cannot accept it (the server refuses `usedBy` = creator). Given an Admin who is appointed team admin through ANOTHER person's link, or who is a Player of the team and promotes HIMSELF (decision 21), then he reads that team's tactics by design as a team admin: Admin blindness can be bypassed on purpose. The promotion is audited (who, team, when; visible to the team's team admins), the member list shows him, and the privacy notice (STORY-079) and the roles table state it.
 Design: [no access for Admin modal].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S055-1/4 an Admin who is no member opening a team address gets the "No access to team tactics" modal (Open Admin, Back to board), no member list or content is drawn, also for an unknown id; AC-S055-9 an Admin who is a player confirms a notice and promotes himself, the team admin sees one history row "... made themselves team admin", a player does not see the history, another team stays closed to him; AC-S046-3 the console never shows content. Emulator isolation tests (slice 4) pass with this slice.
+
 ### STORY-056 Last team admin guard
-Req I2. Phase 2. PM P2. Status Backlog. Depends STORY-047.
+Req I2. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-1 (real login), PP-3 (write path), PP-6 (Telegram). Depends STORY-047.
 AC (C-27): Given one team admin, then demoting, removing or leaving is refused with an explanation for everyone, including the Admin (an Admin who wants an empty team deletes it, STORY-048); two simultaneous removals of two team admins leave at least one.
+
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S056-1 the last team admin: Leave and Make-player are aria-disabled and the refusal text is written next to them for everyone (team screen and console); a server refusal gets the same text; with a second team admin the control is on again (e2e). The concurrent-removal race is a backend transaction test.
 
 ---
 
@@ -1142,6 +1162,8 @@ Design: DS 9.
 Result of implementation and verification (developer, 21.12.2026, branch `feat/phase-1-board`):
 - Phase 1 scope (no login, no backend). Loading: a static "Loading the board…" in the HTML until the app starts (and a no-JavaScript message), out of the flow so it causes no layout shift; the board itself needs no network. Empty: a recording without steps says "No steps yet. Move a piece to record the first step." (one sentence, the next action). Error: an error boundary shows "Something went wrong", that the board and recording are kept on this device, a Reload button and a two-step "Start with a fresh board" (a second press, "Delete and start fresh", with the warning), with an icon and text, never red alone. Offline: a small chip in the header, "Offline. The board still works.", shown only while the browser is offline (DS 9.2); the board, recording, playback and GIF keep working (offline after first load is STORY-088). Storage blocked or full: the toast of STORY-011 and STORY-120. GIF failure and too-big: the existing dialog states with Try again.
 - Tests: e2e `shell-states.spec.ts` AC-S102-1 (loading placeholder, empty, offline chip online and offline, blocked storage); unit `shell.test.ts` (the boundary switches to its fallback; the fallback markup says what happened, what is kept and what to do). The boundary is not triggered end to end because that would need a test-only crash path. List screens (My tactics, Team gallery) and their loading, empty and error states come with phase 2.
+
+Phase 2 slice 6 (developer, 22.12.2026, fake backend): the team screen, the Admin console, the Teams page and the join page have loading ("Loading ..." lines), empty (no teams, no invitations, no members), error (a sentence and a next step) and offline states (a banner under the header, write buttons off, `tests/e2e-p2/teams.spec.ts` and `admin.spec.ts`, AC-S102-1). The library lists (My tactics, Team gallery) are slice 7.
 
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
 - Pass: AC-S102-1 for phase 1: loading placeholder, empty state with the next action, offline chip online and offline, blocked and full storage (NEW: storage that throws on READ gives the default board; hostile but well-typed stored values and 100,000-character names never reach the error screen). The error screen is covered by unit tests only (a crash path would be a test hook). No defects. List screens come with phase 2. Done.

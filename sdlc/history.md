@@ -79,3 +79,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 feat: phase 2 slice 4: Firestore rules, FirestoreStore, emulator tests (STORY-090)
 2026-12-22 fix: phase 2 review fixes, 10 defects in backend and core/teams (STORY-090, 093)
 2026-12-22 feat: phase 2 slice 5: account gate, fake adapters, login, profile (STORY-040..043)
+2026-12-22 feat: phase 2 slice 6: Admin console, team screen, join, team switcher, no-access modal (STORY-046..056)

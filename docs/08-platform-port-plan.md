@@ -151,7 +151,8 @@ All items open; each is the owner's decision, not the developer's.
 - Slice 3 (done): endpoint handlers behind the route table (`backend/src/handlers/*`, `registry.ts`), the HTTP router (`http.ts`), the rate limiter, the sanitiser, the fake session tokens, the delete cascade and the anonymising pass. Tests: `tests/backend/api.test.ts` (suites in `tests/backend/api/*.suite.ts`, each takes a `StoreFactory`, so slice 4 re-runs them over `FirestoreStore` with one more test file). N-test map: section 12.
 - Slice 4 (done): real rules (`backend/firestore.rules`), `FirestoreStore` (`backend/src/store/firestore.ts`, demo project and loopback only), emulator tests: `tests/backend/firestoreStore.emu.test.ts` (the shared Store suite), `tests/backend/api.emu.test.ts` (the slice 3 API suites over Firestore), `tests/rules/matrix.emu.test.ts` (isolation matrix generated from `can()`), `tests/rules/negative.emu.test.ts` (N1 to N16, N41, N42, N43, N44, N46, all writes denied), `tests/rules/live.emu.test.ts` (revocation, `deleting`, disabled account over time). World builder: `tests/rules/world.ts` (the real handlers over `FirestoreStore`). Rules notes: section 12a.
 - Slice 5 (done): client infrastructure, fake adapters over the real handlers, the account gate, the composition root, routing, login, session, profile, pending intent, `playwright.phase2.config.ts` and `tests/e2e-p2/`. Details: section 13.
-- Slices 6 to 8: teams UI, library, comments.
+- Slice 6 (done): teams UI: Admin console, team screen, join page, team switcher, no-access modal, with `tests/e2e-p2/admin.spec.ts` and `teams.spec.ts`. Details: section 14.
+- Slices 7 and 8: library, comments.
 - Slice 9: real Firebase adapters (dynamic imports, mocked in unit tests), the disabled Telegram widget.
 
 ## 12. N-test mapping (docs/04 6.7 and docs/03 to the files that check them)
@@ -207,7 +208,7 @@ Fake adapters (`src/adapters/fake/`): the REAL handlers (`backend/src`, router `
 
 ### 13.3 Routing and screens
 
-`wouter` 3.13.0 (exact) lives only in the account chunk. `/` and `/login` show the guest board (login is a dialog over it); `/join`, `/teams`, `/teams/:id`, `/profile`, `/admin` are full pages with a way back to the board, one `h1` that takes the focus, and the account menu. `/teams/:id` and `/admin` are placeholders for slices 6 to 8 (they list real data from the ports). A protected page opened as a guest writes a pending intent and shows the login dialog; after login the person returns to that page. Login with no team (and not Admin) lands on the no-team page (STORY-054).
+`wouter` 3.13.0 (exact) lives only in the account chunk. `/` and `/login` show the guest board (login is a dialog over it); `/join`, `/teams`, `/teams/:id`, `/profile`, `/admin` are full pages with a way back to the board, one `h1` that takes the focus, and the account menu. `/teams/:id` and `/admin` are the screens of slice 6 (section 14); the tactic pages come in slice 7. A protected page opened as a guest writes a pending intent and shows the login dialog; after login the person returns to that page. Login with no team (and not Admin) lands on the no-team page (STORY-054).
 
 ### 13.4 Pending intent, token and session
 
@@ -222,3 +223,26 @@ Fake adapters (`src/adapters/fake/`): the REAL handlers (`backend/src`, router `
 ### 13.6 Not built in slice 5 (on purpose)
 
 Session expiry banner (AC-S042-2 second half: needs the platform's token refresh behaviour, PP-1); logout in one tab ending the others (AC-S042-4: the fake token is per tab; the real adapters share the Firebase session); the 2-minute Telegram timeout and Cancel while waiting (the local test login answers at once; the real widget is PP-6); avatar upload; account deletion (STORY-080); the real Telegram widget is written and unit-tested for its parameters but off.
+
+## 14. Teams, roles, invitations UI (slice 6)
+
+### 14.1 Screens and who sees what
+
+| Route | Who | What |
+|---|---|---|
+| `/admin` | the platform Admin; anyone else gets "not found" and no menu entry | banner "No access to tactics"; create team (3 to 40 characters, counter, unique); per team: name, member count, team admins (or the warning "No team admin yet"), Members (expands: names, role words, Make team admin / Make player, "Make myself team admin" with a notice), team-admin invitation links (create, fresh link once with Copy, open links with expiry and Revoke), Rename, Delete (type the name; warning; no counts) |
+| `/teams` | any signed-in person | my teams; the no-team state (former member or left: "Ask a team admin to invite you", no Create a team); for an Admin with no team: "Open Admin" |
+| `/teams/:id` | members of the team | team name, "You: Team admin / Player", sentence; members by display name and role word; team admin: player invitation panel, Remove (named confirmation), promotion history; everyone: Leave (named confirmation; the only team admin sees why it is off) |
+| `/teams/:id` as an Admin who is no member | the Admin | the "No access to team tactics" modal (also for an unknown id); nothing of the team is drawn |
+| `/join#<token>` | anyone | neutral check (team name or the one "not available" page), login if needed, Join; "already in", cap of 5 and retry states |
+| top bar chip | a person in 2 or more teams | active team, sheet with roles in words, remembered per account |
+
+Data comes only through the ports (`watchTeams`, `watchMembers`, `watchInvitations`, `listAudit`, the writes of `TeamsApi`); no port method was added in this slice and no backend change was needed. `useMyTeams` / `useActiveTeam` (`src/phase2/data.ts`) are the hooks slice 7 reuses.
+
+### 14.2 Tests
+
+`tests/e2e-p2/admin.spec.ts` (AC-S046-1..3, S047-1/3, S048-1/3, S055-1/4/5/9, S056-1, S084-1, S102-1) and `teams.spec.ts` (AC-S049-1/3/4/6, S050-1/4/5, S051-1/2, S052-1/3, S053-1/3, S056-1, S084-1, S102-1), Chromium and WebKit, with the persona fixtures of slice 5. They include: no Telegram id, username or opaque id anywhere in the text or attributes of the screens; a keyboard-only path; 44 px scans; focus trap and focus return; offline. Unit: `tests/unit/phase2/activeTeam.test.ts`. Covered in the backend, not through the UI: the exact expiry instant (N36), the single-use race (N35), concurrent removal of two team admins.
+
+### 14.3 What is not here
+
+The library and Save (slice 7), comments (slice 8), real adapters (slice 9), "Open an invitation" by pasting a link, Undo for Revoke, the leave dialog's roster list and "also delete my shared tactics", the privacy notice (STORY-079). Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 6".
