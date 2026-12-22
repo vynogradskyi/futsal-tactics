@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectNoIds, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test } from './fixtures';
+import { expect, expectNoIds, expectNoTeamChip, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test } from './fixtures';
 
 const FALCONS = 'Synthetic Falcons';
 
@@ -111,7 +111,7 @@ test('AC-S050-5 at 5 teams the sixth join is refused with a clear message and th
   await menuGo(page, 'Admin');
   const links: string[] = [];
   for (const name of ['Cap One', 'Cap Two', 'Cap Three', 'Cap Four', 'Cap Five']) {
-    await page.getByTestId('team-name-input').first().fill(name);
+    await page.getByTestId('create-name-input').fill(name);
     await page.getByTestId('create-team-submit').click();
     await page.getByRole('button', { name: `Manage ${name}` }).click();
     const card = page.locator(`[data-team-name="${name}"]`);
@@ -208,11 +208,11 @@ test('AC-S056-1 AC-S052-3 the only team admin cannot leave: the button is off an
 test('AC-S053-1 the team switcher shows only for two or more teams, remembers the choice per account, and says the role in words', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachB');
-  await expect(page.getByTestId('team-chip')).toHaveCount(0);
+  await expectNoTeamChip(page);
   const link = await newPlayerLink(page, 'Synthetic Owls');
   await logout(page);
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('team-chip')).toHaveCount(0);
+  await expectNoTeamChip(page);
   await logout(page);
   await openLinkAs(page, link, 'playerA1');
   await page.getByTestId('join-accept').click();

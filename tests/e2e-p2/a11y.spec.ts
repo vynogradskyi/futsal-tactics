@@ -88,7 +88,10 @@ test('AC-S084-1 a full page has one h1 that takes the focus, a main landmark and
 test('AC-S084-1 a failed or refused login is announced in a status region and the dialog stays usable', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'stranger');
-  await expect(page.getByTestId('not-invited')).toBeFocused({ timeout: 100 }).catch(() => undefined);
-  await expect(page.getByRole('dialog', { name: /not invited/i })).toBeVisible();
+  // The refusal is a modal dialog that names the problem; focus is inside it (on its one button), never left behind it.
+  const refusal = page.getByRole('dialog', { name: /not invited/i });
+  await expect(refusal).toBeVisible();
+  await expect(refusal).toHaveAttribute('aria-modal', 'true');
+  await expect(refusal.getByTestId('refusal-back')).toBeFocused();
   await expect(page.getByTestId('refusal-back')).toBeFocused();
 });

@@ -60,15 +60,15 @@ export function AdminPage({ session }: { readonly session: Session }) {
 }
 
 /** A name field with a counter, checked the way the server checks it (3 to 40 characters after trimming); a duplicate is the server's answer. */
-function NameField({ value, onChange, label, help }: { readonly value: string; readonly onChange: (v: string) => void; readonly label: string; readonly help: string }) {
+function NameField({ value, onChange, label, help, kind }: { readonly kind: 'create' | 'rename'; readonly value: string; readonly onChange: (v: string) => void; readonly label: string; readonly help: string }) {
   const ids = { f: useId(), h: useId() };
   const used = codePoints(cleanLine(value));
   return (
     <div className="p2-field">
       <label htmlFor={ids.f}>{label}</label>
-      <input id={ids.f} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={ids.h} autoComplete="off" maxLength={teamsConfig.teamNameMax * 2} data-testid="team-name-input" />
+      <input id={ids.f} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={ids.h} autoComplete="off" maxLength={teamsConfig.teamNameMax * 2} data-testid={`${kind}-name-input`} />
       <small id={ids.h}>
-        {help} <span data-testid="team-name-counter">{tp('admin.create.counter', { used, max: teamsConfig.teamNameMax })}</span>
+        {help} <span data-testid={`${kind}-name-counter`}>{tp('admin.create.counter', { used, max: teamsConfig.teamNameMax })}</span>
       </small>
     </div>
   );
@@ -102,7 +102,7 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
       }}
     >
       <h2 id={head}>{tp('admin.create.title')}</h2>
-      <NameField value={name} onChange={(v) => (setName(v), setError(''))} label={tp('admin.create.name')} help={tp('admin.create.help')} />
+      <NameField kind="create" value={name} onChange={(v) => (setName(v), setError(''))} label={tp('admin.create.name')} help={tp('admin.create.help')} />
       <p role="alert" data-testid="create-team-error">{error}</p>
       <button type="submit" className="btn primary" disabled={!valid || busy || !online} data-testid="create-team-submit">{tp('admin.create.submit')}</button>
     </form>
@@ -137,7 +137,7 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
           {open ? '▾' : '▸'} {tp('admin.members.title')}
         </button>
         <button type="button" className="btn" aria-label={tp('admin.team.rename', { name: team.name })} disabled={closing || !online} onClick={() => setRenaming(true)} data-testid="team-rename">{tp('admin.team.renameShort')}</button>
-        <button type="button" className="btn danger" aria-label={tp('admin.team.delete', { name: team.name })} disabled={!online} onClick={() => setDeleting(true)} data-testid="team-delete">{tp('admin.delete.short')}</button>
+        <button type="button" className="btn danger" aria-label={tp('admin.team.delete', { name: team.name })} disabled={closing || !online} onClick={() => setDeleting(true)} data-testid="team-delete">{tp('admin.delete.short')}</button>
       </div>
       <div id={panel} hidden={!open}>
         {open ? <TeamPanel team={team} session={session} online={online} onNote={onNote} /> : null}
@@ -185,7 +185,7 @@ function RenameDialog({ team, onClose, onRename }: { readonly team: Team; readon
         return e;
       }}
     >
-      <NameField value={name} onChange={setName} label={tp('admin.create.name')} help={tp('admin.create.help')} />
+      <NameField kind="rename" value={name} onChange={setName} label={tp('admin.create.name')} help={tp('admin.create.help')} />
     </ConfirmDialog>
   );
 }

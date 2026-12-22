@@ -16,7 +16,9 @@ export function TeamSwitcher({ session }: { readonly session: Session }) {
   const { teams, active, setActive } = useActiveTeam(session);
   const [open, setOpen] = useState(false);
   const titleId = useId();
-  if (!teams || teams.length < 2 || !active) return null;
+  if (!teams) return null;
+  // Teams are loaded but there is nothing to switch: an invisible marker says "settled", so a test (or a script) can tell "no chip" from "not loaded yet".
+  if (teams.length < 2 || !active) return <span hidden data-testid="teams-settled" />;
   const roleWord = (t: (typeof teams)[number]): string => (roleIn(session, t) === 'teamAdmin' ? tp('role.teamAdmin') : tp('role.player'));
   return (
     <>

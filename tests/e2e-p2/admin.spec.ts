@@ -9,7 +9,7 @@ async function asAdmin(page: Page): Promise<void> {
 }
 
 async function createTeam(page: Page, name: string): Promise<void> {
-  await page.getByTestId('team-name-input').first().fill(name);
+  await page.getByTestId('create-name-input').fill(name);
   await page.getByTestId('create-team-submit').click();
 }
 
@@ -17,11 +17,11 @@ test('AC-S046-1 the Admin creates a team; blank, short and duplicate names are r
   await asAdmin(page);
   const submit = page.getByTestId('create-team-submit');
   await expect(submit).toBeDisabled();
-  await page.getByTestId('team-name-input').first().fill('ab');
+  await page.getByTestId('create-name-input').fill('ab');
   await expect(submit).toBeDisabled();
-  await expect(page.getByTestId('team-name-counter').first()).toHaveText('2/40');
-  await page.getByTestId('team-name-input').first().fill('  Lion   Cubs  ');
-  await expect(page.getByTestId('team-name-counter').first()).toHaveText('9/40');
+  await expect(page.getByTestId('create-name-counter')).toHaveText('2/40');
+  await page.getByTestId('create-name-input').fill('  Lion   Cubs  ');
+  await expect(page.getByTestId('create-name-counter')).toHaveText('9/40');
   await submit.click();
   await expect(page.getByTestId('admin-note')).toHaveText('Team Lion Cubs was created.');
   await expect(page.locator('[data-team-name="Lion Cubs"]')).toContainText('No team admin yet');
@@ -32,7 +32,7 @@ test('AC-S046-1 the Admin creates a team; blank, short and duplicate names are r
   await expect(page.getByTestId('create-team-error')).toHaveText('A team with this name already exists.');
   await expect(page.getByTestId('admin-teams').locator('li[data-team-name]')).toHaveCount(3);
   // Over-length names cannot be sent.
-  await page.getByTestId('team-name-input').first().fill('x'.repeat(41));
+  await page.getByTestId('create-name-input').fill('x'.repeat(41));
   await expect(submit).toBeDisabled();
 });
 
@@ -40,13 +40,13 @@ test('AC-S046-1 rename: a new name works, a name that exists is refused, Cancel 
   await asAdmin(page);
   await page.getByRole('button', { name: 'Rename Synthetic Owls' }).click();
   const dialog = page.getByRole('dialog', { name: 'Rename Synthetic Owls' });
-  await dialog.getByTestId('team-name-input').fill('synthetic falcons');
+  await dialog.getByTestId('rename-name-input').fill('synthetic falcons');
   await dialog.getByTestId('rename-dialog-confirm').click();
   await expect(dialog.getByTestId('rename-dialog-error')).toHaveText('A team with this name already exists.');
   await dialog.getByTestId('rename-dialog-cancel').click();
   await expect(page.locator('[data-team-name="Synthetic Owls"]')).toBeVisible();
   await page.getByRole('button', { name: 'Rename Synthetic Owls' }).click();
-  await page.getByRole('dialog').getByTestId('team-name-input').fill('Synthetic Barn Owls');
+  await page.getByRole('dialog').getByTestId('rename-name-input').fill('Synthetic Barn Owls');
   await page.getByTestId('rename-dialog-confirm').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('admin-note')).toHaveText('The team was renamed.');
@@ -277,7 +277,7 @@ test('AC-S102-1 offline: the Admin console says so and its actions are off', asy
   await asAdmin(page);
   await context.setOffline(true);
   await expect(page.getByTestId('page-offline')).toContainText('You are offline');
-  await page.getByTestId('team-name-input').first().fill('Lion Cubs');
+  await page.getByTestId('create-name-input').fill('Lion Cubs');
   await expect(page.getByTestId('create-team-submit')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Delete Synthetic Falcons' })).toBeDisabled();
   await context.setOffline(false);

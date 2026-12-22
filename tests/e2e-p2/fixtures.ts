@@ -51,7 +51,20 @@ export async function menuGo(page: Page, name: 'Teams' | 'Admin' | 'Profile'): P
 export async function openTeam(page: Page, name: string): Promise<void> {
   await menuGo(page, 'Teams');
   await page.getByTestId('teams-page').getByRole('link', { name: new RegExp(name) }).click();
+  // The loading skeleton has its own test id, and the role pill only exists once the team has loaded.
   await expect(page.getByTestId('team-page')).toBeVisible();
+  await expect(page.getByTestId('my-role')).toBeVisible();
+}
+
+/** Wait until the account area has loaded the person's teams (a chip or the "settled" marker), so an absence assertion cannot pass before the data is in. */
+export async function teamsSettled(page: Page): Promise<void> {
+  await expect(page.getByTestId('teams-settled').or(page.getByTestId('team-chip'))).toBeAttached();
+}
+
+/** The team chip is absent, checked after the teams have loaded. */
+export async function expectNoTeamChip(page: Page): Promise<void> {
+  await teamsSettled(page);
+  await expect(page.getByTestId('team-chip')).toHaveCount(0);
 }
 
 /** The `/join#<token>` path of the link that was just made (read from the "ready to send" block, shown once). */

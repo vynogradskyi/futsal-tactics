@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import type { AuditRecord, Member, Session, Team } from '@/core/ports';
 import { roleIn } from '@/core/teams';
 import { useOnline } from '@/features/shell/useOnline';
+import { appLocale } from '@/i18n';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
 import { useServices, useWatch } from '../session';
@@ -34,7 +35,7 @@ export function TeamPage({ session, id }: { readonly session: Session; readonly 
   if (all && (!team || !member)) return <NotFound />;
   if (!team) {
     return (
-      <PageFrame title={tp('page.loading')} testId="team-page">
+      <PageFrame title={tp('page.loading')} testId="team-page-loading">
         <p role="status">{tp('page.loading')}</p>
       </PageFrame>
     );
@@ -148,7 +149,7 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
   );
 }
 
-const when = (at: number): string => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+const when = (at: number): string => new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 
 /** Who made whom a team admin, and when (STORY-047, STORY-055): drawn for the team's own team admins only; the server refuses everyone else. */
 function PromotionHistory({ team, members }: { readonly team: Team; readonly members: readonly Member[] | undefined }) {
