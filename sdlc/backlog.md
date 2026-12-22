@@ -294,6 +294,8 @@ Result of implementation and verification (developer, 21.12.2026, branch `feat/p
 QA verdict (qa-tester, 22.12.2026, branch `feat/phase-1-board`; emulation only, Chromium and WebKit on the Mac; commands `npm run check`, `npm run test:e2e`, both green):
 - Pass: AC-S011-1 (both layouts, labels, colours, recording and add toggle after reload), -2 (blocked and full storage), -3 (zero requests, guard), -5 (corrupt and old data; re-probed 12 hostile values for settings and board: default board, no crash, no piece outside the court), NEW AC-S011-4 (two tabs: last writer wins, valid JSON, no exception; `tests/e2e/phase1Qa.spec.ts`). AC-S011-6 (logout) belongs to phase 2. No defects.
 
+Test fix (developer, 22.12.2026): the e2e for AC-S011-5 was vacuous, because the page writes its board on pagehide and overwrote the corrupt value before the reload. It now registers an init script that writes the corrupt value before the app starts, checks (through sessionStorage) that the app really started on it, expects the default board, then moves a piece, reloads and expects a valid stored board and the moved piece. The app needed no change.
+
 ### STORY-012 Spare pieces tray (Later)
 Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
 Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if the owner returns to it.

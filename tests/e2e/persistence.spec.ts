@@ -22,13 +22,32 @@ test('AC-S011-1 a moved piece and an unsaved recording survive a reload', async 
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
 });
 
-test('AC-S011-5 a corrupt stored board gives the default board without a crash', async ({ page }) => {
+test('AC-S011-5 a corrupt stored board gives the default board without a crash, and the board is saved afresh', async ({ page }) => {
   const start = await settled(page, 's1-1');
-  await page.evaluate(() => localStorage.setItem('futsal.board', '{"schemaVersion":0,"board":'));
+  await dragBy(page, 's1-1', 90, 40); // a real stored board that the corrupt value replaces
+  // The page writes its board when it is hidden, so a value set from the test would be overwritten before the reload.
+  // An init script runs before the app starts on the next load, so the app reads exactly the corrupt value.
+  const corrupt = '{"schemaVersion":0,"board":';
+  await page.addInitScript((value) => {
+    if (sessionStorage.getItem('corrupted') === null) {
+      sessionStorage.setItem('seen', value);
+      sessionStorage.setItem('corrupted', '1');
+      localStorage.setItem('futsal.board', value);
+    }
+  }, corrupt);
   await page.reload();
+  expect(await page.evaluate(() => sessionStorage.getItem('seen'))).toBe(corrupt); // the app really started on the corrupt value
+  await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.locator('[data-piece]')).toHaveCount(11);
   const c = await settled(page, 's1-1');
-  expect(Math.hypot(c.x - start.x, c.y - start.y)).toBeLessThan(1);
+  expect(Math.hypot(c.x - start.x, c.y - start.y)).toBeLessThan(1); // the default board, not the moved one
+  // The app is usable and writes a valid board over the corrupt one.
+  await dragBy(page, 's1-1', 60, 30);
+  await page.reload();
+  const raw = await page.evaluate(() => localStorage.getItem('futsal.board'));
+  expect(() => JSON.parse(raw ?? '')).not.toThrow();
+  const moved = await settled(page, 's1-1');
+  expect(Math.hypot(moved.x - start.x, moved.y - start.y)).toBeGreaterThan(40);
 });
 
 test('AC-S011-2 blocked storage: the board still works and says so once', async ({ page }) => {
