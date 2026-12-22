@@ -82,3 +82,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 feat: phase 2 slice 6: Admin console, team screen, join, team switcher, no-access modal (STORY-046..056)
 2026-12-22 feat: phase 2 slice 7: Save from the board, tactic library, detail, edit, delete (STORY-057..063)
 2026-12-22 feat: phase 2 slice 8: tactic comments and slice 5-6 review fixes (STORY-064, 065)
+2026-12-22 fix: library review fixes: copy asks, Saved state, list preview (STORY-057..063)
