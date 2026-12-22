@@ -192,7 +192,7 @@ describe('recording limits (AC-S029-1..3)', () => {
     expect(stepsOf(added)[99]!.actions).toHaveLength(2);
     const merged = run(s, { type: 'merge', index: 99 });
     // Steps 99 and 100 move the same piece, so merging them is refused; a different piece makes room.
-    expect(merged.notice).toEqual({ kind: 'refused', why: 'mergeSharedPiece' });
+    expect(merged.notice).toMatchObject({ kind: 'refused', why: 'mergeSharedPiece' });
     const room = run(s, { type: 'toggleAdd' }, mv('s1-2', 1300, 800), { type: 'toggleAdd' }, { type: 'split', index: 99 });
     expect(stepsOf(room)).toHaveLength(config.recording.maxSteps);
     expect(room.notice).toEqual({ kind: 'refused', why: 'stepCap' }); // AC-S026-4: a split past the cap is refused

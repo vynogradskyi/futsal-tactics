@@ -60,9 +60,11 @@ export function positionsAfter(initial: Layout, steps: readonly Step[], n: numbe
 interface Result {
   readonly steps: readonly Step[];
   readonly refused?: Refusal;
+  /** For a merge refusal: the pieces that move in both steps, so the message can name them (AC-S025-3). */
+  readonly pieces?: readonly PieceId[];
 }
 
-const refuse = (steps: readonly Step[], refused: Refusal): Result => ({ steps, refused });
+const refuse = (steps: readonly Step[], refused: Refusal, pieces?: readonly PieceId[]): Result => ({ steps, refused, ...(pieces ? { pieces } : {}) });
 
 function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
   switch (op.type) {
@@ -95,7 +97,8 @@ function applyOp(initial: Layout, steps: readonly Step[], op: Op): Result {
       if (i < 1 || i >= steps.length) return refuse(steps, i === 0 ? 'noPrevious' : 'badIndex');
       const prev = steps[i - 1]!;
       const cur = steps[i]!;
-      if (cur.actions.some((a) => prev.actions.some((b) => b.pieceId === a.pieceId))) return refuse(steps, 'mergeSharedPiece');
+      const shared = cur.actions.filter((a) => prev.actions.some((b) => b.pieceId === a.pieceId)).map((a) => a.pieceId);
+      if (shared.length > 0) return refuse(steps, 'mergeSharedPiece', shared);
       const merged: Step = { ...prev, actions: [...prev.actions, ...cur.actions] }; // previous title and description win
       return { steps: [...steps.slice(0, i - 1), merged, ...steps.slice(i + 1)] };
     }
@@ -159,9 +162,9 @@ function pushOp(ops: Op[], op: Op): void {
 }
 
 /** Try an operation; a refused one leaves the recording unchanged and says why. */
-export function apply(rec: Recording, op: Op): { rec: Recording; refused?: Refusal } {
+export function apply(rec: Recording, op: Op): { rec: Recording; refused?: Refusal; pieces?: readonly PieceId[] } {
   const r = applyOp(rec.initial, foldSteps(rec), op);
-  if (r.refused) return { rec, refused: r.refused };
+  if (r.refused) return { rec, refused: r.refused, ...(r.pieces ? { pieces: r.pieces } : {}) };
   const ops = [...rec.ops];
   pushOp(ops, op);
   return { rec: { ...rec, ops } };

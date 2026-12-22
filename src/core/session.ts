@@ -16,7 +16,7 @@ export type Mode = 'idle' | 'recording' | 'review' | 'playing';
 
 export type Notice =
   | { readonly kind: 'needSteps' }
-  | { readonly kind: 'refused'; readonly why: Refusal }
+  | { readonly kind: 'refused'; readonly why: Refusal; /** The pieces a merge refusal is about. */ readonly pieces?: readonly PieceId[] }
   | { readonly kind: 'moveTooShort' }
   | { readonly kind: 'nothingToUndo' }
   | { readonly kind: 'presetAfterStep' }
@@ -44,7 +44,9 @@ export interface Snapshot {
 export type UndoOffer =
   | { readonly kind: 'preset'; readonly preset: PresetId; readonly snap: Snapshot }
   | { readonly kind: 'reset'; readonly snap: Snapshot }
-  | { readonly kind: 'view'; readonly moved: number; readonly snap: Snapshot };
+  | { readonly kind: 'view'; readonly moved: number; readonly snap: Snapshot }
+  /** After a merge: the later step's own title and description are dropped and named here (AC-S025-2); empty when it had none. */
+  | { readonly kind: 'merge'; readonly title: string; readonly description: string; readonly snap: Snapshot };
 
 export interface SessionState {
   readonly board: BoardState;
@@ -115,7 +117,7 @@ function settle(s: SessionState): BoardState {
 function op(s: SessionState, o: Op): SessionState {
   if (!s.rec || s.mode !== 'recording') return s;
   const r = apply(s.rec, o);
-  if (r.refused) return { ...s, notice: { kind: 'refused', why: r.refused } };
+  if (r.refused) return { ...s, notice: { kind: 'refused', why: r.refused, ...(r.pieces ? { pieces: r.pieces } : {}) } };
   const steps = foldSteps(r.rec);
   const activeStep = o.type === 'text' ? s.activeStep : Math.min(steps.length - 1, o.type === 'merge' ? o.index - 1 : o.type === 'split' ? o.index : steps.length - 1);
   return { ...s, rec: r.rec, activeStep, notice: null };
@@ -169,7 +171,7 @@ const KEEPS_OFFER: ReadonlySet<Intent['type']> = new Set([
 
 export function reduce(s: SessionState, i: Intent): SessionState {
   let next = step(s, i);
-  if (next.offer && next !== s && !KEEPS_OFFER.has(i.type)) next = { ...next, offer: null };
+  if (next.offer && next !== s && !KEEPS_OFFER.has(i.type) && !(i.type === 'merge' && next.offer.kind === 'merge')) next = { ...next, offer: null };
   // Anything but an arrow key (or a message coming and going) ends a run of key presses.
   if (next.lastKey && i.type !== 'keyMove' && !KEEPS_KEY_RUN.has(i.type)) next = { ...next, lastKey: null };
   return next;
@@ -231,7 +233,14 @@ function step(s: SessionState, i: Intent): SessionState {
       if (!s.rec || (s.mode !== 'recording' && s.mode !== 'review')) return s;
       const wasReview = s.mode === 'review';
       const next = wasReview ? op({ ...s, mode: 'recording' }, i) : op(s, i);
-      return wasReview ? { ...next, mode: 'review' } : next;
+      const done = wasReview ? { ...next, mode: 'review' as const } : next;
+      if (i.type !== 'merge' || done.rec === s.rec) return done;
+      // The later step's own texts are dropped by a merge: say which, with an Undo (a generated title is not the user's text).
+      const dropped = stepsOf(s)[i.index];
+      const offer: UndoOffer = {
+        kind: 'merge', title: dropped?.autoTitle ? '' : (dropped?.title ?? ''), description: dropped?.description ?? '', snap: snapshot(s),
+      };
+      return { ...done, offer };
     }
     case 'selectStep': {
       if (!s.rec || (s.mode !== 'recording' && s.mode !== 'review')) return s;

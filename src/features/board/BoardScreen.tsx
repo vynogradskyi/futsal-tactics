@@ -449,7 +449,7 @@ export function BoardScreen() {
         </div>
       ) : null}
       <p className="sr-only" role="status" aria-live="polite" data-testid="move-announcement">{announcement}</p>
-      <Toast notice={session.notice} onDone={dismiss} />
+      <Toast notice={session.notice} pieces={session.board.look.pieces} onDone={dismiss} />
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} onClose={() => setGifJob(null)} /> : null}

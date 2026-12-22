@@ -89,6 +89,8 @@ export const config = {
   /** How long an "Undo" snackbar (preset, reset, first entry into Half) stays (DS 6.7, 8.17). */
   undo: {
     offerMs: 8000,
+    /** A dropped title or description is quoted in the merge Undo message up to this many characters, then cut with an ellipsis (AC-S025-2). */
+    droppedQuoteMax: 60,
   },
 
   presets: {

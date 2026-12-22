@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { t } from '@/i18n';
 import type { Notice } from '@/core/session';
 import { config } from '@/core/config';
+import type { PieceInfo } from '@/core/types';
+import { pieceTitleName } from './stepTitle';
 
-export function noticeText(n: Notice): string {
+export function noticeText(n: Notice, pieces?: readonly PieceInfo[]): string {
   switch (n.kind) {
     case 'needSteps': return t('notice.needSteps');
     case 'moveTooShort': return t('notice.tooShort');
@@ -21,7 +23,10 @@ export function noticeText(n: Notice): string {
       switch (n.why) {
         case 'stepCap': return t('notice.stepCap', { max: config.recording.maxSteps });
         case 'actionCap': return t('notice.actionCap', { max: config.recording.maxActionsPerStep });
-        case 'mergeSharedPiece': return t('notice.mergeShared');
+        case 'mergeSharedPiece': {
+          const names = (n.pieces ?? []).map((id) => pieceTitleName(pieces, id));
+          return t(names.length === 1 ? 'notice.mergeShared.one' : 'notice.mergeShared.many', { pieces: names.join(', ') });
+        }
         case 'noPrevious': return t('notice.noPrevious');
         case 'badIndex': return t('notice.badIndex');
         case 'noop': return t('notice.noop');
@@ -30,7 +35,7 @@ export function noticeText(n: Notice): string {
 }
 
 /** A polite live region; the message clears itself. */
-export function Toast({ notice, onDone }: { notice: Notice | null; onDone: () => void }) {
+export function Toast({ notice, pieces, onDone }: { notice: Notice | null; pieces?: readonly PieceInfo[]; onDone: () => void }) {
   useEffect(() => {
     if (!notice) return;
     const id = window.setTimeout(onDone, config.layout.toastMs);
@@ -38,7 +43,7 @@ export function Toast({ notice, onDone }: { notice: Notice | null; onDone: () =>
   }, [notice, onDone]);
   return (
     <div className="toast-region" role="status" aria-live="polite">
-      {notice ? <div className="toast" data-testid="toast">{noticeText(notice)}</div> : null}
+      {notice ? <div className="toast" data-testid="toast">{noticeText(notice, pieces)}</div> : null}
     </div>
   );
 }
