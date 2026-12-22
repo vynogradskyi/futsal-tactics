@@ -1,5 +1,5 @@
 import type { DocData } from './store/Store';
-import type { AuditRecord, TeamRole, TeamStatus, UserId } from '@/core/ports';
+import type { AuditRecord, TacticContent, TacticVisibility, TeamRole, TeamStatus, UserId } from '@/core/ports';
 import type { InvitationRecord } from '@/core/teams';
 
 /**
@@ -22,6 +22,8 @@ export interface ProfileDoc {
   readonly username?: string;
   /** Raw Telegram URL: may embed the username (AC-ID-4), never sent as it is. */
   readonly photoUrl?: string;
+  /** Interface language the user chose (STORY-044). */
+  readonly language?: 'en' | 'ru' | 'uk';
   readonly createdAt: number;
 }
 
@@ -30,6 +32,8 @@ export interface UserDoc {
   readonly uid: UserId;
   readonly isAdmin: boolean;
   readonly teamIds: readonly string[];
+  /** Set by the platform Admin tooling; a disabled account is refused on its next request (the platform caches this about 30 s, docs/04 N11). */
+  readonly disabled?: boolean;
 }
 
 export interface TeamDoc {
@@ -48,6 +52,36 @@ export interface MemberDoc {
   readonly joinedAt: number;
   /** null while active. */
   readonly revokedAt: number | null;
+  /** True from removal or leave until the anonymising pass has finished; a repeated call resumes it (N44). */
+  readonly cleanupPending?: boolean;
+}
+
+/** A saved tactic. `authorUid` null = former member. Content holds layout and step actions only (N42). */
+export interface TacticDoc {
+  readonly id: string;
+  readonly teamId: string;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly visibility: TacticVisibility;
+  readonly authorUid: UserId | null;
+  readonly stepCount: number;
+  readonly version: number;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly content: TacticContent;
+}
+
+export interface CommentDoc {
+  readonly id: string;
+  readonly tacticId: string;
+  readonly authorUid: UserId | null;
+  readonly body: string;
+  readonly createdAt: number;
+}
+
+/** Unique-name guard: `teamNames/{sha256(lowercased name)}` -> the team that owns the name (closed collection). */
+export interface TeamNameDoc {
+  readonly teamId: string;
 }
 
 export type InviteDoc = InvitationRecord;

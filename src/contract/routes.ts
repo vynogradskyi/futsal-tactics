@@ -28,10 +28,12 @@ export const routes = [
   { id: 'invitations.peek', method: 'POST', path: '/invitations/peek', auth: 'public', req: token, res: z.strictObject({ teamName: z.string() }), errors: ['invitation_unavailable', 'rate_limited'] },
   { id: 'invitations.accept', method: 'POST', path: '/invitations/accept', auth: 'user', req: token, res: z.strictObject({ teamId: z.string() }), errors: ['invitation_unavailable', 'quota', 'rate_limited'] },
   { id: 'session.get', method: 'GET', path: '/session', auth: 'user', req: empty, res: s.session, errors: ['forbidden'] },
+  { id: 'profile.update', method: 'PATCH', path: '/profile', auth: 'user', req: z.strictObject({ displayName: z.string().min(1).max(64).optional(), language: s.profile.shape.language }), res: s.profile, errors: ['forbidden', 'invalid', 'rate_limited'] },
   { id: 'teams.create', method: 'POST', path: '/teams', auth: 'user', req: teamName, res: s.team, errors: ['forbidden', 'quota', 'invalid'] },
   { id: 'teams.rename', method: 'PATCH', path: '/teams/:teamId', auth: 'user', req: teamName, res: s.team, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'teams.delete', method: 'DELETE', path: '/teams/:teamId', auth: 'user', req: z.strictObject({ confirmName: z.string() }), res: empty, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'invitations.create', method: 'POST', path: '/teams/:teamId/invitations', auth: 'user', req: z.strictObject({ role: s.teamRole, label: z.string().max(30).optional() }), res: s.invitationCreated, errors: ['forbidden', 'not_found', 'quota', 'invalid'] },
+  { id: 'invitations.list', method: 'GET', path: '/teams/:teamId/invitations', auth: 'user', req: empty, res: z.array(s.invitation), errors: ['forbidden', 'not_found'] },
   { id: 'invitations.revoke', method: 'DELETE', path: '/teams/:teamId/invitations/:invitationId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
   { id: 'members.promote', method: 'POST', path: '/teams/:teamId/members/:uid/promote', auth: 'user', req: empty, res: s.member, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'members.demote', method: 'POST', path: '/teams/:teamId/members/:uid/demote', auth: 'user', req: empty, res: s.member, errors: ['forbidden', 'not_found', 'invalid'] },
@@ -47,9 +49,26 @@ export const routes = [
 
 export type RouteId = (typeof routes)[number]['id'];
 
-/** Reads of tactics, comments, teams and members are Firestore listeners behind the ports (PP-3 neutral), so they have no route. */
-export const routeById = (id: RouteId): Route => {
-  const r = routes.find((x) => x.id === id);
+/**
+ * Read routes. In production the client reads these through Firestore listeners behind the ports (PP-3 neutral, no route);
+ * the backend answers the same questions here, with the same `can()` filtering, for the fake backend, tests and the
+ * emulator-free HTTP path. They are kept apart from `routes` (the writes) so the platform can drop them with no change to
+ * the write contract.
+ */
+export const readRoutes = [
+  { id: 'profile.get', method: 'GET', path: '/profile', auth: 'user', req: empty, res: s.profile, errors: ['forbidden'] },
+  { id: 'teams.list', method: 'GET', path: '/teams', auth: 'user', req: empty, res: z.array(s.team), errors: ['forbidden'] },
+  { id: 'members.list', method: 'GET', path: '/teams/:teamId/members', auth: 'user', req: empty, res: z.array(s.member), errors: ['forbidden', 'not_found'] },
+  { id: 'tactics.list', method: 'GET', path: '/teams/:teamId/tactics', auth: 'user', req: z.strictObject({ visibility: s.tacticVisibility.optional(), tag: z.string().max(24).optional(), q: z.string().max(60).optional() }), res: z.array(s.tacticSummary), errors: ['forbidden', 'not_found'] },
+  { id: 'tactics.get', method: 'GET', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: empty, res: s.tactic, errors: ['forbidden', 'not_found'] },
+  { id: 'comments.list', method: 'GET', path: '/teams/:teamId/tactics/:tacticId/comments', auth: 'user', req: empty, res: z.array(s.comment), errors: ['forbidden', 'not_found'] },
+] as const satisfies readonly Route[];
+
+export type ReadRouteId = (typeof readRoutes)[number]['id'];
+export const allRoutes: readonly Route[] = [...routes, ...readRoutes];
+
+export const routeById = (id: RouteId | ReadRouteId): Route => {
+  const r = allRoutes.find((x) => x.id === id);
   if (!r) throw new Error(`Unknown route ${id}`);
   return r;
 };

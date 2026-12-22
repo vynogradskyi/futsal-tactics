@@ -14,11 +14,17 @@ export const paths = {
   member: (teamId: string, uid: string) => `${ROOT}/teams/${teamId}/members/${uid}`,
   invites: (teamId: string) => `${ROOT}/teams/${teamId}/invites`,
   invite: (teamId: string, inviteId: string) => `${ROOT}/teams/${teamId}/invites/${inviteId}`,
+  tactics: (teamId: string) => `${ROOT}/teams/${teamId}/tactics`,
+  tactic: (teamId: string, id: string) => `${ROOT}/teams/${teamId}/tactics/${id}`,
+  comments: (teamId: string, tacticId: string) => `${ROOT}/teams/${teamId}/tactics/${tacticId}/comments`,
+  comment: (teamId: string, tacticId: string, id: string) => `${ROOT}/teams/${teamId}/tactics/${tacticId}/comments/${id}`,
+  auditAll: `${ROOT}/audit`,
+  teamName: (keyHash: string) => `${ROOT}/teamNames/${keyHash}`,
   inviteIndex: (tokenHash: string) => `${ROOT}/inviteIndex/${tokenHash}`,
   audit: (id: string) => `${ROOT}/audit/${id}`,
 } as const;
 
 /** Path fragments of the closed collections (no client access, ever). */
-export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/'] as const;
+export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/', '/teamNames/'] as const;
 /** The only paths that may hold the numeric Telegram id. */
 export const TELEGRAM_ID_FRAGMENTS = ['/telegramIndex/', '/profiles/'] as const;

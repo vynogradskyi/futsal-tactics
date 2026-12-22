@@ -1,6 +1,6 @@
-import type { AuditRecord, Invitation, Member, Profile, Session, Team } from '@/core/ports';
+import type { AuditRecord, Invitation, Member, Profile, Session, Tactic, TacticComment, TacticSummary, Team } from '@/core/ports';
 import { invitationStatus } from '@/core/teams';
-import type { AuditDoc, InviteDoc, MemberDoc, ProfileDoc, TeamDoc, UserDoc } from './model';
+import type { AuditDoc, CommentDoc, InviteDoc, MemberDoc, ProfileDoc, TacticDoc, TeamDoc, UserDoc } from './model';
 
 /**
  * Projections from stored (server) documents to the shapes that cross the ports. Each builds the answer FIELD BY FIELD
@@ -23,7 +23,7 @@ export function safePictureUrl(url: string | undefined, username: string | undef
 
 export function toProfile(p: ProfileDoc): Profile {
   const pictureUrl = safePictureUrl(p.photoUrl, p.username);
-  return { uid: p.uid, displayName: p.displayName, ...(pictureUrl !== undefined ? { pictureUrl } : {}) };
+  return { uid: p.uid, displayName: p.displayName, ...(pictureUrl !== undefined ? { pictureUrl } : {}), ...(p.language !== undefined ? { language: p.language } : {}) };
 }
 
 export function toSession(user: UserDoc, profile: ProfileDoc): Session {
@@ -63,3 +63,11 @@ export function toAudit(a: AuditDoc): AuditRecord {
     at: a.at,
   };
 }
+
+export function toSummary(t: TacticDoc): TacticSummary {
+  return { id: t.id, teamId: t.teamId, title: t.title, tags: [...t.tags], visibility: t.visibility, authorUid: t.authorUid, stepCount: t.stepCount, version: t.version, updatedAt: t.updatedAt };
+}
+
+export const toTactic = (t: TacticDoc): Tactic => ({ ...toSummary(t), content: t.content });
+
+export const toComment = (c: CommentDoc): TacticComment => ({ id: c.id, tacticId: c.tacticId, authorUid: c.authorUid, body: c.body, createdAt: c.createdAt });

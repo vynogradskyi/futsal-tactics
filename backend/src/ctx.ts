@@ -1,0 +1,56 @@
+import { err, ok } from '@/core/ports';
+import type { Result, UserId } from '@/core/ports';
+import type { ServerConfig } from './config';
+import type { Env } from './env';
+import type { RateLimiter } from './limiter';
+import type { UserDoc } from './model';
+import { paths } from './paths';
+
+/**
+ * Mints the session token after a verified login. The real signing belongs to the platform (Firebase custom token with the
+ * `futsal` claim, PP-1, not approved); fake mode and tests inject `FakeSessionTokens`. The claims are fixed: `futsal: true`.
+ */
+export interface TokenMinter {
+  mint(uid: UserId, claims: { readonly futsal: true }): Promise<string>;
+}
+
+/** What every handler gets. No ambient time, randomness or global state: `clock`, `rand`, `hasher` and the `store` are injected. */
+export interface Ctx extends Env {
+  /** The signed-in user, null before login (public routes). */
+  readonly uid: UserId | null;
+  /** Opaque key of the caller for rate limits of public routes (the client address in production). */
+  readonly clientKey: string;
+  readonly config: ServerConfig;
+  readonly limiter: RateLimiter;
+  readonly minter: TokenMinter;
+  /** The bot token of THIS environment; server-only (Secret Manager in the platform). */
+  readonly botToken: string;
+}
+
+/** The caller as the handlers of signed-in routes see him: loaded and checked by the dispatcher before the handler runs. */
+export interface Actor {
+  readonly uid: UserId;
+  readonly isAdmin: boolean;
+  readonly teamIds: readonly string[];
+}
+
+export interface UserCtx extends Ctx {
+  readonly uid: UserId;
+  readonly actor: Actor;
+}
+
+export interface Req {
+  readonly params: Readonly<Record<string, string>>;
+  readonly body: unknown;
+}
+
+export type Handler = (ctx: Ctx, req: Req) => Promise<Result<unknown>>;
+export type UserHandler = (ctx: UserCtx, req: Req) => Promise<Result<unknown>>;
+
+/** Loads the signed-in account. No account, or a disabled one, is `forbidden` on every endpoint (N19, N11). */
+export async function loadActor(ctx: Ctx): Promise<Result<Actor>> {
+  if (ctx.uid === null) return err('forbidden');
+  const user = (await ctx.store.get(paths.user(ctx.uid))) as UserDoc | null;
+  if (!user || user.disabled === true) return err('forbidden');
+  return ok({ uid: ctx.uid, isAdmin: user.isAdmin, teamIds: [...user.teamIds] });
+}

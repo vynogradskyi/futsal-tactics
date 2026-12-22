@@ -88,6 +88,7 @@ export const profile = z.strictObject({
   uid: userId,
   displayName: z.string().min(1).max(64),
   pictureUrl: z.string().max(512).optional(),
+  language: z.enum(['en', 'ru', 'uk']).optional(),
 });
 
 export const teamRole = z.enum(['teamAdmin', 'player']);

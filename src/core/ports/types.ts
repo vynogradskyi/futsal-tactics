@@ -19,6 +19,8 @@ export interface Profile {
   /** Telegram display name only, never the numeric id or the username. */
   readonly displayName: string;
   readonly pictureUrl?: string | undefined;
+  /** Interface language chosen by the user (STORY-044); absent = follow the device. */
+  readonly language?: 'en' | 'ru' | 'uk' | undefined;
 }
 
 export interface Team {
