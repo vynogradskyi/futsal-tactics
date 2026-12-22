@@ -67,3 +67,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-22 STORY-037, 011 QA recheck: large-GIF warning checked at 30, 31, 39, 40 steps with focus and dialog names; AC-S011-5 test confirmed non-vacuous by mutation
 2026-12-22 devops: real app (dist/) is the Hosting root; app CSP and cache headers; live deploy by hand, local e2e green
 2026-12-22 fix: Corner preset taker now stands behind the ball on the corner diagonal in the margin; DS 8.17 table synced
+2026-12-22 devops: live deploy of the Corner preset fix (version 68c4391d, was c2afe8cf); smoke and e2e green

@@ -109,6 +109,13 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Verified before deploy: the Hosting emulator on a loopback port served `public/` with the real `firebase.json`; the e2e suite (88 tests, chromium and webkit: GIF export, offline reload through the service worker, update flow, zero foreign requests, no console errors) passed against it.
 - Rollback: Firebase console, Hosting, Release history, "Rollback" on the previous release; or redeploy the previous commit (`git checkout <sha>`, build, deploy). Rollbacks are free on Spark.
 
+## Release 2026-12-22 (second): Corner preset fix
+
+- Commit 636bf87 (Corner preset taker behind the ball). Same procedure as above; deployed by hand on the owner's request, Hosting only, no cost. `version.json` changed from `c2afe8cfd161` to `68c4391d881e` and matches the local build.
+- Local check: Hosting emulator on loopback 4173 (default port 5000 is taken on this Mac, so a temporary untracked config with an `emulators.hosting` port was used and deleted); Chromium smoke, offline, GIF and preset specs: 62 passed, zero CSP or console errors.
+- Live check on the custom domain: `/`, `/sw.js`, `/version.json` 200 with the expected headers (noindex, nosniff, no-referrer, DENY, app CSP, `no-cache`), `/nope` 404, `http://` 301 to https, no analytics strings, smoke spec against the live domain passed.
+- Rollback: console Hosting, Release history, previous release (version `c2afe8cfd161`), Rollback; or check out 5c1f9a2's successor `d62efa0`, build, deploy.
+
 ## Not approved yet (do not start or decide)
 
 - PP-1: any change in the shared `vynogradskyi-platform` (appId `futsal`, Rules, ACL, API routes, Authentication Authorized domains, API CORS). These are tasks in `vynogradskyi/platform`.
