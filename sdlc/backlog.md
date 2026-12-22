@@ -721,6 +721,8 @@ Design: DS 8.8.
 Result of implementation and verification (developer, 22.12.2026, branch `feat/phase-2-foundation`; fake backend; emulation only):
 - The board stays mounted while the account code loads and while the login dialog is open (it is `inert` behind it), and is saved on every change and when Log in is pressed; `core/pending.ts` keeps `{kind, returnTo}` in `sessionStorage` `futsal.pending` (an in-app path only, never the invitation token). AC-S041-1: the stored board JSON is byte-equal before and after login and after a reload, with a recording in progress (a step, the recording indicator, the piece at the same place); AC-S041-1d: the invitation path (`/join#token`: the token leaves the address bar, a stranger logs in with it, joins, the board is unchanged). AC-S041-2: closing or cancelling the login leaves the board untouched and writes no session. AC-S041-3 (Save): the intent kind `save` is stored and left for the Save dialog, which is slice 7; the intent store and the resume rule are unit-tested (`tests/unit/phase2/pending.test.ts`), the dialog itself is not built yet. Redirect and popup flows of the real widget and the Telegram in-app browser are not verifiable here.
 
+Slice 7 evidence (developer, 22.12.2026): AC-S041-3 Save as a guest opens login over the unchanged board, and after login the Save dialog is open with the recording intact; a cancelled login leaves the board as it was (tests/e2e-p2/library.spec.ts).
+
 ### STORY-042 Session and logout
 Req E3. Phase 2. PM P2. Status On review (developer, 22.12.2026): Partly implemented locally, gated by PP-1; missing: the expiry banner and logout in one tab ending the others (they need the platform's token behaviour). Depends STORY-040.
 AC: Given logout, then the session ends on the device and personal data cached locally is cleared; guest board stays (docs/03 AC-S042-*).
@@ -835,7 +837,7 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 # EPIC-007 Tactic library (phase 2)
 
 ### STORY-057 Save dialog: draft or shared
-Req F1. Phase 2. PM P1. Status Backlog. Depends STORY-053, STORY-030, PP-3.
+Req F1. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-053, STORY-030, PP-3.
 As a player I want to save a recording as a draft (only me) or share it with my team.
 AC:
 - Given Save, then a dialog takes name (up to 60 chars, required), team, and visibility Draft (default) or Shared with team (docs/03 AC-S057-*).
@@ -843,33 +845,47 @@ AC:
 - A draft is invisible to everyone but the author, including team admins and Admin.
 Design: DS 8.2; [s-save].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S057-1 the Save dialog (name 1 to 60 with counter and inline error, team, Draft default or Shared); AC-S057-2 a guest is sent to login and the dialog opens with the board intact, no team or Admin-only gets a message and nothing is lost; AC-S057-3 the stored document is read back from the fake store: no from or after, no names, no theme or piece style; a non-digit label is stored with no number and the dialog says how many; AC-S057-4 a double press creates one tactic, offline keeps the dialog and the values, saving again makes one; AC-S057-5 a draft is invisible to another player, the team admin and the Admin (lists and address); AC-S057-6 a half-court tactic reopens as Half. Open: no idempotency key in the contract (a lost answer after a stored save can repeat), tags field hidden (v1). Tests: tests/e2e-p2/library.spec.ts, tests/unit/phase2/tacticMap.test.ts; decisions in sdlc/rules.md, 'Developer decisions, phase 2 slice 7'.
+
 ### STORY-058 My tactics
-Req F2. Phase 2. PM P1. Status Backlog. Depends STORY-057.
+Req F2. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-057.
 AC: Given My tactics, then my drafts and shared tactics are listed newest first with a thumbnail rendered by the shared renderer; empty state has a hint (docs/03 AC-S058-*).
 Design: DS 8.3; [s-mine].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S058-1 own drafts and shared tactics of the active team newest first with a thumbnail from the shared renderer in the viewer's theme, Draft or Team pill, empty state with a hint and a link to the board (e2e). Filter All, Drafts, Shared and search by name in the browser.
+
 ### STORY-059 Team tactics list
-Req F3. Phase 2. PM P1. Status Backlog. Depends STORY-057.
+Req F3. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Depends STORY-057.
 AC: Given the active team, then all tactics shared with it are listed with author; drafts of others never appear (docs/03 AC-S059-*).
 Design: DS 8.4.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S059-1 the active team's shared tactics with the author's display name or 'Former member'; drafts of others never appear (checked for another player and the team admin); AC-S059-2 is the backend and rules test (N7). Tests: library.spec.ts.
+
 ### STORY-060 Tactic detail
-Req F4. Phase 2. PM P1. Status Backlog. Depends STORY-059, STORY-031.
+Req F4. Phase 2. PM P1. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Missing: the comment thread (STORY-064, slice 8). Depends STORY-059, STORY-031.
 AC: Given a tactic, then it opens with playback, step list, Download GIF, theme per viewer, and comments (STORY-064); a viewer without access sees "not found" only.
 Design: DS 8.5; [s-detail].
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S060-1 playback from the shared timeline with the same bar as the board, step list, Download GIF through the phase 1 pipeline (file decoded in the e2e: 640 x 378, 35 cs timing, 23 frames), the viewer's own theme; AC-S060-2 a non-member, another team, someone else's draft, a deleted or unknown id give one 'not found' page, an Admin without a team gets the no-access page; AC-S060-3 viewers and team admins get no Edit or Delete on an active member's tactic.
+
 ### STORY-061 Edit, rename, change visibility, delete
-Req F5. Phase 2. PM P2. Status Backlog. Depends STORY-058.
+Req F5. Phase 2. PM P2. Status On review (developer, 22.12.2026): Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Missing: editing labels and side colours of a saved tactic (v1). Depends STORY-058.
 AC: Given my tactic, then I can rename, switch Draft/Shared, edit title/description of steps, delete with confirmation; only the author can rename or delete a tactic of an ACTIVE member: a team admin has NO right over active members' tactics (decision 17). Exception (Decided = default, decision 20, OQ-D4): a team admin MAY delete (not edit) a tactic authored by a FORMER member, which carries the label "Former member"; the Admin never. Acceptance: team admin deletes a former member's tactic: allowed; an active member's tactic: refused by the rules; docs/03 AC-S061-4 and devops N8/N44 follow this (QA to align). Merge/split of saved tactics is v1 (STORY-104).
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): AC-S061-1 the author renames, switches Draft or Shared and edits step titles and descriptions; AC-S061-2 Shared to Draft hides it for members at once; AC-S061-3 delete asks first and the link is then 'not found'; AC-S061-4 a team admin deletes a former member's tactic (labelled 'Former member'), never edits it, and has no Delete on an active member's; AC-S061-5 a version conflict is a message. AC-S061-6 (warn on leaving unsaved edits) is not built: the edit dialog saves or closes.
+
 ### STORY-062 Search and tags (v1)
-Req G. Phase v1. PM P3. Status Backlog. Depends STORY-059.
+Req G. Phase v1. PM P3. Status Partly implemented locally, gated by PP-3; missing: entering tags (the Save dialog has no tag field) and tag chips; the search by name and tag over the visible list exists (browser side). Phase v1 (developer, 22.12.2026). Depends STORY-059.
 AC: Given tags and a search field, then the team list filters by name and tag; results never include drafts of others.
 Design: DS 8.4.
 
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): list search only; the backend and the port already support tag and name filters.
+
 ### STORY-063 Open tactic as a copy (v1)
-Req F6. Phase v1. PM P3. Status Backlog. Depends STORY-060.
+Req F6. Phase v1. PM P3. Status Implemented locally (fake backend), gated by PP-3 (write path), PP-1 (real login), PP-6 (Telegram). Phase v1, built early because it was cheap (developer, 22.12.2026). Depends STORY-060.
 AC: Given a tactic detail, then "Edit a copy" opens the board with its steps as a new unsaved recording.
+
+Result of implementation and verification (developer, 22.12.2026; fake backend over the real handlers; emulation only): Edit a copy opens the board with the saved steps as a finished, unsaved recording on the same court; an existing unsaved recording is not replaced without a question (e2e AC-S063-1).
 
 ---
 

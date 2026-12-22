@@ -208,11 +208,11 @@ Fake adapters (`src/adapters/fake/`): the REAL handlers (`backend/src`, router `
 
 ### 13.3 Routing and screens
 
-`wouter` 3.13.0 (exact) lives only in the account chunk. `/` and `/login` show the guest board (login is a dialog over it); `/join`, `/teams`, `/teams/:id`, `/profile`, `/admin` are full pages with a way back to the board, one `h1` that takes the focus, and the account menu. `/teams/:id` and `/admin` are the screens of slice 6 (section 14); the tactic pages come in slice 7. A protected page opened as a guest writes a pending intent and shows the login dialog; after login the person returns to that page. Login with no team (and not Admin) lands on the no-team page (STORY-054).
+`wouter` 3.13.0 (exact) lives only in the account chunk. `/` and `/login` show the guest board (login is a dialog over it); `/join`, `/teams`, `/teams/:id`, `/profile`, `/admin` are full pages with a way back to the board, one `h1` that takes the focus, and the account menu. `/teams/:id` and `/admin` are the screens of slice 6 (section 14); the tactic pages are slice 7 (section 15). A protected page opened as a guest writes a pending intent and shows the login dialog; after login the person returns to that page. Login with no team (and not Admin) lands on the no-team page (STORY-054).
 
 ### 13.4 Pending intent, token and session
 
-`src/core/pending.ts` (pure) and `src/adapters/pendingStore.ts` (`sessionStorage` `futsal.pending`): `{kind: 'login' | 'save' | 'join', returnTo}`. `returnTo` must be an in-app path (anything else is `/`). The invitation token is NEVER in the intent or in storage: it arrives in the URL fragment, is moved into memory (`inviteVault`) and the fragment is removed with `history.replaceState` before anything else runs (also on `hashchange`, when a new link is pasted into the open join page); a reload loses it and the join page asks to open the link again. The board is flushed (`BoardStore.save`) when Log in is pressed, and it is saved after every change anyway. A `save` intent stays after login for the Save dialog of slice 7 to consume; every other intent is spent at resume. Logout (`signOut`): the adapter ends the session and all of its listeners, the marker, the pending intent and the token in memory are removed, the guest snapshot (`futsal.board`) is untouched.
+`src/core/pending.ts` (pure) and `src/adapters/pendingStore.ts` (`sessionStorage` `futsal.pending`): `{kind: 'login' | 'save' | 'join', returnTo}`. `returnTo` must be an in-app path (anything else is `/`). The invitation token is NEVER in the intent or in storage: it arrives in the URL fragment, is moved into memory (`inviteVault`) and the fragment is removed with `history.replaceState` before anything else runs (also on `hashchange`, when a new link is pasted into the open join page); a reload loses it and the join page asks to open the link again. The board is flushed (`BoardStore.save`) when Log in is pressed, and it is saved after every change anyway. A `save` intent stays after login for the Save flow of slice 7 to consume (section 15.1); every other intent is spent at resume. Logout (`signOut`): the adapter ends the session and all of its listeners, the marker, the pending intent and the token in memory are removed, the guest snapshot (`futsal.board`) is untouched.
 
 ### 13.5 What a real deploy of the client needs (not done here)
 
@@ -245,4 +245,35 @@ Data comes only through the ports (`watchTeams`, `watchMembers`, `watchInvitatio
 
 ### 14.3 What is not here
 
-The library and Save (slice 7), comments (slice 8), real adapters (slice 9), "Open an invitation" by pasting a link, Undo for Revoke, the leave dialog's roster list and "also delete my shared tactics", the privacy notice (STORY-079). Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 6".
+Comments (slice 8), real adapters (slice 9), "Open an invitation" by pasting a link, Undo for Revoke, the leave dialog's roster list and "also delete my shared tactics", the privacy notice (STORY-079). Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 6".
+
+## 15. Tactic library and Save (slice 7)
+
+### 15.1 Save from the board
+
+The Save button exists only in `fake` and `real` builds (the gate hands the board a `SaveHook`: label, click, fingerprint of the saved recording; the `off` build has no such prop and no string), and only for a finished recording (review, at least one step). Pressing it flushes the board, writes a `save` pending intent and bumps a counter that `SaveFlow` (`src/phase2/library/SaveFlow.tsx`) reads:
+
+- a guest is sent to the login dialog over the unchanged board (`/login` is a board path); when login succeeds `LoginRoute` goes to `/` (not to the no-team page) and the Save dialog opens; closing the login dialog cancels the whole thing;
+- a person with no team, or an Admin with no team role, gets a small dialog saying why (invitation text, or the Admin no-access text); the board is untouched;
+- everyone else gets the dialog: name (1 to 60, required, inline error, counter), team (plain text for one team, a select for two or more, the active team preselected), visibility Draft (default) or Shared with team, the non-blocking "N pieces have no number in the saved tactic" notice, and a preview drawn by the shared renderer. Saving goes through `TacticsRepo.saveTactic`; a second press while a call is on its way does nothing; offline, quota, access-lost and other errors are one sentence each inside the dialog and the typed values stay; on success a snackbar offers View.
+- the saved recording is remembered by content (`JSON.stringify(rec)`), so leaving the board does not ask again for it (STORY-030); any edit makes it "unsaved" again.
+
+The mapping is pure and tested: `src/core/teams/tacticMap.ts` (`toTacticContent`, `stepsOf`, `sessionFromContent` and helpers; `tests/unit/phase2/tacticMap.test.ts`).
+
+### 15.2 Screens
+
+| Route | What |
+|---|---|
+| `/tactics` | My tactics: the person's own drafts and shared tactics in the active team, newest first, cards with thumbnail, name, Draft or Team pill, step count, court type, date; filter All, Drafts, Shared; search by name or tag in the browser; 12 per page with Load more; empty state; no team gives the no-team text, an Admin gets the no-access page |
+| `/tactics/team` | Team tactics: what members shared with the active team, with the author's display name or "Former member" (names come from the members list; no id is shown) |
+| `/tactics/:id` | Detail: playback from `usePlayback` and `positionsAt` (the shared timeline), the step list, Download GIF through `GifDialog` and the phase 1 pipeline, the viewer's theme (a radio group, stored with the viewer's board settings), Edit a copy, and by right Edit and Delete. The address holds only the tactic id, so it is looked up in the person's teams (active one first); every failure is the same "not found" page; an Admin in no team gets the no-access page |
+
+The account menu lists My tactics and Team tactics for a member of a team (`navItems` rule unchanged; the second entry is added next to the first); the Admin without a team has neither.
+
+### 15.3 Tests
+
+`tests/e2e-p2/library.spec.ts` (Chromium and WebKit): AC-S057-1..5, S058-1, S041-3, S055-1, S059-1, S060-1/3, S061-1..4, S063-1 and the Download GIF from the detail; `tests/unit/phase2/tacticMap.test.ts`. The stored document is read from the fake world in `sessionStorage` only to check what was stored.
+
+### 15.4 Not built
+
+Tags field in the Save dialog and tag chips (STORY-062: search by name and tag over the list exists, tags cannot be entered yet), merge and split of saved steps and editing labels or colours of a saved tactic (v1, STORY-104), Duplicate, Share sheet, comments on the detail (slice 8), sorting menu, a hover preview. Decisions: `sdlc/rules.md`, "Developer decisions, phase 2 slice 7".
