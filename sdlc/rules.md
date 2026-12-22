@@ -289,3 +289,19 @@ Judgement calls of the developer role while building the endpoint handlers, the 
 - Session token: `TokenMinter` is a port; `FakeSessionTokens` (`ft1.<uid>.<expiry>.<flag>.<sha256>`) is for fake mode and tests only and has no security value; the real custom token is the platform's (PP-1).
 - Not done on purpose: per-IP limits and CORS (the platform's HTTP layer, N49 CORS), the 30 s disabled-account cache (a note for the platform), account deletion (STORY-043, needs STORY-080), the roster, squads and stickers (phase 3).
 
+## Developer decisions, phase 2 slice 4 (22.12.2026, "assumed, to confirm")
+
+Judgement calls of the developer role while writing the Rules and the Firestore store. No gate (PP-1, PP-3, PP-4, PP-6, OQ-D3) is touched; everything ran on the local emulator, project `demo-futsal`, loopback; nothing is deployed.
+
+- Admin source in Rules: the platform's `access/{uid}` document (`apps.futsal == 'editor'`), as docs/04 6.1 and 6.4 say, not the app's `users/{uid}.isAdmin` mirror. The handlers never write `access`; the platform must write both together. Tests seed `access` by hand.
+- Rules are API-only: every `write` is `false`, also for the author of a tactic or comment. The PP-3-alt clauses are a commented block (not active, no tests of their own until PP-3 is decided).
+- The team list is the Admin's only. A member cannot list teams (no query could prove it is his team); he reads his teams by id from his `users/{uid}` mirror. This also keeps other teams undiscoverable (N5).
+- Tombstones of removed members (`revokedAt != null`) are unreadable by clients, the Admin included; member reads need `revokedAt == null` in the document, so the client member query is `where revokedAt == null`.
+- Audit is readable by the team admins of that team through `where teamId == ...` (slice 3 decision made real); it is a rule, not a `can()` action, so the matrix oracle uses the core role helpers for it.
+- `users/{uid}`: own `get` needs the full gate (a disabled account reads nothing, N11); no list.
+- Client queries must prove readability: tactics by `visibility == 'team'` or by `authorUid == me` (never one query for both), members by `revokedAt == null`, audit by `teamId`. Counts follow the lists. A comment thread under a tactic made private again is unreadable to everybody.
+- Open listeners are not cut by a change of a dependent document (finding in docs/08 12a): the client watches its own member document to learn about removal within 5 seconds (N9).
+- FirestoreStore: refuses a project id without the `demo-` prefix and any host that is not loopback; transactions retry up to 10 attempts (`contention` after that); `recursiveDelete` walks subcollections and documents that do not exist but have subcollections, in batches of 500; `update` treats top-level keys as literal field names.
+- MemoryStore was changed to match Firestore where the shared suite showed a difference: `orderBy` leaves out documents without the field, ties break by id in the direction of the sort, a range filter never matches a value of another type, and a nested array is refused. New cases are in the shared suite.
+- Rules tests build their world through the real handlers over `FirestoreStore` (so the document shapes are the real ones) and read the expected answers from `can()` and the stored documents, not from the rules.
+
