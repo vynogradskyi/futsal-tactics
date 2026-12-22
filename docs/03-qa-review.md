@@ -1322,3 +1322,45 @@ No other file was edited by QA. **Contradictions C-01..C-32: 32 closed, 0 open, 
 | v1 | n/a | STORY-099 analytics (first-party, logged-in only), 038, 104-106, 113, 114, 121 are not tested in the MVP |
 
 Final owner list: O-1, O-2, O-3 (section 13). Open platform gates, listed separately: PP-1, OQ-11, PP-4, PP-5, PP-3, PP-6, OQ-D3, OQ-9.
+
+---
+
+## Phase 2 QA pass (22.12.2026)
+
+Scope: STORY-040..065 (login, teams, roles, invitations, library, comments, Admin blindness, delete cascade, self-promotion audit) on branch `feat/phase-2-foundation`, against the fake backend (the real handlers over `MemoryStore`, `VITE_PHASE2=fake` build) and the Firestore emulator for rules (`demo-futsal`). No platform repository, no live Firebase, no deploy. Environment: macOS, Playwright Chromium and WebKit (emulation, not real devices), phone 360 px and iPad 820 px widths, reduced motion, offline toggle. Real Telegram, real devices, the Telegram in-app browsers and the real platform were NOT tested.
+
+**What was run (final, on the committed tests).** `npm run check` green (59 test files, 752 tests, 2 expected failures that are the open API defects). `PW_PORT=4451 npm run test:e2e` (phase 1, includes the guest zero-request guard) 640 passed, 3 skipped, 0 failed (run alone: the first run overlapped other suites and timed out 28 tests, so overlapping runs were discarded); `PW_PORT2=4452 npm run test:e2e:p2` 190 passed, 12 skipped (the six open-defect tests on two browsers), 0 failed (156 passed before this pass); `npm run test:emu` 144 tests in 7 files green. (The previews were served from separate build folders under `/tmp` because another process held the Vite preview lock for this project.)
+
+**Mapping.** Every AC and N-test of phase 2 maps to at least one test, either under its own id or through the API suites of `docs/08` section 12 (`tests/backend/api/*.suite.ts` over `MemoryStore` and, in the emulator run, `FirestoreStore`; `tests/rules/*` for the client side; `tests/e2e-p2/*` for the screens). The AC ids with no id in any test title before this pass were checked one by one: N1-N20, N35-N50 and AC-ISO-1..6 are covered under their N-number in those suites; AC-ID-1/2/4/6 by `tests/backend/identity.test.ts`; AC-S049-5 and AC-S050-2/3/6 by `invites.test.ts` and `invitations.suite.ts` (N35, N36, N18, N9). Gaps closed by this pass (titles carry the AC ids):
+
+| AC | New test |
+|---|---|
+| AC-S060-2 | `qa-gaps.spec.ts`: one identical "not found" page for a nonexistent, deleted, over-long and malformed id, another person's draft, another team's tactic and the Admin; a logged-out person gets the login only |
+| AC-S053-2 | `qa-gaps.spec.ts`: the other own team's tactic opens; a team the person is not in is "not found" (the context switch is defect QA-D1) |
+| AC-S064-6 | `qa-gaps.spec.ts`: a 200-comment thread (the cap; docs/03 says 500, the cap is 200, see below) shows 50, folds the rest, the 201st is refused |
+| AC-S042-2 | `qa-gaps.spec.ts`: a token the server no longer accepts ends in the login screen with the board kept |
+| AC-S052-4, AC-S081-2 | `qa-gaps.spec.ts`: a leaver's draft is gone, the shared tactic is "Former member" and is not given back after a new invitation |
+| AC-DEL-1 | `qaPhase2.test.ts`: 600 tactics and 1200 comments removed in default batches, nothing left, index and mirrors clean |
+| AC-S049-7, AC-S054-4 | `qaPhase2.test.ts`: link creation rate limit; 100 logins without an invitation leave the store byte-identical |
+| AC-S055-2, AC-ID-3, AC-ID-7 | `qaPhase2.test.ts`: the Admin's view of a team is the field whitelist, no content counts; no username or Telegram id to anyone |
+| AC-S055-6, AC-S047-2, AC-ISO-1 | `qaPhase2.test.ts` and `qa-exploratory.spec.ts`: a second Admin appointed through a link; two roles in one account (team admin of A, player of B) |
+| Exploratory | `qa-exploratory.spec.ts`: 40-character, 60-character, 500-character, right-to-left, emoji and markup text at 360 px and 820 px (no overflow, no target under 44 px, comments are bidi islands); control, bidi-override and zero-width text refused; rapid double presses; Back/Forward and Back after logout; reload mid-flow; reduced motion; offline; keyboard only |
+
+**Mutation check (AC-ISO-7).** 13 guards were broken one at a time and each was restored with `git checkout` (production code is unchanged): draft filter of the tactic list, last-team-admin guard, comment delete by the tactic author, Admin reads shared tactics, draft comments, team-admin link by any team admin, cap of 5 teams consuming the link, delete cascade leaving the invitation index, "Remove" shown to players, Admin shown tactic pages, and two `firestore.rules` weakenings (draft read, Admin tactic read). All 13 were caught (API suites, `permissions.test.ts`, e2e-p2, and the emulator matrix, N1, N3, N7, N10 tests). No vacuous test was found among those; the unit suites assert both the allow and the deny side.
+
+**Not testable here, or not built (known, stated in the backlog; not new defects).** AC-S042-4 and TG-18 (logout in another tab, platform token), the expiry banner of AC-S042-2, AC-S043-2 (account deletion, STORY-080), AC-S045 (first Admin is a hand step), AC-S048-2 live view, AC-S052-2 roster list in the leave dialog and "also delete my shared tactics", AC-S055-7 and -11 (privacy notice, STORY-079), AC-S061-6 (QA-D4), AC-S050-7 and AC-S041-1 on real Telegram in-app browsers, TG-24..27. A second person acting at the same moment is not possible in the fake (the world lives in one tab's `sessionStorage`), so "removed while on a page" and "two tabs editing" (AC-S061-5, UI) are covered only through the emulator (`live.emu.test.ts`, N9) and the API (`version` conflict), not as a browser test. Differences from the QA proposals, not defects: comments are limited to 20 a minute (docs/03 proposes 5 a minute and 30 an hour) and 200 per tactic (docs/03 AC-S064-6 says 500); the comment field also refuses U+200F (right-to-left mark), which the sanitiser treats as a bidi control.
+
+**Defects found** (severity per section 11; each has a failing test kept as `test.fixme` in `tests/e2e-p2/qa-open-defects.spec.ts` or `it.fails` in `tests/backend/qaOpenDefects.test.ts`; nothing is quarantined, nothing was fixed in production code):
+
+| Id | Severity | AC | What | Reproduction |
+|---|---|---|---|---|
+| QA-D1 | Major | AC-S053-2 | Opening a tactic of another own team by its link does not switch the active team: the chip still names the old team, so "Team tactics" and Save act on the wrong one (workaround: switch by hand) | Gus (Owls and Falcons), active Owls, open a Falcons tactic address: chip stays Owls |
+| QA-D7 | Major | AC-DEL-2, decision 14 | A team admin who leaves keeps his pending invitations: the link is still listed and a newcomer can still log in and join with it | Promote a second coach, he creates a link and leaves, a new person uses the link: joins |
+| QA-D5 | Major | AC-S052-4 | The Leave dialog does not say that the leaver's drafts are deleted at once and irreversibly (server does it) | Save a draft as a player, open Leave: text names only lost access |
+| QA-D2 | Minor | spirit of AC-S115-3 | A 40-character team name without spaces overflows horizontally at 360 px on the join page (274 px, Chromium and WebKit) and on the Teams page and Profile (298 px, WebKit) | Admin creates a team named 40 W, a stranger opens its link |
+| QA-D3 | Minor | AC-S046-1 | Pressing Create team twice quickly makes one team but shows "A team with this name already exists." after the success | double click on Create team |
+| QA-D8 | Minor | AC-S057-4 spirit | Pressing Create link twice quickly can make two pending links (about 1 run in 4 in WebKit under load) | double click on Create link |
+| QA-D4 | Minor | AC-S061-6 | Escape in the edit dialog drops changed text with no warning (known: backlog STORY-061) | change the name, press Escape |
+| QA-D6 | Minor | AC-S064-4 | The same comment sent twice in a row is stored twice; docs/03 says duplicates are throttled | two identical comments |
+
+No Blocker or Critical defect: no cross-team, draft or Admin exposure, no Telegram id or opaque id leak, and no cascade residue was found; the guest board makes no backend request (phase 1 suite, AC-PERF-4). Counts of this pass: 17 new passing UI tests (34 runs on two browsers), 7 new passing API tests, 6 open-defect UI tests (12 skipped runs) and 2 open-defect API tests (expected failures).
