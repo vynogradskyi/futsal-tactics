@@ -1316,8 +1316,8 @@ Six built-in layouts put all 11 pieces (both sides and the ball) into a ready se
 | Preset | Court | Mirror | Suggested tag | Idea |
 |---|---|---|---|---|
 | Corner | Half | Yes | corner | Corner kick for Side 1. The ball lies in the corner arc and the taker (5) stands BEHIND it, just outside the corner on the diagonal through the ball and the corner point, in the out-of-play margin (owner's reference photo; see the margin note below). Attackers: 2 at the top of the area (penalty line), 3 far post, 4 near post edge. Side 1 GK stays back as a safety. Side 2: GK on the line, 2 and 3 on the posts, 4 and 5 mark. |
-| Out (kick-in) | Half | Yes | kick-in | Kick-in for Side 1 on the touchline in the attacking third. The taker (4) is just outside the line with the ball on it. 2 short support, 3 runs along the line, 5 pivot with marker. Side 2 marks man to man. |
-| Start attack | Full | No | build-up | Build-up from the goalkeeper, Side 1 in a 1-2-1 (2 deep, 3 and 4 wide, 5 pivot) with the ball at the GK. Side 2 waits in a 1-2-1 mid block above the halfway line. |
+| Out (kick-in) | Half | Yes | kick-in | Kick-in for Side 1 on the touchline in the attacking third. The taker (4) stands just outside the line, 1.5 m behind the ball (away from the goal), with the ball on the line. 2 short support, 3 runs along the line, 5 pivot with marker. Side 2 marks man to man. On a phone the taker is partly cut by the view edge (the Half margin is 1.2 m). |
+| Start attack | Full | No | build-up | Build-up from the goalkeeper, Side 1 in a 1-2-1 (2 deep, 3 and 4 wide, 5 pivot) with the ball 3 m in front of the GK, at its feet. Side 2 waits in a 1-2-1 mid block above the halfway line. |
 | Start defence | Full | No | pressing | Side 1 defends in a 1-2-1 zone (2 deep, 3 and 4 half-wide, 5 high) against Side 2 building from the halfway line with the ball on Side 2 pivot (5). |
 | Attack 5 with GK | Half | No | flying goalkeeper | Attack with a flying goalkeeper (power play). **Standard chosen: 3-2**: three in front (3, 5 pivot, 4), two behind (2 and the goalkeeper 1 as a field player). Side 2 defends GK plus a **box 2-2** (2 and 3 deep, 4 and 5 up). |
 | Defence against 5 | Full | No | defence vs flying goalkeeper | Defence against a flying goalkeeper. **Standard chosen: box 2-2** with the goalkeeper for Side 1 (2 and 3 deep, 4 and 5 up) against Side 2 attacking with 5 in a 3-2 (Side 2 GK as the deepest of the two behind). Full court because Side 1 defends its own half. |
@@ -1325,8 +1325,8 @@ Six built-in layouts put all 11 pieces (both sides and the ball) into a ready se
 | Preset | Side 1 (x,y) | Side 2 (x,y) | Ball |
 |---|---|---|---|
 | Corner | GK (230,100), 2 (338,96), 3 (362,138), 4 (366,58), 5 (409,-9) | GK (391,100), 2 (384,68), 3 (384,132), 4 (352,76), 5 (352,118) | (398.5,1.5) |
-| Out (kick-in) | GK (230,100), 2 (272,58), 3 (318,40), 4 (300,-11), 5 (352,98) | GK (391,100), 2 (330,58), 3 (355,140), 4 (288,72), 5 (336,110) | (300,1) |
-| Start attack | GK (14,100), 2 (80,100), 3 (130,40), 4 (130,160), 5 (176,100) | GK (388,100), 2 (316,100), 3 (262,62), 4 (262,138), 5 (230,100) | (34,100) |
+| Out (kick-in) | GK (230,100), 2 (272,58), 3 (318,40), 4 (285,-6), 5 (352,98) | GK (391,100), 2 (330,58), 3 (355,140), 4 (288,72), 5 (336,110) | (300,1) |
+| Start attack | GK (14,100), 2 (80,100), 3 (130,40), 4 (130,160), 5 (176,100) | GK (388,100), 2 (316,100), 3 (262,62), 4 (262,138), 5 (230,100) | (44,100) |
 | Start defence | GK (12,100), 2 (84,100), 3 (136,56), 4 (136,144), 5 (180,100) | GK (388,100), 2 (304,100), 3 (252,52), 4 (252,148), 5 (219,100) | (199,100) |
 | Attack 5 with GK | GK (300,132), 2 (300,68), 3 (352,38), 4 (352,162), 5 (360,100) | GK (391,100), 2 (366,68), 3 (366,132), 4 (334,78), 5 (334,122) | (314,128) |
 | Defence against 5 | GK (12,100), 2 (44,62), 3 (44,138), 4 (84,72), 5 (84,128) | GK (178,134), 2 (178,66), 3 (130,36), 4 (130,164), 5 (136,100) | (160,144) |

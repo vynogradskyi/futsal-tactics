@@ -5,7 +5,7 @@ import { mirrorLayout, PRESETS, presetById, presetLayout } from '@/core/presets'
 import type { PieceId, ViewKind } from '@/core/types';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 
-const PINNED_HASH = -256967615;
+const PINNED_HASH = -1276214298;
 const PLAYERS = PIECE_IDS.filter((id) => id !== 'ball');
 
 /** Drawn board areas of the two reference widths (AC-S110-2): a phone at 360 px and a desktop at 1280 px wide. */
@@ -13,6 +13,19 @@ const AREAS: readonly { readonly name: string; readonly w: number; readonly h: n
   { name: '360 px phone', w: 344, h: 480 },
   { name: '1280 px desktop', w: 960, h: 560 },
 ];
+/** The two sizes of the iPad 10.5 inch, in portrait and in landscape. */
+const IPAD_AREAS: readonly { readonly name: string; readonly w: number; readonly h: number }[] = [
+  { name: 'iPad portrait', w: 740, h: 800 },
+  { name: 'iPad landscape', w: 1000, h: 650 },
+];
+/** The only two intended ball-on-a-disc cases: the ball is with the goalkeeper (DS 8.17). */
+const BALL_WITH_GK: ReadonlySet<string> = new Set(['attack5:s1-gk', 'defence5:s2-gk']);
+/**
+ * Known open items, not intended and out of scope of the overlap fix (the presets are approved as drawn): on a 360 px
+ * phone the Corner taker's disc touches the ball disc by about 1 px (27.7 px apart, 28.8 needed), and in Start defence
+ * the ball (at the Side 2 pivot) is 21 px from that pivot and 21 px from the Side 1 pivot. Needs a new owner approval.
+ */
+const KNOWN_OPEN: ReadonlySet<string> = new Set(['corner:s1-4@360 px phone', 'startDefence:s1-4@360 px phone', 'startDefence:s2-4@360 px phone']);
 
 describe('preset data (AC-S110-1)', () => {
   it('has exactly the six presets, each on the court the owner decided', () => {
@@ -67,6 +80,40 @@ describe('preset data (AC-S110-1)', () => {
         }
       }
     }
+  });
+
+  it('no ball disc touches a player disc at 360 px, 1280 px and iPad 10.5 portrait and landscape (only the two ball-with-GK cases are intended)', () => {
+    for (const area of [...AREAS, ...IPAD_AREAS]) {
+      for (const p of PRESETS) {
+        for (const mirrored of [false, true]) {
+          const l = presetLayout(p, mirrored);
+          const vp = createViewport({ view: p.view, areaWidth: area.w, areaHeight: area.h });
+          const d = pieceDiameter(Math.min(vp.width, vp.height));
+          const ball = vp.toScreen(l.ball);
+          for (const id of PLAYERS) {
+            if (BALL_WITH_GK.has(`${p.id}:${id}`) || KNOWN_OPEN.has(`${p.id}:${id}@${area.name}`)) continue;
+            const a = vp.toScreen(l[id]);
+            expect(Math.hypot(a.x - ball.x, a.y - ball.y), `${p.id}${mirrored ? ' mirrored' : ''} ball-${id} at ${area.name}`).toBeGreaterThanOrEqual(d / 2 + (d * config.piece.ballRatio) / 2);
+          }
+        }
+      }
+    }
+  });
+
+  it('Out: the kick-in taker stands outside the touch line, behind the ball (away from the goal), and no more than the Half margin allows is cut', () => {
+    for (const mirrored of [false, true]) {
+      const l = presetLayout(presetById('out'), mirrored);
+      expect(mirrored ? l['s1-3'].y > config.court.height : l['s1-3'].y < 0, 'outside the touch line').toBe(true);
+      expect(l['s1-3'].x, 'behind the ball').toBeLessThan(l.ball.x);
+      expect(Math.abs(l['s1-3'].y - (mirrored ? config.court.height : 0)), 'inside the margin').toBeLessThan(120);
+    }
+  });
+
+  it('Start attack: the ball is in front of the goalkeeper, on the kick-off line, and clear of the goalkeeper on a phone', () => {
+    const l = presetById('startAttack').layout;
+    expect(l.ball.y).toBe(l['s1-gk'].y);
+    expect(l.ball.x).toBeGreaterThan(l['s1-gk'].x);
+    expect(l.ball.x).toBeLessThan(l['s1-1'].x);
   });
 
   it('AC-S110-3 Attack 5 with GK puts the goalkeeper among the attackers (ahead of the other field players of its side) and keeps one GK per side', () => {

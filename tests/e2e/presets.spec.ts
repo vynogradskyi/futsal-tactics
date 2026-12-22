@@ -304,3 +304,52 @@ test.describe('below 1024 px: a modal drawer or sheet', () => {
     await expect(page.getByRole('dialog', { name: 'Positions' })).toHaveCount(0);
   });
 });
+
+test.describe('preset overlaps: the ball never sits on a disc', () => {
+  /** Centre distance in px between the ball and a piece, against the touching distance (player radius plus ball radius). */
+  async function clearance(page: Page, id: PieceId): Promise<{ dist: number; need: number }> {
+    return page.evaluate(({ pieceId, minD, maxD, ratio, ballRatio }) => {
+      const b = document.querySelector('[data-testid="board"]')!.getBoundingClientRect();
+      const c = (sel: string) => {
+        const r = document.querySelector(sel)!.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      const d = Math.min(maxD, Math.max(minD, ratio * Math.min(b.width, b.height)));
+      const p = c(`[data-piece="${pieceId}"]`);
+      const ball = c('[data-piece="ball"]');
+      return { dist: Math.hypot(p.x - ball.x, p.y - ball.y), need: d / 2 + (d * ballRatio) / 2 };
+    }, { pieceId: id, minD: 36, maxD: 56, ratio: 0.085, ballRatio: 0.6 });
+  }
+
+  const CASES: readonly { name: string; id: PresetId; piece: PieceId; mirrored?: boolean }[] = [
+    { name: 'Out taker', id: 'out', piece: 's1-3' },
+    { name: 'Out taker, Right', id: 'out', piece: 's1-3', mirrored: true },
+    { name: 'Start attack goalkeeper', id: 'startAttack', piece: 's1-gk' },
+  ];
+
+  test('desktop 1280x720: the Out taker and the Start attack goalkeeper are clear of the ball', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('board')).toBeVisible();
+    for (const c of CASES) {
+      await page.getByRole('radio', { name: c.mirrored ? 'Right' : 'Left' }).click();
+      await card(page, c.id).click();
+      await expectPreset(page, c.id, !!c.mirrored);
+      const { dist, need } = await clearance(page, c.piece);
+      expect(dist, c.name).toBeGreaterThanOrEqual(need);
+    }
+  });
+
+  test('phone 360x740: the Out taker and the Start attack goalkeeper are clear of the ball', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+    await expect(page.getByTestId('board')).toBeVisible();
+    for (const c of CASES) {
+      await page.getByTestId('positions').click();
+      await page.getByRole('radio', { name: c.mirrored ? 'Right' : 'Left' }).click();
+      await card(page, c.id).click();
+      await expectPreset(page, c.id, !!c.mirrored);
+      const { dist, need } = await clearance(page, c.piece);
+      expect(dist, c.name).toBeGreaterThanOrEqual(need);
+    }
+  });
+});
