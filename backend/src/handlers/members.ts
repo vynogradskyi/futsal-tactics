@@ -1,7 +1,7 @@
 import { err, ok } from '@/core/ports';
 import type { Result, TeamRole, UserId } from '@/core/ports';
 import { can, isSelfPromotion, wouldLeaveNoTeamAdmin } from '@/core/teams';
-import type { MemberFact } from '@/core/teams';
+import type { InvitationRecord, MemberFact } from '@/core/teams';
 import { writeAudit } from '../audit';
 import type { Ctx, Req, UserCtx } from '../ctx';
 import { toAudit, toMember } from '../dto';
@@ -26,6 +26,12 @@ const teamAdminsOf = (members: readonly MemberDoc[], override?: { uid: UserId; r
 /** Revokes a membership inside a transaction: tombstone (no name), mirror, team summary, audit. Shared by remove and leave. */
 async function revokeMembership(ctx: Ctx, tx: Transaction, team: TeamDoc, members: readonly MemberDoc[], target: MemberDoc, op: 'remove' | 'leave', byUid: UserId): Promise<void> {
   const user = (await tx.get(paths.user(target.uid))) as UserDoc | null;
+  // Links the person made are his (QA-D7, decision 14): pending ones are revoked in the same transaction, so the link is unavailable and not listed.
+  const own = (await tx.query(paths.invites(team.id))).map((d) => d.data as unknown as InvitationRecord).filter((i) => i.createdBy === target.uid && i.usedBy === undefined && i.revokedAt === undefined);
+  for (const inv of own) {
+    await tx.update(paths.invite(team.id, inv.id), { revokedAt: ctx.clock.now() });
+    await tx.delete(paths.inviteIndex(inv.tokenHash));
+  }
   await tx.update(paths.member(team.id, target.uid), { revokedAt: ctx.clock.now(), displayName: '', cleanupPending: true });
   if (user) await tx.update(paths.user(target.uid), { teamIds: user.teamIds.filter((t) => t !== team.id) });
   const remaining = members.filter((m) => m.revokedAt === null && m.uid !== target.uid);
