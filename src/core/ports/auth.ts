@@ -1,0 +1,28 @@
+import type { Result, Unsubscribe } from './result';
+import type { Profile, TeamId, UserId } from './types';
+
+/** What the client knows about the signed-in person. `isAdmin` is the platform Admin level only. */
+export interface Session {
+  readonly uid: UserId;
+  readonly profile: Profile;
+  readonly isAdmin: boolean;
+  readonly teamIds: readonly TeamId[];
+}
+
+/** Telegram login payload as the widget or mini app hands it over; verified on the server only. */
+export interface TelegramLoginPayload {
+  readonly fields: Readonly<Record<string, string>>;
+  /** Invitation token, so a first-time user is created only when it is valid. Never stored on the client past login. */
+  readonly inviteToken?: string;
+}
+
+export interface AuthPort {
+  /** Calls back with the session, or null when signed out. The first call tells whether a session was restored. */
+  watchSession(onSession: (session: Session | null) => void): Unsubscribe;
+  signInWithTelegram(payload: TelegramLoginPayload): Promise<Result<Session>>;
+  signOut(): Promise<Result<void>>;
+  /** Neutral check shown before login: the team name for a valid invitation, one refusal for every other case. */
+  peekInvitation(token: string): Promise<Result<{ readonly teamName: string }>>;
+  /** Accepts an invitation as the signed-in user. */
+  acceptInvitation(token: string): Promise<Result<{ readonly teamId: TeamId }>>;
+}

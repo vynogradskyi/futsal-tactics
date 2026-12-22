@@ -17,3 +17,12 @@ export const counterIds = (prefix = 'id'): IdGenerator => {
   let n = 0;
   return { next: () => `${prefix}_${++n}` };
 };
+
+// Phase 2 ports (types only). The UI talks to the backend through these and nothing else (sdlc/project.md "Stack and layout").
+export type * from './result';
+export type * from './types';
+export type * from './auth';
+export type * from './teams';
+export type * from './tactics';
+export type * from './comments';
+export { ok, err } from './result';

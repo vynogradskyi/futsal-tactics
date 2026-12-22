@@ -1,0 +1,125 @@
+/**
+ * Shapes that cross the ports. Opaque ids only: a Telegram id or username never appears in any of these types
+ * (docs/04 6.3, sdlc/project.md "What the reviewer checks"). `src/contract` has the runtime schemas and a compile-time
+ * check that they match these types.
+ */
+
+/** Opaque user id: `u_` plus random characters. */
+export type UserId = `u_${string}`;
+export type TeamId = string;
+export type InvitationId = string;
+export type TacticId = string;
+export type CommentId = string;
+
+export type TeamRole = 'teamAdmin' | 'player';
+export type TeamStatus = 'active' | 'deleting';
+
+export interface Profile {
+  readonly uid: UserId;
+  /** Telegram display name only, never the numeric id or the username. */
+  readonly displayName: string;
+  readonly pictureUrl?: string | undefined;
+}
+
+export interface Team {
+  readonly id: TeamId;
+  readonly name: string;
+  readonly status: TeamStatus;
+  readonly memberCount: number;
+  readonly teamAdmins: readonly { readonly uid: UserId; readonly displayName: string }[];
+}
+
+export interface Member {
+  readonly uid: UserId;
+  readonly role: TeamRole;
+  readonly displayName: string;
+  readonly joinedAt: number;
+}
+
+/** What the team admin sees of a pending invitation. The link is returned once, at creation (`InvitationCreated`). */
+export interface Invitation {
+  readonly id: InvitationId;
+  readonly teamId: TeamId;
+  readonly role: TeamRole;
+  readonly label?: string | undefined;
+  readonly createdBy: UserId;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  readonly status: 'pending' | 'used' | 'revoked' | 'expired';
+}
+
+export interface InvitationCreated {
+  readonly invitation: Invitation;
+  /** Secret token; travels in the URL fragment only and is shown once. */
+  readonly token: string;
+}
+
+export interface AuditRecord {
+  readonly op: 'promote' | 'demote' | 'invite' | 'accept' | 'revoke' | 'remove' | 'leave' | 'teamCreate' | 'teamDelete';
+  readonly teamId: TeamId;
+  readonly targetUid?: UserId | undefined;
+  readonly byUid: UserId;
+  readonly selfPromotion?: boolean | undefined;
+  readonly at: number;
+}
+
+export type CourtType = 'full' | 'half';
+
+export interface TacticPiece {
+  readonly id: string;
+  readonly side: 1 | 2;
+  readonly kind: 'player' | 'gk' | 'ball';
+  /** Shirt number only; no names or images are stored in a tactic. */
+  readonly number?: string | undefined;
+  readonly rosterId?: string | undefined;
+  readonly stickerId?: string | undefined;
+}
+
+/** Integer centimetres in the canonical full-court frame. `hold` is the possession of the ball (phase 1). */
+export interface TacticSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly hold?: { readonly by: string; readonly angle: number } | undefined;
+}
+
+/** The saved tactic: initial layout plus the actions of each step. Keyframes (`from`, `after`) are derived, never stored. */
+export interface TacticContent {
+  readonly schemaVersion: number;
+  readonly courtType: CourtType;
+  readonly sideColors: { readonly s1: string; readonly s2: string };
+  readonly pieces: readonly TacticPiece[];
+  readonly initial: Readonly<Record<string, TacticSpot>>;
+  readonly steps: readonly {
+    readonly title: string;
+    readonly description: string;
+    readonly actions: readonly { readonly pieceId: string; readonly to: TacticSpot }[];
+  }[];
+}
+
+export type TacticVisibility = 'private' | 'team';
+
+export interface TacticSummary {
+  readonly id: TacticId;
+  readonly teamId: TeamId;
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly visibility: TacticVisibility;
+  /** null = former member. */
+  readonly authorUid: UserId | null;
+  readonly stepCount: number;
+  readonly version: number;
+  readonly updatedAt: number;
+}
+
+export interface Tactic extends TacticSummary {
+  readonly content: TacticContent;
+}
+
+export interface TacticComment {
+  readonly id: CommentId;
+  readonly tacticId: TacticId;
+  /** null = former member. */
+  readonly authorUid: UserId | null;
+  readonly body: string;
+  readonly createdAt: number;
+}
