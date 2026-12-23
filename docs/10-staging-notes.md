@@ -159,3 +159,59 @@ Rules and API come from the `platform` repository, always with an explicit `--pr
 - Not mitigated by this plan: no isolated place to rehearse the IAM and Secret Manager steps first, so the first time they run is on production. The owner accepts this and the order in section 7 is followed strictly.
 
 Still open and unchanged: PP-5 (deploy mode), OQ-9 (legal check, photos), OQ-11 (product name), the retention wording of section 1 item 3, and the developer's confirmation of the separate service versus tagged revision (3.1), the owner-only bootstrap command and the exact API list.
+
+## 9. Go-live execution log (23.12.2026, devops, owner "go" for runbook sections 1, 3, 5)
+
+Status: **STOPPED at the Rules diff guard (step 3 of the go). Nothing deployed.** Project `vynogradskyi-platform`, region `europe-west1`, gcloud account is the owner's. No secret value was read; `gcloud secrets versions access` was never run. Evidence files are in the platform checkout's git-ignored `backups/futsal-golive-20261223/` (no secrets in them).
+
+### 9.1 Baseline and rollback copies (done)
+
+- Code: platform branch `feat/futsal-app`, commit `271e6e3585f2f6cd62a0badf4e9b79aa1da1fd93` (equal to `origin/feat/futsal-app`, clean tree).
+- `platform-api` service YAML saved (`platform-api-before.yaml`). Latest ready revision and 100% traffic: `platform-api-00034-rij` (tag `selfcheck`); other tags (`candidate`, `asia-rc`, `s045`, `mediaids`, `calendar`, `caltoken`) point at older revisions. `GET /health` of `platform-api`: `{"ok":true,"revision":"platform-api-00034-rij"}`. Only one Cloud Run service exists in the region (`platform-api`).
+- ACTIVE Firestore ruleset `7cc069b6-3b7c-436c-af58-fe9860a93816` (updated 15.12.2026), saved as `firestore-active.rules`, 170 lines, SHA-256 `45edf3dcbbd8...ca8fe4`. ACTIVE Storage ruleset `407167fa-58e8-48b9-a89c-d29ab885a35f`, saved as `storage-active.rules`, 103 lines, SHA-256 `8430224b61d3...1d35`.
+- Project IAM policy saved before changes (`project-iam-before.json`).
+- Baseline test counts on that commit (Java 21 from `openjdk@21`):
+
+| Suite | Result |
+|---|---|
+| `npm run check` | 28 files, 340 passed, 2 skipped (342) |
+| `npm run test:rules` (family tree, todo Storage, story photos Rules) | 110 passed |
+| `npm run api:test` | 851 passed (43 files) + emulator 2 passed |
+| `npm run test:futsal` | 104 (store and API over Firestore) + 38 (Rules) passed |
+| `npm run test:futsal-auth` | 2 passed |
+| `npm run test:futsal-admin` | 8 passed |
+
+  Note: a first run of the emulator suites failed with "port taken" because another session (the asia worktree) was running its own emulator on the same default ports; it was not touched, and the suites were re-run once the ports were free (all green above). Parallel emulator runs on this machine collide.
+
+### 9.2 APIs, service account, IAM (done, all reversible)
+
+- `gcloud services list --enabled` already showed `secretmanager.googleapis.com` and `iamcredentials.googleapis.com` (plus run, cloudbuild, artifactregistry, firestore, firebaserules, billingbudgets). Nothing had to be enabled.
+- Created service account `futsal-api@vynogradskyi-platform.iam.gserviceaccount.com`. No key.
+- Granted exactly three bindings: `roles/iam.serviceAccountTokenCreator` on that service account itself; `roles/datastore.user` on the project; `roles/secretmanager.secretAccessor` on the secret `futsal-bot-token-test` only (version 1 enabled; verified with `versions list`, no access).
+- Project policy diff before and after: one added member line (the new service account under `roles/datastore.user`). `platform-api@...` and the default compute account received nothing.
+
+### 9.3 Rules diff guard: NOT OK, stop
+
+`npm run futsal:rules-diff -- backups/futsal-golive-20261223/firestore-active.rules` printed `NOT OK: 102 non-futsal line(s) differ` (exit 1). The storage guard (`... storage-active.rules storage.rules`) printed `NOT OK: 31 non-futsal line(s) differ`. The extra lines are the **todo (Asia) rules** that exist on the branch base `codex/platform-foundation` but are not in the live ruleset (goals, stages, dutyChecks, savingsMonths, schoolSchedules, `apps/todo/admins`, `calendarBindings`, `nestedMediaReadable`, todo media paths and similar). So the branch's `firestore.rules` is the whole todo-inclusive file plus the futsal block; deploying it would also publish the unreleased todo rules, which the runbook forbids. Per the owner's instruction: no Rules deploy, no `futsal-api` deploy, nothing past this point. The full guard outputs are in `guard-firestore.txt` and `guard-storage.txt`.
+
+Possible ways forward (owner and developer decision, not taken): (a) build a release branch from the live release line (as the earlier `release/story-034`) plus only the futsal block, then re-run the guard; (b) release the todo Rules deliberately, which is a separate decision for the todo work and its tests; (c) developer produces a rules file = live ruleset + futsal block only.
+
+### 9.4 Not done (by the stop, or outside the authorization)
+
+Rules deploy; `futsal-api` Cloud Run service; Firebase web app (the client config is needed only for the client build, runbook 7.2, so it was not created at this stage); flag, `FUTSAL_ORIGINS`, secret attachment; test Hosting site; first Admin.
+
+### 9.5 Budget alert (read-only)
+
+Billing account of the project: `billingAccounts/01E23F-88B553-E75DA6`, billing enabled. One budget exists: "Firebase Project vynogradskyi-platform", 30 PLN, alert thresholds 50%, 90%, 100% (notification only, no cap). `billingbudgets` API is enabled, permission was sufficient.
+
+### 9.6 Rollback of what this session created
+
+```
+P=vynogradskyi-platform; SA=futsal-api@$P.iam.gserviceaccount.com
+gcloud secrets remove-iam-policy-binding futsal-bot-token-test --project $P --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
+gcloud projects remove-iam-policy-binding $P --member=serviceAccount:$SA --role=roles/datastore.user
+gcloud iam service-accounts remove-iam-policy-binding $SA --project $P --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+gcloud iam service-accounts delete $SA --project $P
+```
+
+Rules rollback (not needed, nothing deployed): redeploy `firestore-active.rules` (ruleset `7cc069b6-...`).
