@@ -134,11 +134,12 @@
 .p2-list > li, .p2-grid > li { min-width: 0; }
 .p2-card { max-width: 100%; box-sizing: border-box; }
 
-/* Header: one row at 360 px (Back, title, chip, account), the title shortens with an ellipsis (its full text is the title attribute). */
+/* Header: one row at 360 px (Back, title, chip, account); the title takes at most two lines and then shortens with an ellipsis (its full text is the title attribute).
+   Two lines because "Администратор платформы" does not fit one at 360 px (STORY-142). */
 .p2-back { min-width: 44px; min-height: 44px; justify-content: center; }
 @media (max-width: 599px) {
   .p2-head { gap: 6px; padding: 6px 8px; }
-  .p2-head h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .p2-head h1 { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .p2-back-text { display: none; }
   .p2-back { padding: 0; }
   .p2-head .p2-chip { max-width: 8rem; flex: none; }

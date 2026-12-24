@@ -137,3 +137,24 @@ export async function startGif(page: Page, how: 'click' | 'enter' = 'click'): Pr
   else await page.keyboard.press('Enter');
   if (steps > 30) await page.getByRole('alertdialog').getByRole('button', { name: 'Create GIF' }).click();
 }
+
+/** Elements whose text is cut off or that stick out of the viewport (checked at 360 px). */
+export async function clippedIn(page: Page, root: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    const w = document.documentElement.clientWidth;
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${sel}, ${sel} *`))) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+      if (!own || el.clientWidth <= 1 || el.clientHeight <= 1) continue; // visually hidden text (screen-reader only) is clipped on purpose
+      const cs = getComputedStyle(el);
+      const name = `${el.tagName.toLowerCase()}[${(el.textContent ?? '').trim().slice(0, 40)}]`;
+      if (r.right > w + 1 || r.left < -1) out.push(`${name} outside the screen (${Math.round(r.left)}..${Math.round(r.right)} of ${w})`);
+      const cuts = cs.overflowX !== 'visible' || cs.textOverflow === 'ellipsis';
+      if (cuts && el.scrollWidth > el.clientWidth + 1) out.push(`${name} cut off horizontally (${el.scrollWidth} > ${el.clientWidth})`);
+      if (cs.overflowY !== 'visible' && el.scrollHeight > el.clientHeight + 1 && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll') out.push(`${name} cut off vertically`);
+    }
+    return out;
+  }, root);
+}

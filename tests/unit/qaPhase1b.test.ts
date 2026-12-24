@@ -211,7 +211,7 @@ describe('viewer settings read back from hostile storage (AC-S013, AC-S019-2)', 
   });
 
   it('a valid stored choice is kept, and an empty store gives the defaults', () => {
-    expect(parseSettings('{"theme":"blue","labels":"none","pieceStyle":"photos"}')).toEqual({ theme: 'blue', labels: 'none', pieceStyle: 'discs' });
+    expect(parseSettings('{"theme":"blue","labels":"none","pieceStyle":"photos"}')).toEqual({ theme: 'blue', labels: 'none', pieceStyle: 'discs', language: 'en' });
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 

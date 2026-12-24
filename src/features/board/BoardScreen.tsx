@@ -14,10 +14,11 @@ import { totalSeconds } from '@/core/config';
 import type { GifJob } from '@/gif';
 import { localBoardStore } from '@/adapters/boardStore';
 import { localSettingsStore, type Settings } from '@/adapters/settingsStore';
-import { t } from '@/i18n';
+import { decimal1, t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
 import { PositionsPanel } from '../presets/PositionsPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
+import { storedLanguage } from '../settings/language';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PiecePopover } from './PiecePopover';
 import { pieceLabel } from './pieceLabel';
@@ -164,7 +165,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
       if (id === 'ball' && held) noteBall(to);
       // The Half court is schematic and not to scale: no distance in metres is spoken there (AC-S006-3).
       if (id === 'ball' && held) setAnnouncement('');
-      else setAnnouncement(session.board.view === 'half' ? t('key.movedHalf', { label }) : t('key.moved', { label, x: (next.x / 100).toFixed(1), y: (next.y / 100).toFixed(1) }));
+      else setAnnouncement(session.board.view === 'half' ? t('key.movedHalf', { label }) : t('key.moved', { label, x: decimal1(next.x / 100), y: decimal1(next.y / 100) }));
       // A moved piece goes on top, which reorders the SVG nodes and drops focus: give it back after the render.
       requestAnimationFrame(() => (document.querySelector(`[data-piece="${id}"]`) as SVGElement | null)?.focus());
     },
@@ -238,7 +239,8 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     return () => window.removeEventListener('beforeunload', onBefore);
   }, [unsaved]);
 
-  const changeSettings = (next: Settings) => {
+  const changeSettings = (changed: Settings) => {
+    const next = { ...changed, language: storedLanguage() }; // the language is written by its own switch, never by a stale copy here
     setSettings(next);
     settingsStore.save(next);
   };

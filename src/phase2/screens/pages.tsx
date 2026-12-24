@@ -3,7 +3,9 @@ import { Link, useLocation } from 'wouter';
 import type { Session } from '@/core/ports';
 import { myRoles, roleIn } from '@/core/teams';
 import { sessionPendingStore } from '@/adapters/pendingStore';
+import { UNREVIEWED, t, useLocale, type Locale } from '@/i18n';
 import { tp } from '@/i18n/phase2';
+import { chooseLanguage } from '@/features/settings/language';
 import { deletePhase } from '../accountDelete';
 import { useMyTeams } from '../data';
 import { useAccount } from '../session';
@@ -102,11 +104,17 @@ export function ProfilePage({ session }: { readonly session: Session }) {
   const savedName = session.profile.displayName;
   const savedLang = session.profile.language ?? 'en';
   const [name, setName] = useState(savedName);
-  const [lang, setLang] = useState<'en' | 'ru' | 'uk'>(savedLang);
+  // The language is the viewer's own setting (STORY-142): the field shows and changes the language of this device at once, with no round trip;
+  // Save sends it to the profile only when the person changed it here.
+  const active = useLocale();
+  // What was picked here; it is what Save sends, even when the language chunk has not finished loading yet.
+  const [picked, setPicked] = useState<Locale | null>(null);
+  const lang = picked ?? active;
+  const [langFailed, setLangFailed] = useState(false);
   const [note, setNote] = useState<'saved' | 'failed' | null>(null);
   const used = codePoints(name.trim());
   const valid = used >= 1 && used <= NAME_MAX;
-  const changed = name.trim() !== savedName || lang !== savedLang;
+  const changed = name.trim() !== savedName || (picked !== null && picked !== savedLang);
   const roles = myRoles(session, mine ?? []);
   const [deleting, setDeleting] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -119,7 +127,7 @@ export function ProfilePage({ session }: { readonly session: Session }) {
           e.preventDefault();
           setNote(null);
           void services.auth
-            .updateProfile({ ...(name.trim() !== savedName ? { displayName: name.trim() } : {}), ...(lang !== savedLang ? { language: lang } : {}) })
+            .updateProfile({ ...(name.trim() !== savedName ? { displayName: name.trim() } : {}), ...(picked !== null && picked !== savedLang ? { language: picked } : {}) })
             .then((r) => setNote(r.ok ? 'saved' : 'failed'));
         }}
       >
@@ -132,12 +140,21 @@ export function ProfilePage({ session }: { readonly session: Session }) {
         </div>
         <div className="p2-field">
           <label htmlFor={ids.lang}>{tp('profile.language')}</label>
-          <select id={ids.lang} value={lang} onChange={(e) => (setLang(e.target.value as 'en' | 'ru' | 'uk'), setNote(null))} data-testid="profile-language">
+          <select id={ids.lang} value={lang} onChange={(e) => {
+              const next = e.target.value as Locale;
+              setNote(null);
+              setPicked(next);
+              void chooseLanguage(next).then((ok) => {
+                setLangFailed(!ok);
+                if (!ok) setPicked(null);
+              });
+            }} data-testid="profile-language">
             <option value="en">{tp('profile.language.en')}</option>
             <option value="ru">{tp('profile.language.ru')}</option>
             <option value="uk">{tp('profile.language.uk')}</option>
           </select>
-          <small>{tp('profile.language.note')}</small>
+          <small>{langFailed ? t('settings.language.failed') : tp('profile.language.note')}</small>
+          {UNREVIEWED.includes(active) ? <small data-testid="profile-unreviewed">{t('settings.language.unreviewed')}</small> : null}
         </div>
         <button type="submit" className="btn primary" disabled={!changed || !valid} data-testid="profile-save">{tp('profile.save')}</button>
         <p role="status" data-testid="profile-note">{note === 'saved' ? tp('profile.saved') : note === 'failed' ? tp('profile.saveFailed') : ''}</p>

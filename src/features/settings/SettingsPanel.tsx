@@ -3,7 +3,8 @@ import { goalkeeperWarnings, lowContrastThemes, sideWarnings, type ColorWarning 
 import type { ColorChoice } from '@/core/look';
 import { deriveBall, type LookColors } from '@/core/palette';
 import type { LabelMode, PieceStyle, ThemeKey } from '@/core/types';
-import { t, type MessageKey } from '@/i18n';
+import { LOCALES, UNREVIEWED, t, useLocale, type Locale, type MessageKey } from '@/i18n';
+import { chooseLanguage } from './language';
 import { BallCheck } from './BallCheck';
 import { ColorSwatches } from './ColorSwatches';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
@@ -56,6 +57,12 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
       if (others.length > 0) lines.push(t('colors.warn.alsoLow', { themes: others.map((k) => t(`theme.${k}` as MessageKey)).join(', ') }));
     }
     return lines;
+  };
+  const language = useLocale();
+  const [langFailed, setLangFailed] = useState(false);
+  const pickLanguage = (l: Locale) => {
+    if (l === language) return;
+    void chooseLanguage(l).then((ok) => setLangFailed(!ok));
   };
   const rows = [
     { which: 'side1' as const, label: t('settings.side1'), taken: { hex: colors.side2, by: t('settings.side2') } },
@@ -187,6 +194,29 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
             ))}
           </div>
           <p className="note" id="style-note">{t('settings.style.note')}</p>
+        </section>
+        <section aria-labelledby="language-title">
+          <h3 id="language-title">{t('settings.language.title')}</h3>
+          <div role="radiogroup" aria-labelledby="language-title" className="label-modes">
+            {LOCALES.map((l) => (
+              <button
+                key={l} type="button" role="radio" data-language={l} lang={l} aria-checked={language === l} tabIndex={language === l ? 0 : -1}
+                className="btn label-mode" onClick={() => pickLanguage(l)}
+                onKeyDown={(e) => {
+                  const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+                  if (!d) return;
+                  e.preventDefault();
+                  const next = LOCALES[(LOCALES.indexOf(l) + d + LOCALES.length) % LOCALES.length]!;
+                  pickLanguage(next);
+                  requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-language="${next}"]`)?.focus());
+                }}
+              >
+                {t(`language.${l}`)}
+              </button>
+            ))}
+          </div>
+          <p className="note" role="status" data-testid="language-note">{langFailed ? t('settings.language.failed') : UNREVIEWED.includes(language) ? t('settings.language.unreviewed') : ''}</p>
+          <p className="note">{t('settings.language.note')}</p>
         </section>
         <section aria-labelledby="device-title">
           <h3 id="device-title">{t('settings.device.title')}</h3>

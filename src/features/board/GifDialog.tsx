@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { config } from '@/core/config';
 import { exportGif, GifCancelled, GifTooBig, milestone, type GifJob } from '@/gif';
-import { t } from '@/i18n';
+import { decimal1, t } from '@/i18n';
 import { focusBack } from './focusBack';
 
 type State =
@@ -9,7 +9,7 @@ type State =
   | { readonly kind: 'done'; readonly url: string; readonly blob: Blob }
   | { readonly kind: 'failed'; readonly reason: 'tooBig' | 'error' };
 
-const mb = (n: number): string => `${(n / (1024 * 1024)).toFixed(1)} MB`;
+const mb = (n: number): string => t('gif.size.mb', { value: decimal1(n / (1024 * 1024)) });
 
 interface Props {
   readonly job: GifJob;

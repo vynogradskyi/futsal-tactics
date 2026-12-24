@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { config } from '@/core/config';
 import type { Step } from '@/core/recording';
 import { stepIndexAt } from '@/core/timeline';
-import { t } from '@/i18n';
+import { decimal1, t } from '@/i18n';
 import type { PieceInfo } from '@/core/types';
 import { stepName } from './stepTitle';
 import type { Playback } from './usePlayback';
@@ -17,7 +17,7 @@ interface Props {
 }
 
 export function PlaybackBar({ playback: pb, steps, pieces, onClose, extra }: Props) {
-  const secs = (ms: number) => (ms / 1000).toFixed(1);
+  const secs = (ms: number) => decimal1(ms / 1000);
   // The caption names the step the timeline is in (STORY-033): the opening hold is the start position.
   const index = stepIndexAt(pb.t, steps.length);
   const step = steps[index];

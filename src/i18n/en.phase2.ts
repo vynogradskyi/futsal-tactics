@@ -246,7 +246,7 @@ export const enPhase2 = {
   'profile.language.en': 'English',
   'profile.language.ru': 'Русский',
   'profile.language.uk': 'Українська',
-  'profile.language.note': 'Only English is translated so far. Your choice is kept for when more languages arrive.',
+  'profile.language.note': 'Changes the language of the app on this device. Press Save changes to keep it in your profile too.',
   'profile.roles': 'Roles',
   'profile.roles.none': 'No role yet',
   'profile.teams': 'Teams',
