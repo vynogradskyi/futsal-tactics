@@ -107,7 +107,10 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
             reqKey.clear();
             setName('');
             onDone(tp('admin.create.done', { name: r.value.name }));
-          } else setError(r.error.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(r.error.code)));
+          } else {
+            if (r.error.code === 'not_found') reqKey.clear(); // a replay whose team is gone: the next press is a new action
+            setError(r.error.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(r.error.code)));
+          }
         });
       }}
     >

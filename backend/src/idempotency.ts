@@ -17,7 +17,8 @@ import type { Json, Reader, Transaction } from './store/Store';
  *  - same key, a different body: `invalid`;
  *  - an expired record (older than `config.idempotency.windowMs`) is treated as absent and overwritten.
  *
- * Account deletion (STORY-043) removes `users/{uid}/idem` together with the user subtree; nothing here needs a separate step.
+ * Account deletion: no handler exists yet. The account-deletion story (STORY-043/080) must recursively delete `users/{uid}/idem` (the subcollection
+ * is NOT removed by deleting the user document); AC added to both stories.
  */
 export type IdemScope = 'tactics.save' | 'teams.create';
 
@@ -42,7 +43,8 @@ export function canonicalJson(v: Json | undefined): string {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map((x) => canonicalJson(x as Json)).join(',')}]`;
   const o = v as { readonly [k: string]: Json };
-  return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`).join(',')}}`;
+  // a property whose value is undefined is skipped, as JSON.stringify does: {a: 1, b: undefined} and {a: 1} are the same body
+  return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`).join(',')}}`;
 }
 
 /** The record path and the body hash of a keyed call. `body` is the normalised input WITHOUT the key. */

@@ -211,7 +211,12 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
     const r = await tactics.saveTactic(teamId, { title, tags: [], visibility, content: mapped.content }, reqKey.forContent(JSON.stringify([teamId, title, visibility, mapped.content])));
     inFlight.current = false;
     setBusy(false);
-    if (!r.ok) return void setError(ERR[r.error.code] ?? 'save.err.generic');
+    if (!r.ok) {
+      // `not_found` on a keyed create: the server holds a record for a team that is gone (or the team changed under us); forget the key so
+      // the person can retry as a new action instead of meeting the same answer on every press.
+      if (r.error.code === 'not_found') reqKey.clear();
+      return void setError(ERR[r.error.code] ?? 'save.err.generic');
+    }
     reqKey.clear();
     onSaved({ id: r.value.id, teamName: team.name }, recFingerprint(board.rec!));
   };

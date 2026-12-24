@@ -1,3 +1,4 @@
+import { TransportFailure } from '@/core/ports';
 import type { ApiErrorCode, ApiError, OnData, OnError, Result, Unsubscribe } from '@/core/ports';
 import { BASE } from './backend';
 import type { FakeBackend } from './backend';
@@ -16,7 +17,8 @@ export interface Call {
 /**
  * The fake transport: builds a real `Request`, hands it to the real router and turns the `Response` into a `Result`. It knows no
  * rights; the handlers decide. A transport failure (a 503, a body that is not JSON) is reported as `invalid`: the closed error set of
- * the ports has no "unavailable" code and the UI shows one generic "could not do that" message for it.
+ * the ports has no "unavailable" code and the UI shows one generic "could not do that" message for it. A lost answer is the real
+ * transport's `TransportFailure('network')`.
  */
 export class FakeTransport {
   constructor(
@@ -45,7 +47,7 @@ export class FakeTransport {
       const at = this.lost.findIndex((l) => l.method === c.method && l.path.test(c.path));
       if (at >= 0) {
         this.lost.splice(at, 1);
-        return { ok: false, error: { code: 'invalid' } };
+        return { ok: false, error: new TransportFailure('network') }; // what the real transport reports for a dropped connection
       }
       if (res.ok) return { ok: true, value: json as T };
       const code = (json as { code?: unknown } | null)?.code;

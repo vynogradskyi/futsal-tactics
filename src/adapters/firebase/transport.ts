@@ -1,18 +1,11 @@
 import { routeById } from '@/contract/routes';
 import type { ReadRouteId, RouteId } from '@/contract/routes';
-import type { ApiError, ApiErrorCode, Result } from '@/core/ports';
+import { TransportFailure } from '@/core/ports';
+import type { ApiErrorCode, Result } from '@/core/ports';
 
 const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked'];
 
-/**
- * The closed error set of the ports has no "unavailable" code, so a transport failure (503 and other 5xx, no network, a timeout, an
- * answer that is not what the route table promises) is an `invalid` refusal that also says WHY. The UI shows one generic "could not
- * do that" sentence for it, like for the fake transport; tests and logs can tell the cases apart with `instanceof`.
- */
-export class TransportFailure implements ApiError {
-  readonly code = 'invalid' as const;
-  constructor(readonly reason: 'unavailable' | 'network' | 'timeout' | 'malformed') {}
-}
+export { TransportFailure } from '@/core/ports';
 
 export interface CallArgs {
   readonly params?: Readonly<Record<string, string>>;

@@ -13,10 +13,10 @@ afterAll(() => {
   for (const d of out) rmSync(d, { recursive: true, force: true });
 });
 
-async function buildReal(extraEnv: Record<string, string> = {}): Promise<{ file: string; text: string }[]> {
+async function buildMode(mode: 'real' | 'fake', extraEnv: Record<string, string> = {}): Promise<{ file: string; text: string }[]> {
   const dir = mkdtempSync(join(tmpdir(), 'futsal-real-'));
   out.push(dir);
-  const env = { VITE_PHASE2: 'real', ...extraEnv };
+  const env = { VITE_PHASE2: mode, ...extraEnv };
   const before = Object.keys(env).map((n) => process.env[n]);
   Object.assign(process.env, env);
   try {
@@ -29,11 +29,14 @@ async function buildReal(extraEnv: Record<string, string> = {}): Promise<{ file:
     .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 }
 
+const buildReal = (extraEnv: Record<string, string> = {}) => buildMode('real', extraEnv);
+
 describe('real build', () => {
   it('has the real adapters, Firebase only in lazy chunks, no fake world, no Telegram script', async () => {
     const files = await buildReal();
     const lower = files.map((f) => ({ ...f, text: f.text.toLowerCase() }));
-    for (const w of ['memorystore', 'futsal.fake', 'synthetic_test_token', 'telegram.org', 'telegram-widget']) {
+    // the lost-answer test aid of the fake adapter (STORY-141) never ships in the real build
+    for (const w of ['memorystore', 'futsal.fake', 'synthetic_test_token', 'telegram.org', 'telegram-widget', 'losenextanswer', '__futsalfake']) {
       expect(lower.filter((f) => f.text.includes(w)).map((f) => `${f.file}: ${w}`), w).toEqual([]);
     }
     const entry = lower.filter((f) => /^assets\/index-[\w-]+\.js$/.test(f.file));
@@ -53,5 +56,13 @@ describe('real build', () => {
     expect(withFlag.some((f) => f.text.includes('telegram.org/js/telegram-widget.js'))).toBe(true);
     const noName = await buildReal({ VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '' });
     expect(noName.some((f) => f.text.toLowerCase().includes('telegram-widget'))).toBe(false);
+  }, 120_000);
+
+  it('the fake build has the lost-answer test aid in exactly one chunk, never in the entry (control for the real-build check)', async () => {
+    const files = await buildMode('fake');
+    const holders = files.filter((f) => f.text.includes('loseNextAnswer') && f.text.includes('__futsalFake')).map((f) => f.file);
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).not.toMatch(/^assets\/index-[\w-]+\.js$/);
+    expect(files.filter((f) => /^assets\/index-[\w-]+\.js$/.test(f.file) && f.text.includes('__futsalFake'))).toEqual([]);
   }, 120_000);
 });

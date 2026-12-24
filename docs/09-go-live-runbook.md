@@ -185,6 +185,7 @@ Only after the test round passes and the owner writes "go" separately: PP-5 deci
 | The existing Blaze billing of `P` | pay as you go; check the budget alert (step 1.4) |
 | A new Cloud Run service `futsal-api` | per request, no min instances, scales to zero |
 | Cloud Run `platform-api` requests | every login, write, `/session` read and invitation poll (visible screens only); no min instances |
+| Firestore reads (idempotency, STORY-141) | one extra Firestore query (and a batched delete when records are expired) per keyed Save and per createTeam, for the lazy pruning of the user's expired idempotency records |
 | Firestore reads | the Rules gate reads up to four documents per client read; listeners read each changed document; lists read full documents |
 | Secret Manager | one secret, one version, a few accesses per cold start |
 | IAM `signBlob` | one call per login |

@@ -112,7 +112,7 @@ Library versions are in `package.json` (exact) and the lockfile: React 18.3, Vit
 
 ### Test-hook policy
 
-- Production code contains NO test-only code paths: no `window.__test`, no query-string switches, no globals, no env-dependent behaviour. Time and ids are injected through the `Clock` and `IdGenerator` ports, so unit tests are exact without hooks.
+- Production code contains NO test-only code paths: no `window.__test`, no query-string switches, no globals, no env-dependent behaviour. Time and ids are injected through the `Clock` and `IdGenerator` ports, so unit tests are exact without hooks. Exemption: the fake adapter (`src/adapters/fake`) is test infrastructure and may carry a test aid (`__futsalFake`, STORY-141); `tests/unit/realBuild.test.ts` guards that it never reaches the real build.
 - The only test affordances in the DOM are inert attributes: `data-testid` on the board and controls, `data-piece="<id>"` on pieces, `data-view`, `data-theme`. They ship to production on purpose (a few bytes, no behaviour).
 - E2E tests read state through the DOM and `localStorage` only, as a user's browser would. If a test needs something the DOM does not expose, the fix is a real accessible name or role, not a hook.
 - Every e2e test runs inside the guard in `tests/e2e/fixtures.ts`: a request outside the app's own origin, a failed request, a `console.error` or a page error fails the test (metric M4, AC-PERF-4).

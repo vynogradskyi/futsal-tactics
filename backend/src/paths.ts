@@ -12,7 +12,7 @@ export const paths = {
   user: (uid: string) => `${ROOT}/users/${uid}`,
   /**
    * Idempotency records of one user (STORY-141): `users/{uid}/idem/{hash(scope:teamId:requestId)}`. Server-written only: `users/{uid}` has a
-   * rule, its subcollections have none, so the deny-all applies. Account deletion (STORY-043) removes them with the user subtree.
+   * rule, its subcollections have none, so the deny-all applies. The account-deletion story (STORY-043/080) must recursively delete them (no handler yet).
    */
   idemAll: (uid: string) => `${ROOT}/users/${uid}/idem`,
   idem: (uid: string, keyHash: string) => `${ROOT}/users/${uid}/idem/${keyHash}`,

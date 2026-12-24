@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { teamsConfig } from '@/core/teams/config';
 import { defaultServerConfig } from '../../../backend/src/config';
+import { canonicalJson, pruneIdem } from '../../../backend/src/idempotency';
 import { paths } from '../../../backend/src/paths';
 import { DAY, addPlayer, bootstrapAdmin, buildTeam, forgetCounters, makeApi, tacticInput } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
@@ -38,6 +39,12 @@ export function describeIdempotencyApi(name: string, factory: StoreFactory): voi
       a.call<Tac>(who, 'tactics.save', { params: { teamId }, body: { ...tacticInput(title, visibility), ...(key !== undefined ? { requestId: key } : {}) } });
     const tacticDocs = async (a: Api, teamId: string) => a.store.query(paths.tactics(teamId));
     const records = async (a: Api, uid: string) => a.store.query(paths.idemAll(uid));
+
+    it('canonicalJson sorts keys and skips undefined properties, as JSON.stringify does', () => {
+      expect(canonicalJson({ b: 1, a: 'x' })).toBe('{"a":"x","b":1}');
+      expect(canonicalJson({ a: 1, b: undefined } as never)).toBe(canonicalJson({ a: 1 }));
+      expect(canonicalJson({ n: { z: undefined, y: [1, { q: undefined }] } } as never)).toBe('{"n":{"y":[1,{}]}}');
+    });
 
     describe('tactics.save', () => {
       it('the same key and the same input twice: one tactic, the same answer; the counters count it once', async () => {
@@ -220,6 +227,35 @@ export function describeIdempotencyApi(name: string, factory: StoreFactory): voi
         // the next keyed write finishes the job
         await saveKeyed(a, pat, teamId, rid(16), 'Another');
         expect((await records(a, pat)).filter((d) => (d.data['expiresAt'] as number) <= T0)).toHaveLength(0);
+      });
+
+      it('a team that is being deleted refuses a keyed save as not_found: no replay, no new tactic, no new record', async () => {
+        const a = await make();
+        const { teamId, pat } = await setup(a);
+        expect((await saveKeyed(a, pat, teamId, rid(18))).ok).toBe(true);
+        expect(await records(a, pat)).toHaveLength(1);
+        await a.store.set(paths.team(teamId), { ...(await a.store.get(paths.team(teamId)))!, status: 'deleting' });
+        expect(await saveKeyed(a, pat, teamId, rid(18))).toEqual(NOT_FOUND); // the old key: not a replay
+        expect(await saveKeyed(a, pat, teamId, rid(19), 'New one')).toEqual(NOT_FOUND); // a new key: nothing is created
+        expect(await records(a, pat)).toHaveLength(1);
+        expect(await tacticDocs(a, teamId)).toHaveLength(1);
+      });
+
+      it('pruneIdem itself respects its batch limit: 45 expired records go in rounds of 20, then 20, then 5; live ones stay; a store failure is swallowed', async () => {
+        const a = await make();
+        const { pat } = await setup(a);
+        for (let i = 0; i < 45; i++) await a.store.set(paths.idem(pat, `h${String(i).padStart(2, '0')}`), { scope: 'tactics.save', bodyHash: 'x', resultId: 'tac_gone', createdAt: T0 - 2 * DAY, expiresAt: T0 - 1 - i });
+        await a.store.set(paths.idem(pat, 'live'), { scope: 'tactics.save', bodyHash: 'x', resultId: 'tac_gone', createdAt: T0, expiresAt: T0 + 5 });
+        // a small write batch (7) must not change how many records one pass takes: the pass takes `pruneBatch` and writes them in chunks
+        const ctx = { store: a.store, clock: a.clock, config: { ...defaultServerConfig, batchSize: 7 } };
+        expect(await pruneIdem(ctx, pat)).toBe(20);
+        expect(await records(a, pat)).toHaveLength(26);
+        expect(await pruneIdem(ctx, pat)).toBe(20);
+        expect(await pruneIdem(ctx, pat)).toBe(5);
+        expect(await pruneIdem(ctx, pat)).toBe(0);
+        expect((await records(a, pat)).map((d) => d.path.split('/').pop())).toEqual(['live']);
+        const broken = { ...ctx, store: { ...a.store, query: async () => { throw new Error('store down'); } } } as unknown as typeof ctx;
+        expect(await pruneIdem(broken, pat)).toBe(0);
       });
 
       it('a malformed or foreign record is treated as absent (a new tactic is made and the record is replaced)', async () => {
