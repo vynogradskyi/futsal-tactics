@@ -110,8 +110,8 @@ describe('the invitation token stays in memory', () => {
 
 describe('account paths', () => {
   it('only the account paths load the account code by address; the board root never does', () => {
-    for (const p of ['/login', '/join', '/teams', '/teams/t_1', '/profile', '/admin', '/tactics', '/tactics/x']) expect(isAccountPath(p)).toBe(true);
-    for (const p of ['/', '/index.html', '/teamsx', '/loginx', '/assets/x.js', '/sw.js', '/version.json']) expect(isAccountPath(p)).toBe(false);
+    for (const p of ['/login', '/join', '/teams', '/teams/t_1', '/profile', '/admin', '/tactics', '/tactics/x', '/privacy']) expect(isAccountPath(p)).toBe(true);
+    for (const p of ['/', '/index.html', '/teamsx', '/loginx', '/privacyx', '/assets/x.js', '/sw.js', '/version.json']) expect(isAccountPath(p)).toBe(false);
   });
 });
 

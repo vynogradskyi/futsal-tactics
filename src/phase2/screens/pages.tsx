@@ -178,6 +178,9 @@ export function ProfilePage({ session }: { readonly session: Session }) {
       >
         {tp('profile.logout')}
       </button>
+      <p>
+        <Link href="/privacy" className="p2-link" data-testid="profile-privacy">{tp('privacy.ui.link')}</Link>
+      </p>
       <section aria-labelledby="p2-danger">
         <h2 id="p2-danger">{tp('account.delete.section')}</h2>
         <button ref={opener} type="button" className="btn danger-outline" data-testid="delete-account-open" onClick={() => setDeleting(true)}>

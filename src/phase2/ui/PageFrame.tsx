@@ -4,8 +4,8 @@ import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { AccountMenu } from './AccountMenu';
 
-/** The frame of a full page of the account code: a way back to the board, the heading (focused on arrival) and the account control. */
-export function PageFrame({ title, children, testId, wide, account = true }: { readonly title: string; readonly children: ReactNode; readonly testId?: string; readonly wide?: boolean; readonly account?: boolean }) {
+/** The frame of a full page of the account code: a way back to the board, the heading (focused on arrival), the account control and a footer with the privacy link (STORY-079). */
+export function PageFrame({ title, children, testId, wide, account = true, footer = true }: { readonly title: string; readonly children: ReactNode; readonly testId?: string; readonly wide?: boolean; readonly account?: boolean; readonly footer?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const online = useOnline();
   useEffect(() => heading.current?.focus(), []);
@@ -21,6 +21,11 @@ export function PageFrame({ title, children, testId, wide, account = true }: { r
       </header>
       {online ? null : <p className="p2-offline" role="status" data-testid="page-offline">{tp('page.offline')}</p>}
       <main className={wide ? 'p2-main wide' : 'p2-main'}>{children}</main>
+      {footer ? (
+        <footer className="p2-foot">
+          <Link href="/privacy" className="p2-link" data-testid="privacy-footer">{tp('privacy.ui.link')}</Link>
+        </footer>
+      ) : null}
     </div>
   );
 }

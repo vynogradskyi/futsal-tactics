@@ -357,3 +357,42 @@ describe('delete my account (STORY-043, 080, 081)', () => {
     expect(list).toEqual([]);
   });
 });
+
+describe('privacy notice acknowledgement (STORY-079)', () => {
+  it('a new person has none; acknowledging stores the version with the server time; a repeat or a lower version changes nothing; a higher one replaces it', async () => {
+    const w = await world();
+    const eli = await w.as('playerA1');
+    expect(await eli.c.auth.getPrivacyAck()).toEqual({ ok: true, value: null });
+    const first = await eli.c.auth.acknowledgePrivacy(2);
+    expect(first.ok && first.value.version).toBe(2);
+    const at = first.ok ? first.value.at : 0;
+    expect(at).toBeGreaterThan(0);
+    expect(await eli.c.auth.getPrivacyAck()).toEqual({ ok: true, value: { version: 2, at } });
+    expect(await eli.c.auth.acknowledgePrivacy(2)).toEqual({ ok: true, value: { version: 2, at } });
+    expect(await eli.c.auth.acknowledgePrivacy(1)).toEqual({ ok: true, value: { version: 2, at } });
+    const higher = await eli.c.auth.acknowledgePrivacy(3);
+    expect(higher.ok && higher.value.version).toBe(3);
+    expect(await eli.c.auth.acknowledgePrivacy(0)).toEqual({ ok: false, error: { code: 'invalid' } });
+    expect(await eli.c.auth.acknowledgePrivacy(1001)).toEqual({ ok: false, error: { code: 'invalid' } });
+  });
+
+  it('is per person; a second browser of the same person sees it; a signed-out client is refused; a deleted account that registers again has none', async () => {
+    const w = await world();
+    const eli = await w.as('playerA1');
+    await eli.c.auth.acknowledgePrivacy(1);
+    const fran = await w.as('playerA2');
+    expect(await fran.c.auth.getPrivacyAck()).toEqual({ ok: true, value: null });
+    const again = w.client();
+    expect((await w.login(again, 'playerA1')).ok).toBe(true);
+    const seen = await again.auth.getPrivacyAck();
+    expect(seen.ok && seen.value?.version).toBe(1);
+    expect(await w.client().auth.getPrivacyAck()).toEqual({ ok: false, error: { code: 'forbidden' } });
+    expect((await eli.c.auth.deleteAccount({ deleteContent: false })).ok).toBe(true);
+    const inv = await w.backend.call<{ token: string }>((await w.backend.uidOf('coachA'))!, 'invitations.create', { params: { teamId: (await w.as('coachA')).session.teamIds[0]! }, body: { role: 'player' } });
+    expect(inv.ok).toBe(true);
+    const fresh = w.client();
+    const back = await w.login(fresh, 'playerA1', inv.ok ? inv.value.token : undefined);
+    expect(back.ok).toBe(true);
+    expect(await fresh.auth.getPrivacyAck()).toEqual({ ok: true, value: null });
+  });
+});

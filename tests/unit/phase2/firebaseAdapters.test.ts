@@ -464,6 +464,28 @@ describe('login and session', () => {
     expect(last(seen)).toBeNull();
   });
 
+  it('privacy notice: getPrivacyAck is GET /profile/privacy, acknowledgePrivacy is POST /profile/privacy with the version; both unwrap the answer; an answer with an extra field is malformed (STORY-079)', async () => {
+    const s = await signedIn();
+    answers.push(() => json({ ack: null }));
+    expect(await s.auth.getPrivacyAck()).toEqual({ ok: true, value: null });
+    expect(last(calls)!.init.method).toBe('GET');
+    expect(last(calls)!.url).toBe('https://api.example.test/v1/futsal/profile/privacy');
+    answers.push(() => json({ ack: { version: 1, at: 1_700_000_000_000 } }));
+    expect(await s.auth.getPrivacyAck()).toEqual({ ok: true, value: { version: 1, at: 1_700_000_000_000 } });
+    answers.push(() => json({ ack: { version: 2, at: 5 } }));
+    expect(await s.auth.acknowledgePrivacy(2)).toEqual({ ok: true, value: { version: 2, at: 5 } });
+    expect(last(calls)!.init.method).toBe('POST');
+    expect(last(calls)!.url).toBe('https://api.example.test/v1/futsal/profile/privacy');
+    expect(JSON.parse(String(last(calls)!.init.body))).toEqual({ version: 2 });
+    answers.push(() => json({ ack: null, extra: 1 }));
+    const bad = await s.auth.getPrivacyAck();
+    expect(bad.ok).toBe(false);
+    answers.push(() => json({ code: 'unavailable' }, 503));
+    expect((await s.auth.getPrivacyAck()).ok).toBe(false);
+    answers.push(() => json({ code: 'invalid' }, 400));
+    expect(await s.auth.acknowledgePrivacy(2)).toEqual({ ok: false, error: { code: 'invalid' } });
+  });
+
   it('profile update is PATCH /profile and the session is announced with the new profile', async () => {
     const s = await signedIn();
     const seen: Array<Session | null> = [];

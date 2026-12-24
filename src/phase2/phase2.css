@@ -183,3 +183,10 @@
 /* Comment edit (STORY-066) */
 .p2-comment-edited { color: #4b5563; font-size: 0.85rem; }
 .p2-comment-edit { margin: 0 0 6px; }
+
+/* Privacy notice (STORY-079) */
+.p2-foot { max-width: 640px; margin: 0 auto; padding: 0 12px 24px; }
+.p2-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+.p2-privacy ul { margin: 4px 0; padding-left: 1.2rem; }
+.p2-privacy li { margin: 4px 0; min-width: 0; overflow-wrap: anywhere; }
+.p2-privacy { display: flex; flex-direction: column; }

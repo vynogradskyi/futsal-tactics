@@ -192,6 +192,12 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
           <h3 id="device-title">{t('settings.device.title')}</h3>
           <p className="note" data-testid="device-note">{t('settings.device.note')}</p>
         </section>
+        {/* A plain anchor to a static page of the account code, opened in a new tab so the board and a recording in progress stay as they are. The `off` build has no such page: no link there. */}
+        {__PHASE2__ !== 'off' ? (
+          <p className="note">
+            <a href="/privacy" className="settings-link" target="_blank" rel="noopener" data-testid="settings-privacy">{t('settings.privacy')}</a>
+          </p>
+        ) : null}
       </div>
     </>
   );

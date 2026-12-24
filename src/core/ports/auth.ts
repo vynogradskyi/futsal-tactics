@@ -21,6 +21,12 @@ export interface TelegramLoginPayload {
   readonly inviteToken?: string;
 }
 
+/** The privacy notice the person acknowledged (STORY-079): its version and the SERVER time of the acknowledgement. */
+export interface PrivacyAck {
+  readonly version: number;
+  readonly at: number;
+}
+
 export interface AuthPort {
   /** Calls back with the session, or null when signed out. The first call tells whether a session was restored. */
   watchSession(onSession: (session: Session | null) => void): Unsubscribe;
@@ -38,4 +44,8 @@ export interface AuthPort {
    */
   deleteAccount(opts: { readonly deleteContent: boolean }): Promise<Result<void>>;
   acceptInvitation(token: string): Promise<Result<{ readonly teamId: TeamId }>>;
+  /** The person's own privacy-notice acknowledgement (STORY-079): the newest version he accepted, or null when none. Signed in only. */
+  getPrivacyAck(): Promise<Result<PrivacyAck | null>>;
+  /** "I understand" for a notice version (1..1000). A repeat or a lower version changes nothing and answers with the stored acknowledgement. */
+  acknowledgePrivacy(version: number): Promise<Result<PrivacyAck>>;
 }

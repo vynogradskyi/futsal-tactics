@@ -97,6 +97,7 @@ export const en = {
   'settings.style.discs': 'Discs',
   'settings.style.note': 'Round discs with the shirt number. Only changes what you see.',
   'settings.device.title': 'This device',
+  'settings.privacy': 'Privacy notice (opens in a new tab)',
   'settings.device.note': 'Your board and these settings are kept in this browser only. A browser can clear them, for example Safari after a week without a visit.',
   'theme.wood': 'Wood',
   'theme.white': 'White',

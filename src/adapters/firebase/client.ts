@@ -1,6 +1,6 @@
 import { err, ok } from '@/core/ports';
 import type {
-  ApiErrorCode, AuditRecord, AuthPort, CommentsApi, Invitation, InvitationCreated, Member, OnData, OnError, Profile, ProfilePatch, Result,
+  ApiErrorCode, AuditRecord, AuthPort, CommentsApi, Invitation, InvitationCreated, Member, OnData, OnError, PrivacyAck, Profile, ProfilePatch, Result,
   Services, Session, Tactic, TacticComment, TacticListFilter, TacticsRepo, TacticSummary, Team, TeamsApi, TelegramLoginPayload, Unsubscribe,
 } from '@/core/ports';
 import { normalizeTags } from '@/core/teams';
@@ -251,6 +251,15 @@ export function createFirebaseServices(deps: Deps): Services {
       const r = await transport.call<{ teamId: string }>('invitations.accept', { body: { token } });
       if (r.ok) await refresh();
       return r;
+    },
+    // The acknowledgement of the privacy notice (STORY-079): a plain read route and a plain write route of platform-api, no listener.
+    getPrivacyAck: async () => {
+      const r = await transport.call<{ ack: PrivacyAck | null }>('profile.privacy');
+      return r.ok ? ok(r.value.ack) : r;
+    },
+    acknowledgePrivacy: async (version) => {
+      const r = await transport.call<{ ack: PrivacyAck }>('profile.acknowledgePrivacy', { body: { version } });
+      return r.ok ? ok(r.value.ack) : r;
     },
   };
 

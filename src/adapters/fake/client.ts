@@ -1,10 +1,11 @@
 import { err, ok } from '@/core/ports';
 import type {
-  AuthPort, CommentsApi, DevTools, Invitation, InvitationCreated, Member, OnData, OnError, Profile, ProfilePatch, Result, Services, Session,
+  AuthPort, CommentsApi, PrivacyAck, DevTools, Invitation, InvitationCreated, Member, OnData, OnError, Profile, ProfilePatch, Result, Services, Session,
   TacticsRepo, Tactic, TacticSummary, TeamsApi, Team, TacticComment, TelegramLoginPayload, Unsubscribe, AuditRecord,
 } from '@/core/ports';
 import type { FakeBackend } from './backend';
 import { PERSONAS, personaById } from './personas';
+import { paths } from '../../../backend/src/paths';
 import { FakeTransport, watchRead } from './transport';
 
 export const TOKEN_KEY = 'futsal.fake.token';
@@ -128,6 +129,17 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
       if (r.ok) await refresh();
       return r;
     },
+    getPrivacyAck: async () => {
+      // Test aid (fake builds only): the end-to-end suite switches the first-login notice off for every spec except its own, so that the
+      // notice does not cover the screens the other specs test. Set by an init script before the page loads; no request is made.
+      if (typeof window !== 'undefined' && (window as unknown as { __futsalFakeNoNotice?: boolean }).__futsalFakeNoNotice === true) return ok({ version: 1000, at: 0 });
+      const r = await http.call<{ ack: PrivacyAck | null }>({ method: 'GET', path: '/profile/privacy' });
+      return r.ok ? ok(r.value.ack) : r;
+    },
+    acknowledgePrivacy: async (version) => {
+      const r = await http.call<{ ack: PrivacyAck }>({ method: 'POST', path: '/profile/privacy', body: { version } });
+      return r.ok ? ok(r.value.ack) : r;
+    },
   };
 
   // ---- teams
@@ -185,10 +197,26 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
   // is part of the fake chunk, never of the off or real build: `tests/unit/realBuild.test.ts` forbids it there); nothing here runs unless a test calls it.
   if (typeof window !== 'undefined') {
     (window as unknown as { __futsalFake?: unknown }).__futsalFake = {
-      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update' | 'account.delete'): void =>
+      /** How many requests this client has made to the fake backend (the guest must make none). */
+      requestCount: (): number => http.count,
+      /** Removes the signed-in person's acknowledgement from the fake world (as if he never saw the notice). */
+      forgetPrivacyAck: async (): Promise<void> => {
+        if (!session) return;
+        const path = paths.user(session.uid);
+        const doc = await backend.store.get(path);
+        if (!doc) return;
+        const rest = Object.fromEntries(Object.entries(doc).filter(([k]) => k !== 'privacyAck'));
+        await backend.store.set(path, rest);
+        await backend.persist();
+      },
+      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update' | 'account.delete' | 'privacy.read' | 'privacy.ack'): void =>
         what === 'account.delete'
           ? http.loseNextAnswer('DELETE', /^\/account$/)
-          : what === 'comments.update'
+          : what === 'privacy.read'
+            ? http.loseNextAnswer('GET', /^\/profile\/privacy$/)
+            : what === 'privacy.ack'
+              ? http.loseNextAnswer('POST', /^\/profile\/privacy$/)
+              : what === 'comments.update'
             ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+\/comments\/[^/]+$/)
             : http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
     };

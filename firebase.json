@@ -9,8 +9,8 @@
     "cleanUrls": false,
     "trailingSlash": true,
     "rewrites": [
-      { "source": "/{join,login,teams,tactics,profile,admin}", "destination": "/index.html" },
-      { "source": "/{join,login,teams,tactics,profile,admin}/**", "destination": "/index.html" }
+      { "source": "/{join,login,teams,tactics,profile,admin,privacy}", "destination": "/index.html" },
+      { "source": "/{join,login,teams,tactics,profile,admin,privacy}/**", "destination": "/index.html" }
     ],
     "headers": [
       {

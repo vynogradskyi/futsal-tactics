@@ -6,7 +6,17 @@ import { expect, test as guarded } from '../e2e/fixtures';
  * test; metric M4, AC-PERF-4) plus a record of every same-origin request the browser (and its service worker) made, so a test can say
  * what was fetched and when. The fake build has no backend: the whole "server" runs in the page.
  */
-export const test = guarded.extend<{ requests: string[] }>({
+export const test = guarded.extend<{ requests: string[]; privacyNotice: boolean }>({
+  /**
+   * The first-login privacy notice (STORY-079) covers the screen of a person who has not acknowledged it, which every spec that logs in a NEW person would
+   * trip over. By default the fake backend answers "acknowledged" (the init script sets a switch that only the fake build reads, `getPrivacyAck`); the
+   * privacy spec turns the notice on with `test.use({ privacyNotice: true })`.
+   */
+  privacyNotice: [false, { option: true }],
+  context: async ({ context, privacyNotice }, use) => {
+    if (!privacyNotice) await context.addInitScript(() => void ((window as unknown as { __futsalFakeNoNotice?: boolean }).__futsalFakeNoNotice = true));
+    await use(context);
+  },
   requests: async ({ context }, use) => {
     const seen: string[] = [];
     context.on('request', (r) => {

@@ -12,6 +12,7 @@ import type { ShellProps } from '@/features/shell/AccountGate';
 import { LoginDialog } from './screens/LoginDialog';
 import { AdminPage } from './screens/AdminPage';
 import { JoinPage } from './screens/JoinPage';
+import { PrivacyPage } from './screens/PrivacyPage';
 import { NotFound, ProfilePage, Protected, TeamsPage } from './screens/pages';
 import { TeamPage } from './screens/TeamPage';
 import { LibraryPage } from './library/LibraryPage';
@@ -20,6 +21,8 @@ import { TacticPage } from './library/TacticPage';
 import { SessionProvider, useAccount } from './session';
 import { AccountMenu } from './ui/AccountMenu';
 import { Modal } from './ui/Modal';
+import { PrivacyNotice } from './ui/PrivacyNotice';
+import { hasSessionMarker } from '@/adapters/sessionMarker';
 import './phase2.css';
 
 /** `/` and `/login` show the guest board (login is a dialog over it); every other path is a full page of this module. */
@@ -89,7 +92,18 @@ function DeletedNotice() {
   );
 }
 
+/**
+ * `/privacy` for a person with no session on this device (and when the real backend is not configured): the static text alone. No session is watched, so
+ * nothing is read from the backend and no login state is built; the guest's request count stays zero (STORY-079, AC3.1).
+ */
+function StandalonePrivacy({ onShowBoard }: { readonly onShowBoard: (b: boolean) => void }) {
+  useLayoutEffect(() => onShowBoard(false), [onShowBoard]);
+  return <PrivacyPage account={false} />;
+}
+
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
+  const [path] = useLocation();
+  if (path === '/privacy' && (services === null || !hasSessionMarker())) return <StandalonePrivacy onShowBoard={props.onShowBoard} />;
   if (services === null) return <NotAvailable openLogin={props.openLogin} onShowBoard={props.onShowBoard} saveRequest={props.saveRequest} />;
   return (
     <SessionProvider services={services}>
@@ -118,11 +132,15 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
       <DeletedNotice />
+      <PrivacyNotice />
       <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />
       <Switch>
         <Route path="/" />
         <Route path="/login">
           <LoginRoute services={services} />
+        </Route>
+        <Route path="/privacy">
+          <PrivacyPage account />
         </Route>
         <Route path="/join">
           <JoinPage />

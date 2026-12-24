@@ -55,6 +55,7 @@ button:focus-visible, [role='button']:focus-visible, [role='radio']:focus-visibl
 .theme-card .swatch span { position: absolute; left: 0; top: 10px; width: 14px; height: 16px; }
 .theme-card .check { position: absolute; top: 4px; right: 8px; color: var(--accent); font-weight: 700; }
 .note { color: var(--ink-muted); font-size: 0.85rem; margin: 10px 0 0; }
+.settings-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Layout of the recording workspace */

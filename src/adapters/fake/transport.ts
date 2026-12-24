@@ -34,7 +34,11 @@ export class FakeTransport {
     this.lost.push({ method, path });
   }
 
+  /** Requests made so far (test aid: the guest board and the privacy page make none). */
+  count = 0;
+
   async call<T>(c: Call): Promise<Result<T>> {
+    this.count += 1;
     const q = Object.entries(c.query ?? {}).filter((e): e is [string, string] => e[1] !== undefined);
     const url = `${ORIGIN}${BASE}${c.path}${q.length > 0 ? `?${new URLSearchParams(q).toString()}` : ''}`;
     const headers: Record<string, string> = {};
