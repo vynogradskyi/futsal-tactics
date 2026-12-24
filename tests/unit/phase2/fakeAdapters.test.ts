@@ -78,7 +78,7 @@ describe('the fake backend runs the real handlers over a seeded world', () => {
     expect(await c.auth.signInWithTelegram({ fields: { id: '1' } })).toEqual({ ok: false, error: { code: 'invalid' } });
   });
 
-  it('AC-S042-2 the token lives in the tab storage; a new client with it restores the session; a bad token is dropped', async () => {
+  it('AC-S042-2 the token lives in the tab storage; a new client with it restores the session; a token that no longer works is an expired session (STORY-042)', async () => {
     const w = await world();
     const tab = new Mem();
     const c1 = createFakeClient(w.backend, { storage: tab });
@@ -92,10 +92,13 @@ describe('the fake backend runs the real handlers over a seeded world', () => {
     tab.setItem(TOKEN_KEY, 'ft1.u_aaaaaaaaaaaa.1.f.' + '0'.repeat(64));
     const c3 = createFakeClient(w.backend, { storage: tab });
     const seen3: (Session | null)[] = [];
+    const expired3: boolean[] = [];
+    c3.auth.watchExpiry((e) => expired3.push(e));
     c3.auth.watchSession((s) => seen3.push(s));
     await waitFor(() => seen3.length > 0, 'bad token');
     expect(seen3).toEqual([null]);
-    expect(tab.getItem(TOKEN_KEY)).toBeNull();
+    expect(expired3).toEqual([true]); // not a guest: this tab had a session, and it is over; the token is left until he signs in or out
+    expect(tab.getItem(TOKEN_KEY)).not.toBeNull();
   });
 
   it('persists the world in the tab storage, so a reload keeps it and does not seed again', async () => {

@@ -27,7 +27,7 @@ export const test = guarded.extend<{ requests: string[]; privacyNotice: boolean 
   },
 });
 export { expect };
-export { boardFraction, dragBy, settled, smallTargets } from '../e2e/fixtures';
+export { boardFraction, dragBy, pageFits, settled, smallTargets } from '../e2e/fixtures';
 
 /** Chunks of the account code, by file name (`boot-*.js`, `fake-*.js` and the stylesheet of `boot`). */
 export const ACCOUNT_CHUNK = /\/assets\/(boot|fake)-[\w-]+\.(js|css)$/;

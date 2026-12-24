@@ -10,6 +10,11 @@ export type SessionState = { readonly status: 'loading' } | { readonly status: '
 interface Account {
   readonly services: Services;
   readonly state: SessionState;
+  /**
+   * The session ended on its own (STORY-042): the token expired, or the account is gone or disabled. `state` is NOT changed (no automatic sign-out, the
+   * screen stays); the banner asks the person to sign in again. False for a guest and after any login or deliberate logout.
+   */
+  readonly expired: boolean;
   /** Logout (STORY-042): the adapter ends the session and every listener, the marker and the pending intent are removed; the guest board is not touched. */
   signOut(): Promise<void>;
   /** Delete my account (STORY-043, 080, 081): on success the session, the marker, the pending intent and the invitation vault are cleared like after logout. */
@@ -31,12 +36,22 @@ export const useServices = (): Services => useAccount().services;
  */
 export function SessionProvider({ services, children }: { readonly services: Services; readonly children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
+  const [expired, setExpired] = useState(false);
+  const expiredNow = useRef(false);
+  useEffect(
+    () =>
+      services.auth.watchExpiry((e) => {
+        expiredNow.current = e;
+        setExpired(e);
+      }),
+    [services],
+  );
   useEffect(
     () =>
       services.auth.watchSession((session) => {
         if (session && deletePhase() === 'done') setDeletePhase(null); // somebody logged in: the confirmation of the deleted account is no longer his business
         if (session) setSessionMarker();
-        else clearSessionMarker();
+        else if (!expiredNow.current) clearSessionMarker(); // an expired session keeps the marker: a reload restores the banner, not a guest
         setState(session ? { status: 'in', session } : { status: 'out' });
       }),
     [services],
@@ -45,6 +60,7 @@ export function SessionProvider({ services, children }: { readonly services: Ser
     () => ({
       services,
       state,
+      expired,
       signOut: async () => {
         await services.auth.signOut();
         clearSessionMarker();
@@ -63,7 +79,7 @@ export function SessionProvider({ services, children }: { readonly services: Ser
         return r;
       },
     }),
-    [services, state],
+    [services, state, expired],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

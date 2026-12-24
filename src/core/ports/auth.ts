@@ -30,6 +30,13 @@ export interface PrivacyAck {
 export interface AuthPort {
   /** Calls back with the session, or null when signed out. The first call tells whether a session was restored. */
   watchSession(onSession: (session: Session | null) => void): Unsubscribe;
+  /**
+   * STORY-042: calls back with `true` when the session ended unexpectedly (a user call answered `forbidden` or `revoked` AND the follow-up session check
+   * said the same, or the token passed its expiry), and with `false` when a session is announced again or the person signs out on purpose. Tells the
+   * current state at once when it is `true`. Never raised for a guest, for a plain permission refusal, for a network error, nor during `signOut` or
+   * `deleteAccount`. The adapter does NOT sign the person out: the screen stays as it is until he signs in again.
+   */
+  watchExpiry(onExpired: (expired: boolean) => void): Unsubscribe;
   signInWithTelegram(payload: TelegramLoginPayload): Promise<Result<Session>>;
   signOut(): Promise<Result<void>>;
   /** Own display name (1 to 30 characters) and language; the session is announced again with the new profile. */

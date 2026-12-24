@@ -27,9 +27,10 @@ export function NotFound() {
 
 /** A page only a signed-in person may see: a guest is sent to the login screen and returns here afterwards. Nothing of the page is built before. */
 export function Protected({ children, title }: { readonly children: (session: Session) => React.ReactNode; readonly title: string }) {
-  const { state } = useAccount();
+  const { state, expired } = useAccount();
   const [path, navigate] = useLocation();
-  const out = state.status === 'out';
+  // A session that ended on its own (STORY-042) is not "never signed in": no silent redirect, the banner explains and the screen stays.
+  const out = state.status === 'out' && !expired;
   useEffect(() => {
     if (!out) return;
     if (deletePhase() !== null) {
@@ -42,7 +43,7 @@ export function Protected({ children, title }: { readonly children: (session: Se
   if (state.status !== 'in') {
     return (
       <PageFrame title={title}>
-        <p role="status">{tp('session.checking')}</p>
+        <p role="status">{state.status === 'out' && expired ? tp('session.expired.page') : tp('session.checking')}</p>
       </PageFrame>
     );
   }

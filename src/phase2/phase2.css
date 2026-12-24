@@ -190,3 +190,11 @@
 .p2-privacy ul { margin: 4px 0; padding-left: 1.2rem; }
 .p2-privacy li { margin: 4px 0; min-width: 0; overflow-wrap: anywhere; }
 .p2-privacy { display: flex; flex-direction: column; }
+
+/* Expired session banner (STORY-042): a live region first in <body>; the board and the pages shrink by its height instead of being covered. */
+.p2-expiry-host { position: relative; z-index: 40; }
+.p2-expiry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: max(8px, var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left)); background: #fff4e0; color: #5c3b00; border-bottom: 1px solid #e6c98c; box-sizing: border-box; }
+.p2-expiry p { margin: 0; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+html[data-session-banner] #root { height: calc(100% - var(--banner-h, 0px)); }
+html[data-session-banner] .app { height: calc(100dvh - var(--banner-h, 0px)); padding-top: 0; }
+html[data-session-banner] .p2-page { min-height: calc(100dvh - var(--banner-h, 0px)); padding-top: 0; }

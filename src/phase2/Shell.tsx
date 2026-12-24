@@ -21,6 +21,7 @@ import { TacticPage } from './library/TacticPage';
 import { SessionProvider, useAccount } from './session';
 import { AccountMenu } from './ui/AccountMenu';
 import { Modal } from './ui/Modal';
+import { ExpiryBanner } from './ui/ExpiryBanner';
 import { PrivacyNotice } from './ui/PrivacyNotice';
 import { hasSessionMarker } from '@/adapters/sessionMarker';
 import './phase2.css';
@@ -30,18 +31,20 @@ const BOARD_PATHS = new Set(['/', '/login']);
 
 /** Login as a route: the dialog over the board; when it succeeds the pending intent is resumed, when it is closed the board is as it was. */
 function LoginRoute({ services }: { readonly services: Services }) {
-  const { state } = useAccount();
+  const { state, expired } = useAccount();
   const [, navigate] = useLocation();
   const store = sessionPendingStore();
+  // An expired session still holds its old state (the screen behind stays as it is), but for login it counts as signed out: the dialog shows.
+  const signedIn = state.status === 'in' && !expired;
   useEffect(() => {
-    if (state.status !== 'in') return;
+    if (state.status !== 'in' || expired) return;
     const intent = store.read();
     const { session } = state;
     // A Save intent stays for the Save flow, which opens its dialog over the board (also with no team: it explains instead of leaving the board); every other intent is spent.
     if (intent && intent.kind !== 'save') store.clear();
     navigate(intent?.kind === 'save' ? '/' : resumeTarget(intent, { teams: session.teamIds.length, admin: session.isAdmin }), { replace: true });
-  }, [state, store, navigate]);
-  if (state.status === 'in') return null;
+  }, [state, expired, store, navigate]);
+  if (signedIn) return null;
   return (
     <LoginDialog
       services={services}
@@ -131,6 +134,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
   return (
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
+      <ExpiryBanner />
       <DeletedNotice />
       <PrivacyNotice />
       <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />

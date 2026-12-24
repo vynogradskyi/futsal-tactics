@@ -63,8 +63,10 @@ test('AC-S055-1 a used link is the one neutral "not available" page', async ({ p
   await expect(page.getByTestId('invite-unavailable')).toContainText('This invitation is not available');
 });
 
-test('AC-S055-1 a garbage link and a reloaded join page (token gone) give no team name', async ({ page }) => {
+test('AC-S055-1 a garbage link is the neutral page; a reloaded join page (token gone) asks to open the link again; neither gives a team name', async ({ page }) => {
   await page.goto('/join#not-a-token');
+  await expect(page.getByTestId('invite-unavailable')).toBeVisible();
+  await page.goto('/join');
   await expect(page.getByTestId('join-no-token')).toBeVisible();
   await expect(page.getByTestId('join-no-token')).toContainText('Open your invitation link again');
   await page.goto('/join#' + 'a'.repeat(48));

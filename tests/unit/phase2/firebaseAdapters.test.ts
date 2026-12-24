@@ -284,13 +284,17 @@ describe('transport: built from the route table', () => {
     const ask = async () => (await s.teams.createTeam('X')) as { ok: false; error: { code: string } };
     for (const code of ['quota', 'rate_limited', 'forbidden', 'not_found', 'invalid', 'revoked', 'invitation_unavailable']) {
       answers.push(() => json({ code }, 400));
+      if (code === 'forbidden' || code === 'revoked') answers.push(() => json(SESSION)); // they start the session check (STORY-042); it finds the session alive
       expect((await ask()).error.code).toBe(code);
+      await flush();
     }
     answers.push(() => json({ code: 'surprise' }, 400));
     expect((await ask()).error.code).toBe('invalid');
     for (const [status, code] of [[401, 'forbidden'], [403, 'forbidden'], [404, 'not_found'], [429, 'rate_limited']] as const) {
       answers.push(() => new Response('', { status }));
+      if (code === 'forbidden') answers.push(() => json(SESSION)); // the session check of STORY-042 finds it alive
       expect((await ask()).error.code).toBe(code);
+      await flush();
     }
     const { TransportFailure } = await import('@/adapters/firebase/transport');
     answers.push(() => json({ code: 'forbidden' }, 503));
@@ -306,9 +310,11 @@ describe('transport: built from the route table', () => {
     // a 4xx with a body that is not JSON (a proxy, a gateway) maps by status, it is not "malformed"
     for (const [status, code] of [[404, 'not_found'], [413, 'invalid'], [400, 'invalid'], [401, 'forbidden'], [403, 'forbidden'], [429, 'rate_limited']] as const) {
       answers.push(() => new Response('<html>nope</html>', { status, headers: { 'content-type': 'text/html' } }));
+      if (code === 'forbidden') answers.push(() => json(SESSION));
       const r = await ask();
       expect(r.error.code).toBe(code);
       expect(r.error).not.toBeInstanceOf(TransportFailure);
+      await flush();
     }
   });
 
@@ -375,17 +381,20 @@ describe('login and session', () => {
     expect(seen).toEqual([null]);
   });
 
-  it('a restored Firebase session reads GET /session with the ID token; a refusal signs out', async () => {
+  it('a restored Firebase session reads GET /session with the ID token; a refusal is an ended session: the banner signal, no sign-out of the SDK (STORY-042)', async () => {
     h.currentUid = ME;
     answers.push(() => json({ code: 'forbidden' }, 403));
     const s = await boot();
     const seen: Array<Session | null> = [];
+    const expired: boolean[] = [];
+    s.auth.watchExpiry((e) => expired.push(e));
     s.auth.watchSession((x) => seen.push(x));
     await flush();
     expect(calls[0]?.url).toBe('https://api.example.test/v1/futsal/session');
     expect((calls[0]?.init.headers as Record<string, string>)['authorization']).toBe('Bearer id-token-1');
     expect(seen).toEqual([null]);
-    expect(h.signedOut).toBe(1);
+    expect(expired).toEqual([true]);
+    expect(h.signedOut).toBe(0);
   });
 
   it('a change of the mirror document re-reads the session and announces it; the first snapshot does not', async () => {
@@ -853,5 +862,138 @@ describe('invitations (closed to clients by the rules: read through the API)', (
     s.teams.watchInvitations(TEAM, () => undefined, (e) => errs.push(e.code));
     await flush();
     expect(errs).toEqual(['forbidden']);
+  });
+});
+
+describe('session expiry signal (STORY-042)', () => {
+  const marker = (on: boolean): void => {
+    const m = new Map<string, string>(on ? [['futsal.session', '1']] : []);
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: () => undefined, removeItem: () => undefined } });
+  };
+  const watch = async (s: Services): Promise<boolean[]> => {
+    const seen: boolean[] = [];
+    s.auth.watchExpiry((e) => seen.push(e));
+    await flush();
+    return seen;
+  };
+
+  it('a call refused with forbidden AND a session check that also says forbidden: the signal; the person stays signed in (state untouched)', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    const sessions: Array<Session | null> = [];
+    s.auth.watchSession((x) => sessions.push(x));
+    answers.push(() => json({ code: 'forbidden' }, 401));
+    answers.push(() => json({ code: 'forbidden' }, 401)); // the check: the token no longer works
+    await s.teams.createTeam('X');
+    await flush();
+    expect(expired).toEqual([true]);
+    expect(h.signedOut).toBe(0);
+    expect(sessions.filter((x) => x === null)).toEqual([]);
+  });
+
+  it('revoked (deleted account) on a call and on the check raises it too', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    answers.push(() => json({ code: 'revoked' }, 403));
+    answers.push(() => json({ code: 'revoked' }, 403));
+    await s.teams.createTeam('X');
+    await flush();
+    expect(expired).toEqual([true]);
+  });
+
+  it('a plain permission refusal (forbidden on the call, the session still fine) does not raise it', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    answers.push(() => json(SESSION));
+    await s.teams.createTeam('X');
+    await flush();
+    expect(calls.map((c) => c.url.split('/v1/futsal')[1])).toEqual(['/session', '/teams', '/session']);
+    expect(expired).toEqual([]);
+  });
+
+  it('a removed member answered revoked on a team write (the session is fine) does not raise it', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    answers.push(() => json({ code: 'revoked' }, 403));
+    answers.push(() => json(SESSION));
+    await s.tactics.saveTactic(TEAM, { title: 'T', tags: [], visibility: 'private', content: tacticContent }, 'k'.repeat(16));
+    await flush();
+    expect(expired).toEqual([]);
+  });
+
+  it('a network error, a timeout or a 5xx on the call or on the check never raises it', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    answers.push(() => json({ code: 'invalid' }, 503));
+    await s.teams.createTeam('X');
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    answers.push(() => json({}, 502)); // the check cannot be made: not an expiry
+    await s.teams.createTeam('X');
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    answers.push(() => {
+      throw new TypeError('network down');
+    });
+    await s.teams.createTeam('X');
+    await flush();
+    expect(expired).toEqual([]);
+  });
+
+  it('a guest (never signed in) makes no check and raises nothing', async () => {
+    marker(false);
+    const s = await boot();
+    const expired = await watch(s);
+    s.auth.watchSession(() => undefined);
+    await flush();
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    await s.teams.createTeam('X');
+    await flush();
+    expect(expired).toEqual([]);
+    expect(calls.filter((c) => c.url.endsWith('/session'))).toEqual([]);
+  });
+
+  it('the SDK has no user although this device had a session (the marker): the refresh token is gone, the signal; the session is announced as null', async () => {
+    marker(true);
+    const s = await boot(); // currentUid null
+    const expired = await watch(s);
+    const sessions: Array<Session | null> = [];
+    s.auth.watchSession((x) => sessions.push(x));
+    await flush();
+    expect(expired).toEqual([true]);
+    expect(sessions).toEqual([null]);
+  });
+
+  it('no user and no marker is a guest; a deliberate logout never raises it, with the marker still set', async () => {
+    marker(false);
+    const g = await boot();
+    expect(await watch(g)).toEqual([]);
+    vi.resetModules();
+    vi.doMock('firebase/app', mockApp);
+    vi.doMock('firebase/auth', mockAuth);
+    vi.doMock('firebase/firestore', mockFirestore);
+    marker(true);
+    const s = await signedIn();
+    const expired = await watch(s);
+    await s.auth.signOut();
+    await flush();
+    expect(expired).toEqual([]);
+  });
+
+  it('a new login clears the signal; a deliberate account deletion never raises it', async () => {
+    const s = await signedIn();
+    const expired = await watch(s);
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    answers.push(() => json({ code: 'forbidden' }, 403));
+    await s.teams.createTeam('X');
+    await flush();
+    expect(expired).toEqual([true]);
+    answers.push(() => json({ customToken: 'custom-token-2', session: SESSION }));
+    await s.auth.signInWithTelegram({ fields: { id: '1', hash: 'x' } });
+    expect(expired).toEqual([true, false]);
+
+    answers.push(() => json({}, 200));
+    await s.auth.deleteAccount({ deleteContent: false });
+    await flush();
+    expect(expired).toEqual([true, false]);
   });
 });

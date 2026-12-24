@@ -55,26 +55,34 @@ interface Done {
  * the dialog. Nothing is saved or sent before the person presses Save in the dialog.
  */
 export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
-  const { state } = useAccount();
+  const { state, expired } = useAccount();
   const [path, navigate] = useLocation();
   const [want, setWant] = useState(() => sessionPendingStore().read()?.kind === 'save');
   const [open, setOpen] = useState(false);
   const [again, setAgain] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const sawLogin = useRef(false);
+  /** After an expiry in the middle of a Save: wait for the person to press Sign in instead of opening the login screen for him. */
+  const holdForSignIn = useRef(false);
 
   useEffect(() => {
     if (saveRequest > 0) {
       sawLogin.current = false;
+      holdForSignIn.current = false; // he pressed Save himself: that is the request now
       setWant(true);
     }
   }, [saveRequest]);
 
   useEffect(() => {
     if (!want) return;
-    const step = saveStep({ status: state.status, path, sawLogin: sawLogin.current });
-    if (step === 'markLogin') sawLogin.current = true;
-    else if (step === 'login') navigate('/login');
+    // An expired session counts as signed out for a Save: it goes to the login dialog and resumes afterwards (STORY-042).
+    const step = saveStep({ status: expired && state.status === 'in' ? 'out' : state.status, path, sawLogin: sawLogin.current });
+    if (step === 'markLogin') {
+      sawLogin.current = true;
+      holdForSignIn.current = false;
+    } else if (step === 'login') {
+      if (!holdForSignIn.current) navigate('/login'); // after an expiry mid-Save the person presses Sign in himself
+    }
     else if (step === 'cancel') {
       setWant(false);
       sessionPendingStore().clear();
@@ -86,7 +94,7 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
       if (rec && savedMarker.read() === recFingerprint(rec)) setAgain(true);
       else setOpen(true);
     }
-  }, [want, state.status, path, navigate, getSession]);
+  }, [want, state.status, expired, path, navigate, getSession]);
 
   // Leaving the board closes whatever was open (the board is not on screen any more).
   useEffect(() => {
@@ -96,9 +104,21 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
     }
   }, [path]);
 
+  // The session ended while a Save dialog was open (STORY-042): its teams and everything it shows are gone, so it closes, but the Save is not lost. It
+  // waits for the person to sign in (the banner's Sign in button keeps the `save` intent) and resumes after the login. Nothing opens by itself.
+  useEffect(() => {
+    if (!expired || !(open || again)) return;
+    setOpen(false);
+    setAgain(false);
+    sessionPendingStore().write({ kind: 'save', returnTo: '/' });
+    holdForSignIn.current = true;
+    sawLogin.current = false;
+    setWant(true);
+  }, [expired, open, again]);
+
   return (
     <>
-      {again && state.status === 'in' ? (
+      {again && state.status === 'in' && !expired ? (
         <ConfirmDialog
           title={tp('save.again.title')} confirmLabel={tp('save.again.yes')} testId="save-again" onClose={() => setAgain(false)}
           onConfirm={async () => {
@@ -115,6 +135,7 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
           session={state.session}
           getSession={getSession}
           onClose={() => setOpen(false)}
+
           onSaved={(d, fingerprint) => {
             onSaved(fingerprint);
             setOpen(false);
@@ -147,6 +168,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   readonly onSaved: (d: Done, fingerprint: string) => void;
 }) {
   const { tactics } = useServices();
+  const { expired } = useAccount();
   const online = useOnline();
   const { settings } = usePrefs();
   const { teams, active } = useActiveTeam(session);
@@ -281,7 +303,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
           <Thumb content={mapped.content} theme={settings.theme} label={tp('lib.thumb.alt', { title: title || tp('save.title') })} />
         </div>
 
-        <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error) : ''}</p>
+        <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error) : ''}</p>
         <div className="row-end">
           <button type="button" className="btn" onClick={close} disabled={busy} data-testid="save-cancel">{tp('dialog.cancel')}</button>
           <button type="submit" className="btn primary" disabled={busy} aria-busy={busy} data-testid="save-submit">{busy ? tp('dialog.working') : tp('save.submit')}</button>

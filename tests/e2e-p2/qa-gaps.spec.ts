@@ -173,7 +173,7 @@ test('AC-S064-6 a long thread (the 200-comment cap) shows the newest 50 and fold
   await expect(page.getByTestId('comment')).toHaveCount(200);
 });
 
-test('AC-S042-2 a session token that is no longer accepted ends in the login screen with the board kept, not in a broken page', async ({ page }) => {
+test('AC-S042-2 a session token that is no longer accepted shows the expiry banner (STORY-042, no silent redirect), never a broken page; signing in again returns to the same screen', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
   await expect(page.getByTestId('account-button')).toBeVisible();
@@ -185,11 +185,18 @@ test('AC-S042-2 a session token that is no longer accepted ends in the login scr
   });
   expect(token).toBeGreaterThan(10);
   await page.goto('/teams');
-  // Either the guest board with a Log in button or a login prompt; never the team list, never a blank page or a raw error.
-  await expect(page.getByTestId('login-button').first()).toBeVisible();
-  await expect(page.getByTestId('board')).toBeVisible();
+  // The person had a session on this tab: the banner says it ended, the page stays (no redirect), no team list, no blank page or raw error.
+  await expect(page.getByTestId('session-expired')).toContainText('Your session has expired. Sign in again to continue.');
+  expect(new URL(page.url()).pathname).toBe('/teams');
   await expect(page.getByTestId('teams-page')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/undefined|\[object|NaN/);
+  // Sign in again: the login screen over the board, then the screen he asked for.
+  await page.getByTestId('session-expired-signin').click();
+  await expect(page.getByRole('dialog', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByTestId('board')).toBeVisible();
+  await page.getByTestId('persona-playerA1').click();
+  await expect(page.getByTestId('teams-page')).toBeVisible();
+  await expect(page.getByTestId('session-expired')).toHaveCount(0);
 });
 
 async function stored(page: Page): Promise<Record<string, unknown>[]> {

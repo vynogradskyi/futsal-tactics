@@ -23,6 +23,8 @@ import type { PersonaSpec } from './personas';
  * AC-S042-3 (logout) excludes exactly this key. A new tab starts a fresh seeded world. Never present in `off` or `real` builds.
  */
 export const WORLD_KEY = 'futsal.fake.world';
+/** The test aid's clock skew in ms (STORY-042), kept per tab so a reload does not undo "eight days later". */
+export const SKEW_KEY = 'futsal.fake.skew';
 export const BASE = '/v1/futsal';
 
 type Storage3 = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -40,9 +42,12 @@ export interface FakeBackend {
   /** Runs a route as `uid` (fake dev tools and seeding only). */
   call<T>(uid: UserId, routeId: string, c?: { params?: Record<string, string>; body?: unknown }): Promise<Result<T>>;
   persist(): Promise<void>;
+  /** The fake world's time now (real time plus the test aid's skew). */
+  now(): number;
+  /** Test aid (STORY-042): moves the world's clock forward, so tokens and invitations expire. Fires the change signal so signed-in clients look again. */
+  advanceClock(ms: number): void;
 }
 
-const realClock: Clock = { now: () => Date.now() };
 
 export interface BackendOptions {
   /** Where the world is kept between reloads; default `window.sessionStorage` (null = memory only). */
@@ -52,7 +57,9 @@ export interface BackendOptions {
 
 export async function createFakeBackend(opts: BackendOptions = {}): Promise<FakeBackend> {
   const storage = opts.storage === undefined ? safeSession() : opts.storage;
-  const clock = opts.clock ?? realClock;
+  // The world's clock is the real one plus a skew that only the test aid `advanceClock` moves (fake builds only); an injected clock is used as it is.
+  let skew = readSkew(storage);
+  const clock: Clock = opts.clock ?? { now: () => Date.now() + skew };
   const store = new MemoryStore();
   const tokens = new FakeSessionTokens(webCryptoHasher, 'synthetic-fake-secret', clock, 8 * 3_600_000);
   const app = createApp({ store, clock, rand: cryptoRand, hasher: webCryptoHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN });
@@ -107,6 +114,16 @@ export async function createFakeBackend(opts: BackendOptions = {}): Promise<Fake
       return r;
     },
     persist,
+    now: () => clock.now(),
+    advanceClock: (ms) => {
+      skew += ms;
+      try {
+        storage?.setItem(SKEW_KEY, String(skew));
+      } catch {
+        /* storage blocked or full: the skew lives as long as this page */
+      }
+      changed();
+    },
   };
 
   const saved = readWorld(storage);
@@ -123,6 +140,15 @@ function safeSession(): Storage3 | null {
     return window.sessionStorage;
   } catch {
     return null;
+  }
+}
+
+function readSkew(storage: Storage3 | null): number {
+  try {
+    const n = Number(storage?.getItem(SKEW_KEY) ?? 0);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
   }
 }
 

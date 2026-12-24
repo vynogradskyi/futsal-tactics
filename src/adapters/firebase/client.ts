@@ -3,7 +3,9 @@ import type {
   ApiErrorCode, AuditRecord, AuthPort, CommentsApi, Invitation, InvitationCreated, Member, OnData, OnError, PrivacyAck, Profile, ProfilePatch, Result,
   Services, Session, Tactic, TacticComment, TacticListFilter, TacticsRepo, TacticSummary, Team, TeamsApi, TelegramLoginPayload, Unsubscribe,
 } from '@/core/ports';
+import { createEndWatch, isEndAnswer } from '@/core/sessionEnd';
 import { normalizeTags } from '@/core/teams';
+import { hasSessionMarker } from '../sessionMarker';
 import { list, projectComment, projectMember, projectMirror, projectSummary, projectTactic, projectTeam } from './projection';
 import type { Sdk } from './sdk';
 import { TransportFailure } from './transport';
@@ -70,7 +72,20 @@ const listen = <S,>(fs: Sdk['fs'], ref: unknown, next: (snap: S) => void, error:
   (fs.onSnapshot as unknown as Raw0)(ref, { includeMetadataChanges: true }, fromServer(next) as (snap: never) => void, error);
 
 export function createFirebaseServices(deps: Deps): Services {
-  const { transport } = deps;
+  const plain = deps.transport;
+  // Every answer of a user call is shown to the session-end watch (STORY-042): a refusal is only a suspicion until the follow-up `session.get` agrees.
+  const watchEnd = createEndWatch({
+    check: () => plain.call<Session>('session.get'),
+    raise: () => setExpired(true),
+    active: () => session !== null && !ending && !signingIn,
+  });
+  const transport: Transport = {
+    call: async <T,>(routeId: Parameters<Transport['call']>[0], args?: Parameters<Transport['call']>[1]): Promise<Result<T>> => {
+      const r = await plain.call<T>(routeId, args);
+      watchEnd(r);
+      return r;
+    },
+  };
   const stops = new Set<Unsubscribe>();
   let sdkPromise: Promise<Sdk> | null = null;
   const getSdk = (): Promise<Sdk> => {
@@ -88,6 +103,16 @@ export function createFirebaseServices(deps: Deps): Services {
   let last = 'null';
   let started = false;
   let signingIn = false;
+  // The session ended unexpectedly (STORY-042). The person is not signed out: the screen stays, a banner asks him to sign in again.
+  const expiryWatchers = new Set<(e: boolean) => void>();
+  let expired = false;
+  /** True during a deliberate sign-out or an account deletion: the SDK reporting no user then is not an expiry. */
+  let ending = false;
+  const setExpired = (v: boolean): void => {
+    if (expired === v) return;
+    expired = v;
+    for (const w of [...expiryWatchers]) w(v);
+  };
 
   const announce = (s: Session | null): void => {
     const j = JSON.stringify(s);
@@ -104,13 +129,19 @@ export function createFirebaseServices(deps: Deps): Services {
     guards.clear();
   };
   const dropSession = async (): Promise<void> => {
-    stopAll();
+    ending = true;
     try {
-      await (await getSdk()).auth.signOut();
-    } catch {
-      /* the SDK could not be reached: there is nothing more to sign out of */
+      stopAll();
+      try {
+        await (await getSdk()).auth.signOut();
+      } catch {
+        /* the SDK could not be reached: there is nothing more to sign out of */
+      }
+      setExpired(false);
+      announce(null);
+    } finally {
+      ending = false;
     }
-    announce(null);
   };
 
   let refreshing: Promise<void> | null = null;
@@ -119,7 +150,7 @@ export function createFirebaseServices(deps: Deps): Services {
     refreshing ??= (async () => {
       const r = await transport.call<Session>('session.get');
       if (r.ok) announce(r.value);
-      else if (r.error.code === 'forbidden') await dropSession(); // an account that is gone or disabled, or a token that no longer works: signed out, no half state
+      else if (isEndAnswer(r.error) && !ending && session !== null) setExpired(true); // an account that is gone or disabled, or a token that no longer works: the banner, nothing is dropped
     })().finally(() => {
       refreshing = null;
     });
@@ -173,6 +204,9 @@ export function createFirebaseServices(deps: Deps): Services {
   const onUid = (uid: string | null): void => {
     if (signingIn) return; // signInWithTelegram announces the session itself
     if (uid === null) {
+      // The SDK has no user. If this device had a session (the marker says so) and nobody signed out on purpose, it ended on its own (refresh token
+      // revoked or expired): the banner. A guest (no marker), a sign-out in another tab (the marker is gone) and a deliberate sign-out here are not.
+      if (!ending && hasSessionMarker()) setExpired(true);
       stopAll();
       announce(null);
       return;
@@ -183,8 +217,10 @@ export function createFirebaseServices(deps: Deps): Services {
       if (r.ok) {
         announce(r.value);
         await startMirror(uid);
-      } else if (r.error.code === 'forbidden') await dropSession();
-      else announce(null); // the platform could not be reached: shown as signed out; the person logs in again (the SDK keeps its own session)
+      } else if (isEndAnswer(r.error)) {
+        setExpired(true); // the SDK holds a user the platform no longer accepts (deleted or disabled account): the banner, and no page is shown as signed in
+        announce(null);
+      } else announce(null); // the platform could not be reached: shown as signed out; the person logs in again (the SDK keeps its own session)
     })();
   };
 
@@ -223,6 +259,7 @@ export function createFirebaseServices(deps: Deps): Services {
         } catch {
           return err('invalid');
         }
+        setExpired(false);
         announce(r.value.session);
         void startMirror(r.value.session.uid);
         start();
@@ -235,9 +272,19 @@ export function createFirebaseServices(deps: Deps): Services {
       await dropSession();
       return ok(undefined);
     },
+    watchExpiry: (onExpired) => {
+      expiryWatchers.add(onExpired);
+      if (expired) microtask(() => expiryWatchers.has(onExpired) && expired && onExpired(true));
+      return () => void expiryWatchers.delete(onExpired);
+    },
     deleteAccount: async ({ deleteContent }) => {
+      ending = true; // the answers and the mirror of the deletion itself are not an expiry
       const r = await transport.call<unknown>('account.delete', { body: { deleteContent } });
-      if (!r.ok && r.error.code !== 'revoked') return r as Result<never>; // `revoked`: the account is already gone, which is what was asked
+      if (!r.ok && r.error.code !== 'revoked') {
+        ending = false;
+        return r as Result<never>;
+      }
+      // `revoked`: the account is already gone, which is what was asked
       await dropSession(); // listeners and mirror stopped, the SDK signed out, `null` announced
       return ok(undefined);
     },

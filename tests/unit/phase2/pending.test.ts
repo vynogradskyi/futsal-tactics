@@ -95,6 +95,21 @@ describe('the invitation token stays in memory', () => {
     expect(calls).toEqual([[null, '', '/join']]);
   });
 
+  it('STORY-042 a malformed fragment is remembered as rejected (the page shows the neutral not-available page) until a good link or clear', () => {
+    inviteVault.clear();
+    const hist = { replaceState: () => undefined } as unknown as History;
+    captureInvite({ pathname: '/join', search: '', hash: '#nope' }, hist);
+    expect(inviteVault.isRejected()).toBe(true);
+    expect(inviteVault.get()).toBeNull();
+    captureInvite({ pathname: '/join', search: '', hash: `#${TOKEN}` }, hist);
+    expect(inviteVault.isRejected()).toBe(false);
+    expect(inviteVault.get()).toBe(TOKEN);
+    captureInvite({ pathname: '/join', search: '', hash: '#nope' }, hist);
+    expect(inviteVault.get()).toBeNull(); // a new bad link replaces the good one
+    inviteVault.clear();
+    expect(inviteVault.isRejected()).toBe(false);
+  });
+
   it('tells subscribers when the token changes (the open join page follows a pasted link)', () => {
     inviteVault.clear();
     let n = 0;

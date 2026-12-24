@@ -99,3 +99,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 fix: live client parses every new answer, frozen live schema guard (STORY-066)
 2026-12-24 feat: delete my account dialog, ports and adapters, e2e (STORY-043, 080, 081)
 2026-12-24 feat: privacy notice page, first-login notice, ack ports, e2e (STORY-079)
+2026-12-24 feat: session expiry banner and neutral invitation page, adapters, e2e (STORY-042)

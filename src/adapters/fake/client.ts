@@ -1,4 +1,5 @@
 import { err, ok } from '@/core/ports';
+import { createEndWatch, fakeTokenExpiry, isEndAnswer } from '@/core/sessionEnd';
 import type {
   AuthPort, CommentsApi, PrivacyAck, DevTools, Invitation, InvitationCreated, Member, OnData, OnError, Profile, ProfilePatch, Result, Services, Session,
   TacticsRepo, Tactic, TacticSummary, TeamsApi, Team, TacticComment, TelegramLoginPayload, Unsubscribe, AuditRecord,
@@ -54,8 +55,30 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
     ready = true;
     for (const w of [...sessionWatchers]) w(s);
   };
+  // ---- session end (STORY-042): the session ended unexpectedly; the person is NOT signed out, the screen stays and a banner asks him to sign in again.
+  const expiryWatchers = new Set<(e: boolean) => void>();
+  let expired = false;
+  /** True while a deliberate sign-out or an account deletion runs: the answers of that moment are not an expiry. */
+  let ending = false;
+  const setExpired = (v: boolean): void => {
+    if (expired === v) return;
+    expired = v;
+    for (const w of [...expiryWatchers]) w(v);
+  };
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleExpiry = (): void => {
+    if (expiryTimer !== null) clearTimeout(expiryTimer);
+    expiryTimer = null;
+    const exp = token === null ? null : fakeTokenExpiry(token);
+    if (exp !== null) {
+      // The token passed its expiry: look again then (the answer of the check is what raises the banner).
+      expiryTimer = setTimeout(() => void refresh(), Math.min(Math.max(exp - backend.now(), 0) + 20, 2 ** 31 - 1));
+      (expiryTimer as { unref?: () => void }).unref?.();
+    }
+  };
   const setToken = (t: string | null): void => {
     token = t;
+    scheduleExpiry();
     try {
       if (t === null) storage?.removeItem(TOKEN_KEY);
       else storage?.setItem(TOKEN_KEY, t);
@@ -65,28 +88,39 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
   };
   const refresh = async (): Promise<void> => {
     if (token === null) return;
+    const asked = token;
     const r = await http.call<Session>({ method: 'GET', path: '/session' });
+    if (token !== asked) return; // signed out (or in again) while the answer was on its way: it is not about this session
     if (r.ok) {
       if (JSON.stringify(r.value) !== lastSession) announce(r.value);
-    } else if (r.error.code === 'forbidden') {
-      // An account that no longer exists or is disabled, or a token that expired: signed out, no half state.
-      setToken(null);
-      for (const s of [...stops]) s();
-      stops.clear();
-      announce(null);
+    } else if (isEndAnswer(r.error) && !ending) {
+      // An account that no longer exists or is disabled, or a token that expired: the session has ended. Nothing is signed out here (no half state,
+      // no redirect): the banner asks the person to sign in again and the screen stays as it is.
+      setExpired(true);
     }
   };
   // Whoever signed in follows the fake world: his own teams change when somebody removes him.
   backend.subscribe(() => void refresh());
   void (async () => {
     if (token === null) return announce(null);
+    scheduleExpiry();
     const r = await http.call<Session>({ method: 'GET', path: '/session' });
     if (r.ok) announce(r.value);
-    else {
+    else if (isEndAnswer(r.error)) {
+      // A reload with a token that no longer works: the person had a session on this tab, so he is told it has ended (the token stays until he signs in or out).
+      setExpired(true);
+      announce(null);
+    } else {
       setToken(null);
       announce(null);
     }
   })();
+
+  http.onResult = createEndWatch({
+    check: () => http.call<Session>({ method: 'GET', path: '/session' }),
+    raise: () => setExpired(true),
+    active: () => token !== null && !ending,
+  });
 
   const auth: AuthPort = {
     watchSession: (onSession) => {
@@ -103,6 +137,7 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
       });
       if (!r.ok) return r;
       setToken(r.value.customToken);
+      setExpired(false);
       announce(r.value.session);
       return ok(r.value.session);
     },
@@ -110,13 +145,24 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
       setToken(null);
       for (const s of [...stops]) s();
       stops.clear();
+      setExpired(false);
       announce(null);
       return ok(undefined);
     },
     deleteAccount: async ({ deleteContent }) => {
-      const r = await http.call<unknown>({ method: 'DELETE', path: '/account', body: { deleteContent } });
-      if (!r.ok && r.error.code !== 'revoked') return r as Result<never>; // `revoked`: the account is already gone, which is what was asked
-      return auth.signOut();
+      ending = true;
+      try {
+        const r = await http.call<unknown>({ method: 'DELETE', path: '/account', body: { deleteContent } });
+        if (!r.ok && r.error.code !== 'revoked') return r as Result<never>; // `revoked`: the account is already gone, which is what was asked
+        return await auth.signOut();
+      } finally {
+        ending = false;
+      }
+    },
+    watchExpiry: (onExpired) => {
+      expiryWatchers.add(onExpired);
+      if (expired) queueMicrotask(() => expiryWatchers.has(onExpired) && expired && onExpired(true));
+      return () => void expiryWatchers.delete(onExpired);
     },
     updateProfile: async (patch: ProfilePatch) => {
       const r = await http.call<Profile>({ method: 'PATCH', path: '/profile', body: patch });
@@ -199,6 +245,19 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
     (window as unknown as { __futsalFake?: unknown }).__futsalFake = {
       /** How many requests this client has made to the fake backend (the guest must make none). */
       requestCount: (): number => http.count,
+      /** Moves the fake world's clock forward (tokens and invitations expire); signed-in clients look at their session again. */
+      advanceClock: (ms: number): void => backend.advanceClock(ms),
+      /** Runs a route as a persona of the fake world (the test makes invitations, revokes, deletes teams, uses a link) without touching this client's session. */
+      callAs: async (persona: string, routeId: string, params: Record<string, string> = {}, body: unknown = {}): Promise<{ ok: boolean; value?: unknown; code?: string }> => {
+        const uid = await backend.uidOf(persona);
+        if (!uid) return { ok: false, code: 'no-account' };
+        const r = await backend.call<unknown>(uid, routeId, { params, body });
+        return r.ok ? { ok: true, value: r.value } : { ok: false, code: r.error.code };
+      },
+      /** Deletes the signed-in person's account on the server as if it was done from another device; this client is not told. */
+      deleteMyAccountElsewhere: async (): Promise<void> => {
+        if (session) await backend.call(session.uid, 'account.delete', { body: { deleteContent: false } });
+      },
       /** Removes the signed-in person's acknowledgement from the fake world (as if he never saw the notice). */
       forgetPrivacyAck: async (): Promise<void> => {
         if (!session) return;

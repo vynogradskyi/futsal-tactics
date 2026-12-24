@@ -37,7 +37,16 @@ export class FakeTransport {
   /** Requests made so far (test aid: the guest board and the privacy page make none). */
   count = 0;
 
+  /** Every answer is shown to this observer (the session-end watch, STORY-042); it must not throw. */
+  onResult: ((r: Result<unknown>) => void) | null = null;
+
   async call<T>(c: Call): Promise<Result<T>> {
+    const r = await this.run<T>(c);
+    this.onResult?.(r);
+    return r;
+  }
+
+  private async run<T>(c: Call): Promise<Result<T>> {
     this.count += 1;
     const q = Object.entries(c.query ?? {}).filter((e): e is [string, string] => e[1] !== undefined);
     const url = `${ORIGIN}${BASE}${c.path}${q.length > 0 ? `?${new URLSearchParams(q).toString()}` : ''}`;

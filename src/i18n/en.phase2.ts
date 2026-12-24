@@ -7,6 +7,9 @@ export const enPhase2 = {
   'account.retry': 'Retry',
   'account.notAvailable': 'Login is not available in this version yet. The board works as usual.',
   'session.checking': 'Checking your session…',
+  'session.expired': 'Your session has expired. Sign in again to continue.',
+  'session.expired.signin': 'Sign in',
+  'session.expired.page': 'Sign in again to see this page.',
 
   // login screen (DS 8.6)
   'login.title': 'Log in',
@@ -32,7 +35,7 @@ export const enPhase2 = {
 
   // a link that cannot be used (one neutral page for every reason)
   'invite.unavailable.title': 'This invitation is not available',
-  'invite.unavailable.body': 'The link may have been used, may have expired or may not be right. Ask a team admin for a new one.',
+  'invite.unavailable.body': 'Ask a team admin for a new one.',
 
   // local test login (fake builds only)
   'dev.badge': 'Test build only',

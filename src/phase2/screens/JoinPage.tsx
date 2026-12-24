@@ -24,6 +24,8 @@ export function JoinPage() {
   const { services, state } = useAccount();
   const [, navigate] = useLocation();
   const token = useSyncExternalStore(inviteVault.subscribe, inviteVault.get);
+  // A malformed link is one more way to be "not available" (STORY-042): the same page, with no request.
+  const malformed = useSyncExternalStore(inviteVault.subscribe, inviteVault.isRejected);
   const [view, setView] = useState<JoinView>({ k: 'checking' });
   useEffect(() => {
     if (token === null) return;
@@ -51,15 +53,16 @@ export function JoinPage() {
 
   // A guest with a live invitation has one way to log in here (the button that keeps the invitation); the header's Log in would drop it.
   // With no invitation to keep (none given, or not available) the header control is the normal one.
-  const showAccount = state.status === 'in' || token === null || view.k === 'unavailable';
+  const unavailable = view.k === 'unavailable' || (token === null && malformed);
+  const showAccount = state.status === 'in' || token === null || unavailable;
   const team = view.k === 'ready' || view.k === 'working' || view.k === 'already' || view.k === 'joinFailed' ? view.team : '';
   return (
     <PageFrame title={tp('join.title')} testId="join-page" account={showAccount}>
-      {token === null && view.k !== 'already' ? (
+      {token === null && view.k !== 'already' && !malformed ? (
         <p data-testid="join-no-token">{tp('join.noToken')}</p>
-      ) : view.k === 'checking' ? (
+      ) : view.k === 'checking' && !unavailable ? (
         <p role="status">{tp('join.checking')}</p>
-      ) : view.k === 'unavailable' ? (
+      ) : unavailable ? (
         <section data-testid="invite-unavailable">
           <h2>{tp('invite.unavailable.title')}</h2>
           <p>{tp('invite.unavailable.body')}</p>
