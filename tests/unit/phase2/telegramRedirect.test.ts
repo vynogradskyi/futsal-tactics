@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { consumeAuthRedirect, takeAuthRedirect } from '@/features/shell/authRedirect';
-import { parseAuthRedirect, widgetAttributes, withoutAuthParams } from '@/phase2/widgetParams';
+import { parseAuthRedirect, withoutAuthParams } from '@/phase2/widgetParams';
 import { verify } from '../../../backend/src/telegram';
 import { SYNTHETIC_BOT_TOKEN, signTelegramPayload } from '../../../backend/src/telegramSign';
 
@@ -68,14 +68,6 @@ describe('AC-S040-10 / AC-TG redirect callback parser', () => {
     expect(withoutAuthParams('/login', '', '#tgAuthResult=abc')).toBe('/login');
     expect(withoutAuthParams('/login', '', '#tgAuthResult=abc&x=1')).toBe('/login#x=1');
     expect(withoutAuthParams('/', '', '')).toBe('/');
-  });
-
-  it('redirect mode is opt-in: the default widget keeps the pop-up callback; an auth URL must be an absolute https URL', () => {
-    expect(widgetAttributes({ botName: 'Example_Bot' })).not.toHaveProperty('data-auth-url');
-    const a = widgetAttributes({ botName: 'Example_Bot', authUrl: 'https://app.example.test/login' })!;
-    expect(a['data-auth-url']).toBe('https://app.example.test/login');
-    expect(a).not.toHaveProperty('data-onauth');
-    for (const bad of ['http://app.example.test/login', '/login', 'javascript:alert(1)', 'https://a.test/"x']) expect(widgetAttributes({ botName: 'Example_Bot', authUrl: bad })).toBeNull();
   });
 });
 

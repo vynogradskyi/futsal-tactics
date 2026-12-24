@@ -52,17 +52,17 @@ describe('off build contains no phase 2 code', () => {
     expect(files.some(({ file }) => /boot-.*\.js$/.test(file))).toBe(true);
   }, 60_000);
 
-  it('AC-S040-10 the fake build never contains the Telegram script (PP-6 is open); with the flag and a bot name the same grep does find it', async () => {
+  it('AC-S040-10 the fake build never contains the Telegram script (PP-6 is open); with the flag and a bot id the same grep does find it', async () => {
     const fake = textFiles(await buildWith('fake'));
     expect(fake.flatMap(({ file, text }) => ['telegram.org', 'telegram-widget'].filter((w) => text.includes(w)).map((w) => `${file}: ${w}`))).toEqual([]);
     // Control: the widget is compiled in only with VITE_TELEGRAM_REAL=1 and a bot name, in an account build.
-    const real = textFiles(await buildWith('fake', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_NAME: 'Example_Bot' }));
+    const real = textFiles(await buildWith('fake', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '1234567890' }));
     expect(real.some(({ text }) => text.includes('telegram.org/js/telegram-widget.js'))).toBe(true);
-    // The flag alone, with no bot name, builds nothing in.
-    const noName = textFiles(await buildWith('fake', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_NAME: '' }));
+    // The flag alone, with no bot id, builds nothing in.
+    const noName = textFiles(await buildWith('fake', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '' }));
     expect(noName.some(({ text }) => text.includes('telegram-widget'))).toBe(false);
     // And an `off` build ignores the flag completely.
-    const off = textFiles(await buildWith('off', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_NAME: 'Example_Bot' }));
+    const off = textFiles(await buildWith('off', { VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '1234567890' }));
     expect(off.flatMap(({ file, text }) => FORBIDDEN.filter((w) => text.includes(w)).map((w) => `${file}: ${w}`))).toEqual([]);
   }, 120_000);
 

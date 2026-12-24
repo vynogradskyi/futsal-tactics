@@ -48,10 +48,10 @@ describe('real build', () => {
     expect(files.some((f) => /^assets\/boot-.*\.js$/.test(f.file))).toBe(true);
   }, 120_000);
 
-  it('the Telegram widget is compiled in only with the flag AND a bot name (control)', async () => {
-    const withFlag = await buildReal({ VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_NAME: 'Example_Bot' });
+  it('the Telegram widget is compiled in only with the flag AND a numeric bot id (control)', async () => {
+    const withFlag = await buildReal({ VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '1234567890' });
     expect(withFlag.some((f) => f.text.includes('telegram.org/js/telegram-widget.js'))).toBe(true);
-    const noName = await buildReal({ VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_NAME: '' });
+    const noName = await buildReal({ VITE_TELEGRAM_REAL: '1', VITE_TELEGRAM_BOT_ID: '' });
     expect(noName.some((f) => f.text.toLowerCase().includes('telegram-widget'))).toBe(false);
   }, 120_000);
 });

@@ -72,7 +72,7 @@ export function LoginDialog({ services, onClose }: { readonly services: Services
       {TelegramWidget ? (
         <div role="group" aria-label={tp('login.telegram')}>
           <Suspense fallback={null}>
-            <TelegramWidget botName={__TG_BOT__} onAuth={(fields) => void attempt(() => Promise.resolve({ fields }))} onInvalid={() => setView('failed')} />
+            <TelegramWidget botId={__TG_BOT_ID__} onAuth={(fields) => void attempt(() => Promise.resolve({ fields }))} onInvalid={() => setView('failed')} />
           </Suspense>
         </div>
       ) : (

@@ -132,7 +132,7 @@ VITE_FIREBASE_PROJECT_ID=P
 VITE_FIREBASE_APP_ID=...
 VITE_API_BASE=API/v1/futsal   # https, including /v1/futsal, no trailing slash
 VITE_TELEGRAM_REAL=1
-VITE_TELEGRAM_BOT_NAME=<bot username from step 2, without @>
+VITE_TELEGRAM_BOT_ID=<numeric bot id: the part of the bot token before the colon; never the token>
 ```
 
 Then `npm run build:real`. The guest build (`VITE_PHASE2` off) stays the production hosting build.
@@ -143,7 +143,7 @@ Then `npm run build:real`. The guest build (`VITE_PHASE2` off) stays the product
 2. `firebase.json` for the real build needs three changes versus the current file (the current CSP is `default-src 'none'; ... connect-src 'self'`, which blocks the widget and the API). The owner reviews and accepts them (`docs/08` 13.5, 17.9 item 6):
    - SPA rewrite: `** -> /index.html` (the app has client routes such as `/teams/...`);
    - `connect-src 'self' API https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`;
-   - `script-src 'self' https://telegram.org` and `frame-src https://oauth.telegram.org` for the pop-up widget script. The widget opens a pop-up window; whether the iframe fallback of the script needs more is checked in the browser console under this CSP, and only what the console reports is added.
+   - `script-src 'self' https://telegram.org` (the script, loaded by a plain script tag; no `unsafe-eval`, because the app calls `Telegram.Login.auth` itself instead of the `data-onauth` widget, which the script `eval`s) and `https://oauth.telegram.org` in `connect-src` (after the pop-up closes the script asks `oauth.telegram.org/auth/get` by XHR). No `frame-src`: the pop-up is a window, and the script creates an iframe only for the widget button, which is not used.
 3. Keep this as a **separate config** (for example `firebase.futsal-test.json` or a hosting target) so the file of the live guest site does not change.
 4. The Hosting deploy of the test site is a separate "go" in the chat (AGENTS.md: deploy is manual and asks first); the live guest site is not redeployed.
 
