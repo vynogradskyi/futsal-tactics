@@ -65,7 +65,9 @@ export function parseTag(raw: unknown): string | null {
   if (s === null) return null;
   const t = s.toLowerCase().normalize('NFC');
   const n = codePoints(t);
-  return n >= 1 && n <= teamsConfig.tagMax && TAG_CHARS_RE.test(t) ? t : null;
+  // Also at most 24 UTF-16 units: the LIVE client's answer schema bounds a tag at 24 units, so a longer one (only possible with letters outside
+  // the BMP) would hide the tactic from it (live-compatibility rule, docs/09 7.2). Drop this line when the live client is retired.
+  return n >= 1 && n <= teamsConfig.tagMax && t.length <= 24 && TAG_CHARS_RE.test(t) ? t : null;
 }
 
 /**

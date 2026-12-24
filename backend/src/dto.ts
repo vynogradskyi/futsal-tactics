@@ -72,4 +72,4 @@ export const toTactic = (t: TacticDoc): Tactic => ({
   id: t.id, teamId: t.teamId, title: t.title, tags: [...t.tags], visibility: t.visibility, authorUid: t.authorUid, stepCount: t.stepCount, version: t.version, updatedAt: t.updatedAt, content: t.content,
 });
 
-export const toComment = (c: CommentDoc): TacticComment => ({ id: c.id, tacticId: c.tacticId, authorUid: c.authorUid, body: c.body, createdAt: c.createdAt, version: c.version ?? 1, ...(c.editedAt !== undefined ? { editedAt: c.editedAt } : {}) });
+export const toComment = (c: CommentDoc): TacticComment => ({ id: c.id, tacticId: c.tacticId, authorUid: c.authorUid, body: c.body, createdAt: c.createdAt, ...(c.version !== undefined && c.version !== 1 ? { version: c.version } : {}), ...(c.editedAt !== undefined ? { editedAt: c.editedAt } : {}) });

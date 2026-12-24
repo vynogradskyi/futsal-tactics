@@ -87,7 +87,9 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
       const a = await make();
       const { admin, teamId, coach, author, pat, other, tactic } = await setup(a);
       const first = (await add(a, pat, teamId, tactic, 'First')) as { value: C & { version: number } };
-      expect(first.value).toMatchObject({ version: 1 });
+      // Live-compatibility (docs/09 7.2): an unedited comment carries no `version` (the live client's strict answer schema rejects it); absent means 1.
+      expect(first.value).not.toHaveProperty('version');
+      expect(first.value).not.toHaveProperty('editedAt');
       expect('editedAt' in first.value).toBe(false);
       const before = await a.store.get(paths.tactic(teamId, tactic));
       const edit = (who: Uid, id: string, body: string, expectedVersion = 1) => a.call<C & { version: number; editedAt?: number }>(who, 'comments.update', { params: { teamId, tacticId: tactic, commentId: id }, body: { body, expectedVersion } });
@@ -128,7 +130,7 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
       // a comment written by the server before this change has neither version nor editedAt
       await a.store.set(paths.comment(teamId, tactic, 'com_old'), { id: 'com_old', tacticId: tactic, authorUid: pat, body: 'Old', createdAt: T0 - 1 });
       const list = await a.call<Array<C & { version: number }>>(pat, 'comments.list', { params: { teamId, tacticId: tactic } });
-      expect(list.ok && list.value.find((x) => x.id === 'com_old')).toEqual({ id: 'com_old', tacticId: tactic, authorUid: pat, body: 'Old', createdAt: T0 - 1, version: 1 });
+      expect(list.ok && list.value.find((x) => x.id === 'com_old')).toEqual({ id: 'com_old', tacticId: tactic, authorUid: pat, body: 'Old', createdAt: T0 - 1 });
       const old = await a.call<C & { version: number }>(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: 'com_old' }, body: { body: 'Old, fixed', expectedVersion: 1 } });
       expect(old).toMatchObject({ ok: true, value: { version: 2, body: 'Old, fixed' } });
     });

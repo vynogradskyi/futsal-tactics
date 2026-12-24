@@ -1013,8 +1013,7 @@
         "tacticId",
         "authorUid",
         "body",
-        "createdAt",
-        "version"
+        "createdAt"
       ],
       "additionalProperties": false
     },
@@ -3057,8 +3056,7 @@
             "tacticId",
             "authorUid",
             "body",
-            "createdAt",
-            "version"
+            "createdAt"
           ],
           "additionalProperties": false
         }

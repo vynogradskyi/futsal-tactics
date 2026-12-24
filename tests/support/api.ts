@@ -14,6 +14,7 @@ import { createRouter } from '../../backend/src/http';
 import { tacticContent } from '@/contract/fixtures';
 import { T0 } from './world';
 import { seededRand, testHasher } from './rand';
+import { assertLiveParses } from './liveGuard';
 
 /** What a suite needs from a store: an EMPTY one per test, and an optional cleanup (the emulator store, slice 4). */
 export interface StoreHarness {
@@ -57,7 +58,7 @@ export async function makeApi(factory: StoreFactory = memoryFactory, opts: { see
   const tokens = new FakeSessionTokens(testHasher, 'synthetic-fake-secret', clock, 3_600_000);
   const app = createApp({ store: h.store, clock, rand, hasher: testHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN, config: opts.config ?? relaxedConfig });
   const answers: unknown[] = [];
-  const record = <T>(r: T): T => (answers.push(r), r);
+  const record = <T>(r: T, routeId?: string): T => (answers.push(r), routeId !== undefined && assertLiveParses(routeId, r as Result<unknown>), r);
   const api: Api = {
     answers,
     store: h.store,
@@ -65,10 +66,10 @@ export async function makeApi(factory: StoreFactory = memoryFactory, opts: { see
     tokens,
     app,
     ctx: (uid, key) => app.ctxFor(uid, key),
-    call: async (uid, id, c = {}, key) => record(await dispatch(app.ctxFor(uid, key), id, { params: c.params ?? {}, body: c.body ?? {} })) as never,
+    call: async (uid, id, c = {}, key) => record(await dispatch(app.ctxFor(uid, key), id, { params: c.params ?? {}, body: c.body ?? {} }), id) as never,
     login: async (telegramId, firstName, inviteToken, key) => {
       const fields = await signTelegramPayload({ id: String(telegramId), first_name: firstName, auth_date: String(Math.floor(clock.now() / 1000)) }, SYNTHETIC_BOT_TOKEN);
-      return record(await dispatch(app.ctxFor(null, key), 'auth.telegram', { params: {}, body: { fields, ...(inviteToken !== undefined ? { inviteToken } : {}) } })) as never;
+      return record(await dispatch(app.ctxFor(null, key), 'auth.telegram', { params: {}, body: { fields, ...(inviteToken !== undefined ? { inviteToken } : {}) } }), 'auth.telegram') as never;
     },
     fetch: createRouter({ ctxFor: (uid, key) => app.ctxFor(uid, key), authenticate: (t) => tokens.verify(t) }),
     cleanup: async () => void (await h.cleanup?.()),

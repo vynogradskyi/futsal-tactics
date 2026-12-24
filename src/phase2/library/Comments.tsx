@@ -192,7 +192,7 @@ function Thread({ session, team, tactic, facts, people }: {
                       <button
                         type="button" className="btn" disabled={!online}
                         ref={(el) => (el ? editButtons.current.set(c.id, el) : editButtons.current.delete(c.id))}
-                        onClick={() => (setEditing({ id: c.id, version: c.version, text: c.body }), setEditError(null), setAnnounce(''))}
+                        onClick={() => (setEditing({ id: c.id, version: c.version ?? 1, text: c.body }), setEditError(null), setAnnounce(''))}
                         aria-label={tp('comments.edit.label', { name })} data-testid="comment-edit"
                       >
                         {tp('comments.edit')}

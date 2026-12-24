@@ -159,7 +159,7 @@ describe('watch subscriptions are filtered like the rules and follow every write
     if (!saved.ok) return;
     const c = await player.c.comments.addComment(teamId, saved.value.id, 'First');
     if (!c.ok) throw new Error('comment');
-    expect(c.value.version).toBe(1);
+    expect(c.value.version).toBeUndefined();
     expect(await coach.c.comments.updateComment(teamId, saved.value.id, c.value.id, 'Hijack', 1)).toEqual({ ok: false, error: { code: 'forbidden' } });
     const edited = await player.c.comments.updateComment(teamId, saved.value.id, c.value.id, 'Second', 1);
     expect(edited).toMatchObject({ ok: true, value: { body: 'Second', version: 2 } });

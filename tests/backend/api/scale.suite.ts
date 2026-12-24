@@ -419,7 +419,7 @@ export function describeScaleApi(name: string, factory: StoreFactory): void {
         const a = await make();
         const { teamId, coach } = await setup(a);
         const N = 650; // more than two pages of 300
-        const uid = (i: number): string => `u_m${String(i).padStart(4, '0')}`;
+        const uid = (i: number): string => `u_member${String(i).padStart(4, '0')}`;
         await seed(a, Array.from({ length: N }, (_, i) => [paths.member(teamId, uid(i)), { uid: uid(i), role: 'player', displayName: `M${i}`, joinedAt: T0 + 1000 + i, revokedAt: i % 10 === 0 ? T0 : null }] as [string, DocData]));
         const members = await a.call<Array<{ uid: string; joinedAt: number }>>(coach, 'members.list', { params: { teamId } });
         if (!members.ok) throw new Error('members.list failed');

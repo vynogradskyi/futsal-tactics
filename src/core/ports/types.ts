@@ -132,8 +132,11 @@ export interface TacticComment {
   readonly authorUid: UserId | null;
   readonly body: string;
   readonly createdAt: number;
-  /** Starts at 1; every edit adds one (`expectedVersion` of an edit). A comment stored before editing existed has no version and counts as 1. */
-  readonly version: number;
+  /**
+   * Starts at 1; every edit adds one (`expectedVersion` of an edit). ABSENT means 1: the server omits it until the comment is edited, because
+   * the live client's strict answer schema rejects an unknown field (live-compatibility rule, docs/09 7.2). Read it as `version ?? 1`.
+   */
+  readonly version?: number | undefined;
   /** Set by an edit only: when the body was last changed. Shown as "(edited)". No history is kept. */
   readonly editedAt?: number | undefined;
 }
