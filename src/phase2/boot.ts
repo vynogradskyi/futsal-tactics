@@ -1,3 +1,4 @@
+import './zodConfig'; // first: before any schema is created (CSP: no eval probe)
 import { createElement } from 'react';
 import type { ComponentType } from 'react';
 import type { Services } from '@/core/ports';

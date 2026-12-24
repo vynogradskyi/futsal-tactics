@@ -8,6 +8,10 @@
     ],
     "cleanUrls": false,
     "trailingSlash": true,
+    "rewrites": [
+      { "source": "/{join,login,teams,tactics,profile,admin}", "destination": "/index.html" },
+      { "source": "/{join,login,teams,tactics,profile,admin}/**", "destination": "/index.html" }
+    ],
     "headers": [
       {
         "source": "**",
@@ -34,7 +38,7 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+            "value": "default-src 'none'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://futsal-api-kjw6o4ersq-ew.a.run.app https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://oauth.telegram.org; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
           },
           {
             "key": "Cache-Control",
