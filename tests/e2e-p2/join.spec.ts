@@ -72,3 +72,26 @@ test('AC-S055-1 a garbage link is the neutral page; a reloaded join page (token 
   await page.goto('/join#' + 'a'.repeat(48));
   await expect(page.getByTestId('invite-unavailable')).toBeVisible();
 });
+
+test('review: a check that fails (no network) is a retryable error, not the neutral page; a retry shows the team', async ({ page }) => {
+  await page.goto('/');
+  const link = await makeLink(page, 'coachB', 'Synthetic Owls', 'player');
+  // the fake client is made when the page loads: a setter on `window.__futsalFake` loses the answer of the first check, which the join page asks for at once
+  await page.addInitScript(() => {
+    let fake: { loseNextAnswer(x: string): void } | undefined;
+    Object.defineProperty(window, '__futsalFake', {
+      configurable: true,
+      get: () => fake,
+      set: (v: { loseNextAnswer(x: string): void }) => {
+        fake = v;
+        v.loseNextAnswer('invitations.peek');
+      },
+    });
+  });
+  await page.goto(link);
+  await expect(page.getByTestId('join-check-failed')).toContainText('We could not check the invitation. Try again.');
+  await expect(page.getByTestId('invite-unavailable')).toHaveCount(0);
+  await page.getByTestId('join-check-retry').click();
+  await expect(page.getByTestId('join-login')).toBeVisible();
+  await expect(page.getByTestId('join-check-failed')).toHaveCount(0);
+});

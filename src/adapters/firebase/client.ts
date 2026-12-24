@@ -5,7 +5,7 @@ import type {
 } from '@/core/ports';
 import { createEndWatch, isEndAnswer } from '@/core/sessionEnd';
 import { normalizeTags } from '@/core/teams';
-import { hasSessionMarker } from '../sessionMarker';
+import { clearSessionMarker, hasSessionMarker } from '../sessionMarker';
 import { list, projectComment, projectMember, projectMirror, projectSummary, projectTactic, projectTeam } from './projection';
 import type { Sdk } from './sdk';
 import { TransportFailure } from './transport';
@@ -130,6 +130,8 @@ export function createFirebaseServices(deps: Deps): Services {
   };
   const dropSession = async (): Promise<void> => {
     ending = true;
+    // The marker goes FIRST: the SDK's sign-out reaches the other tabs of this device, and a tab that still finds the marker would take "no user" for an expiry.
+    clearSessionMarker();
     try {
       stopAll();
       try {

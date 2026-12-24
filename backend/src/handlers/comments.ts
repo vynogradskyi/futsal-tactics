@@ -9,7 +9,7 @@ import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { sanitizeMultiline } from '../sanitize';
 import type { Reader } from '../store/Store';
-import { coreActor, readTeamFacts, teamContext } from './access';
+import { coreActor, isDeleting, readTeamFacts, teamContext } from './access';
 import type { TeamFacts } from './access';
 
 const tacticCtx = (f: TeamFacts, t: TacticDoc | null) => ({ ...teamContext(f), tactic: t ? { authorUid: t.authorUid, visibility: t.visibility } : undefined });
@@ -32,6 +32,7 @@ export async function commentsAdd(ctx: UserCtx, req: Req): Promise<Result<unknow
   return ctx.store.runTransaction(async (tx) => {
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     const t = await readTacticDoc(tx, teamId, tacticId);
+    if (await isDeleting(tx, ctx.uid)) return err('account_deleting'); // a comment that races the deletion creates nothing
     if (!can(coreActor(ctx.actor), 'comment.create', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
     // The count lives on the tactic (STORY-140). A tactic saved before counters existed is recounted once, here (paged, keys only matter).
     // Self-heal: a stored count that would refuse (a delete of the tactic that stopped half way leaves the count above the real number)

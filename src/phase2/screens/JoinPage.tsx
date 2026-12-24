@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'wouter';
-import type { ApiErrorCode, TeamId } from '@/core/ports';
+import { TransportFailure } from '@/core/ports';
+import type { ApiError, ApiErrorCode, TeamId } from '@/core/ports';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { tp } from '@/i18n/phase2';
 import { inviteVault } from '../inviteVault';
@@ -11,9 +12,17 @@ type JoinView =
   | { readonly k: 'checking' }
   | { readonly k: 'ready'; readonly team: string }
   | { readonly k: 'unavailable' }
+  | { readonly k: 'checkFailed' }
   | { readonly k: 'working'; readonly team: string }
   | { readonly k: 'already'; readonly team: string; readonly teamId: TeamId }
   | { readonly k: 'joinFailed'; readonly team: string; readonly code: ApiErrorCode };
+
+/**
+ * Only the server's own "not available" answers show the neutral page (the six cases of a link that cannot be used, and a refusal of the request itself).
+ * No network, a timeout, a 5xx and the rate limit are NOT an answer about the link: they show a retryable error, so a bad connection never tells a person
+ * that a good link is dead (and the neutral page stays one page for all six cases).
+ */
+const isNotAvailable = (e: ApiError): boolean => e.code === 'invitation_unavailable' || (e.code === 'invalid' && !(e instanceof TransportFailure));
 
 /**
  * The invitation page (DS 8.10, STORY-050). The token is only in memory (see `inviteVault`): a neutral check shows the team name, a guest logs in
@@ -27,17 +36,18 @@ export function JoinPage() {
   // A malformed link is one more way to be "not available" (STORY-042): the same page, with no request.
   const malformed = useSyncExternalStore(inviteVault.subscribe, inviteVault.isRejected);
   const [view, setView] = useState<JoinView>({ k: 'checking' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (token === null) return;
     setView({ k: 'checking' });
     let live = true;
     void services.auth.peekInvitation(token).then((r) => {
-      if (live) setView(r.ok ? { k: 'ready', team: r.value.teamName } : { k: 'unavailable' });
+      if (live) setView(r.ok ? { k: 'ready', team: r.value.teamName } : isNotAvailable(r.error) ? { k: 'unavailable' } : { k: 'checkFailed' });
     });
     return () => {
       live = false;
     };
-  }, [services, token]);
+  }, [services, token, attempt]);
 
   const accept = async (team: string): Promise<void> => {
     if (token === null || state.status !== 'in') return;
@@ -60,6 +70,11 @@ export function JoinPage() {
     <PageFrame title={tp('join.title')} testId="join-page" account={showAccount}>
       {token === null && view.k !== 'already' && !malformed ? (
         <p data-testid="join-no-token">{tp('join.noToken')}</p>
+      ) : view.k === 'checkFailed' ? (
+        <section data-testid="join-check-failed">
+          <p role="alert">{tp('join.checkFailed')}</p>
+          <button type="button" className="btn primary" data-testid="join-check-retry" data-autofocus onClick={() => setAttempt((n) => n + 1)}>{tp('join.retry')}</button>
+        </section>
       ) : view.k === 'checking' && !unavailable ? (
         <p role="status">{tp('join.checking')}</p>
       ) : unavailable ? (

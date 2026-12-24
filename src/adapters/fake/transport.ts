@@ -4,7 +4,7 @@ import { BASE } from './backend';
 import type { FakeBackend } from './backend';
 
 const ORIGIN = 'http://fake.invalid';
-const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked'];
+const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked', 'account_deleting'];
 
 export interface Call {
   readonly method: 'GET' | 'POST' | 'PATCH' | 'DELETE';

@@ -11,20 +11,24 @@ const pageHeading = (): HTMLElement | null => document.querySelector<HTMLElement
 /**
  * The first-login privacy notice (STORY-079): after a login, a person who has not acknowledged this notice version sees one dialog on every screen of
  * the account code except the privacy page itself, until he presses "I understand" (Escape and a press beside the dialog do nothing). Reading the full
- * text is a link; coming back, the dialog is still there. The acknowledgement is stored per person on the server. A failed read shows nothing and
+ * text is a link; coming back, the dialog is still there. The acknowledgement is stored per person on the server. If it could not be stored, "Not now"
+ * closes the dialog for this session (he is never trapped); it comes back at the next session start. When the session expires the dialog closes at once. A failed read shows nothing and
  * blocks nothing (it is tried again at the next session start); a guest never gets here (no session, no request).
  */
 export function PrivacyNotice() {
-  const { state, services } = useAccount();
+  const { state, services, expired } = useAccount();
   const [path] = useLocation();
   const uid = state.status === 'in' ? state.session.uid : null;
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // "Not now" after a failed save: the dialog closes for THIS session of this person (it is asked again at the next session start).
+  const [snoozed, setSnoozed] = useState<string | null>(null);
   const titleId = useId();
 
   useEffect(() => {
     setPending(null);
+    setSnoozed(null);
     if (uid === null) return;
     let live = true;
     void services.auth.getPrivacyAck().then((r) => {
@@ -35,7 +39,8 @@ export function PrivacyNotice() {
     };
   }, [uid, services]);
 
-  if (pending === null || pending !== uid || path === '/privacy') return null;
+  // An expired session: the dialog steps aside (the expiry banner must be reachable and the answer could not be saved anyway); it is back after the next login.
+  if (pending === null || pending !== uid || path === '/privacy' || expired || snoozed === uid) return null;
   const acknowledge = (): void => {
     setBusy(true);
     setFailed(false);
@@ -57,6 +62,7 @@ export function PrivacyNotice() {
       <div role="alert" data-testid="privacy-notice-error">{failed ? <p>{tp('privacy.ui.failed')}</p> : null}</div>
       <p role="status" data-testid="privacy-notice-working">{busy ? tp('privacy.ui.saving') : ''}</p>
       <div className="row-end">
+        {failed ? <button type="button" className="btn" data-testid="privacy-notice-later" disabled={busy} onClick={() => setSnoozed(uid)}>{tp('privacy.ui.notNow')}</button> : null}
         <button type="button" className="btn primary" data-autofocus data-testid="privacy-notice-ok" disabled={busy} onClick={acknowledge}>{tp('privacy.ui.ok')}</button>
       </div>
     </Modal>

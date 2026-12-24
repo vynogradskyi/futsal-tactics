@@ -1,7 +1,7 @@
 import { err, ok } from '@/core/ports';
 import type { Result, TeamRole, UserId } from '@/core/ports';
 import { can, isSelfPromotion, wouldLeaveNoTeamAdmin } from '@/core/teams';
-import type { InvitationRecord, MemberFact } from '@/core/teams';
+import type { InvitationRecord } from '@/core/teams';
 import { adjust, loadCounters, withOwn, writeCounters } from '../counters';
 import { writeAudit } from '../audit';
 import type { Ctx, Req, UserCtx } from '../ctx';
@@ -12,9 +12,7 @@ import { pageAll, pages } from '../paging';
 import { paths } from '../paths';
 import { RetryLater, deadlineOf, drain } from './drain';
 import type { Reader, Store, Transaction } from '../store/Store';
-import { coreActor, denyContent, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
-
-const factsOf = (members: readonly MemberDoc[]): MemberFact[] => members.map((m) => ({ uid: m.uid, role: m.role, active: m.revokedAt === null }));
+import { coreActor, denyContent, denyStructure, liveFacts, membershipOf, readTeamFacts, teamContext } from './access';
 
 async function readMembers(r: Reader, teamId: string): Promise<MemberDoc[]> {
   return (await pageAll(r, paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
@@ -113,10 +111,14 @@ export async function anonymiseFormerMember(ctx: Ctx, teamId: string, uid: UserI
         await drain(store, paths.comments(teamId, t.id), { where: [{ field: 'authorUid', op: '==', value: uid }], size, deadline, what: 'comments' }, async (mine) => {
           await store.runTransaction(async (tx) => {
             if (mode === 'delete') {
+              // Read again INSIDE the transaction: a comment that went meanwhile (deleted by its author, or with the tactic) was already counted down, so only
+              // those still there are removed and subtracted (a repeat after a failure must not take the count down twice).
               const tactic = (await tx.get(paths.tactic(teamId, t.id))) as TacticDoc | null;
-              for (const c of mine) await tx.delete(c.path);
+              const still: string[] = [];
+              for (const c of mine) if ((await tx.get(c.path)) !== null) still.push(c.path);
+              for (const p of still) await tx.delete(p);
               // An absent count (a tactic from before counters) stays absent: the next comment recounts it.
-              if (tactic !== null && typeof tactic.commentCount === 'number') await tx.update(paths.tactic(teamId, t.id), { commentCount: Math.max(0, tactic.commentCount - mine.length) });
+              if (tactic !== null && still.length > 0 && typeof tactic.commentCount === 'number') await tx.update(paths.tactic(teamId, t.id), { commentCount: Math.max(0, tactic.commentCount - still.length) });
               return;
             }
             for (const c of mine) await tx.update(c.path, { authorUid: null });
@@ -161,7 +163,8 @@ async function removeOrLeave(ctx: UserCtx, teamId: string, targetUid: UserId, op
       const refusal = op === 'remove' && f.member !== null && f.member.revokedAt === null && f.member.role === 'teamAdmin' && f.team.status === 'active' ? err('not_found') : denyStructure(ctx.actor, f);
       return { kind: 'refused', result: refusal };
     }
-    if (wouldLeaveNoTeamAdmin(factsOf(members), targetUid)) return { kind: 'refused', result: err('invalid') };
+    // A team admin whose account is being deleted does not count as one who stays (see `liveFacts`).
+    if (wouldLeaveNoTeamAdmin(await liveFacts(tx, members), targetUid)) return { kind: 'refused', result: err('invalid') };
     await revokeMembership(ctx, tx, f.team, members, target!, op, ctx.uid);
     return { kind: 'revoked' };
   });
@@ -198,7 +201,7 @@ async function setRole(ctx: UserCtx, req: Req, to: TeamRole): Promise<Result<unk
     }
     const current = target!;
     if (current.role === to) return ok(toMember(current)); // already there: no change, no audit record
-    if (to === 'player' && wouldLeaveNoTeamAdmin(factsOf(members), targetUid)) return err('invalid');
+    if (to === 'player' && wouldLeaveNoTeamAdmin(await liveFacts(tx, members), targetUid)) return err('invalid');
     const updated: MemberDoc = { ...current, role: to };
     await tx.update(paths.member(teamId, targetUid), { role: to });
     await tx.update(paths.team(teamId), { teamAdmins: teamAdminsOf(members, { uid: targetUid, role: to }) });

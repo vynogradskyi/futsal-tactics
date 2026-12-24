@@ -268,9 +268,11 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
         await backend.store.set(path, rest);
         await backend.persist();
       },
-      loseNextAnswer: (what: 'tactics.save' | 'tactics.update' | 'teams.create' | 'teams.rename' | 'comments.update' | 'account.delete' | 'privacy.read' | 'privacy.ack'): void =>
+      loseNextAnswer: (what: 'tactics.save' | 'tactics.update' | 'teams.create' | 'teams.rename' | 'comments.update' | 'account.delete' | 'privacy.read' | 'privacy.ack' | 'invitations.peek'): void =>
         what === 'account.delete'
           ? http.loseNextAnswer('DELETE', /^\/account$/)
+          : what === 'invitations.peek'
+            ? http.loseNextAnswer('POST', /^\/invitations\/peek$/)
           : what === 'privacy.read'
             ? http.loseNextAnswer('GET', /^\/profile\/privacy$/)
             : what === 'privacy.ack'

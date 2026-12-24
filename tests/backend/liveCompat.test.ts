@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../support/api';
 import { assertLiveParses, liveRouteIds } from '../support/liveGuard';
 import { liveRouteById } from '../support/liveContract';
+import { liveSeen } from '../support/liveGuard';
+import { errorResponse } from '../../backend/src/http';
 
 /**
  * Live-compatibility guard (docs/09 7.2, sdlc/rules.md): the LIVE client (main, bdc25e4) validates every answer with a strict schema, so a new
@@ -56,6 +58,16 @@ describe('live client compatibility (frozen schemas of main)', () => {
     expect(u.ok).toBe(true);
     expect(liveRouteIds()).not.toContain('comments.update');
     expect(liveRouteIds()).not.toContain('account.delete');
+  });
+
+  it('a code the live client does not know is read by its HTTP status: account_deleting is 409, which the live transport maps to `invalid`', () => {
+    // the live transport (main, bdc25e4) keeps a body code only when it knows it and otherwise decides by status: 401/403 forbidden, 404 not_found, 429 rate_limited, else invalid
+    expect(errorResponse('account_deleting').status).toBe(409);
+    expect(liveSeen({ code: 'account_deleting' })).toEqual({ code: 'invalid' });
+    expect(liveSeen({ code: 'revoked' })).toEqual({ code: 'revoked' });
+    expect(() => assertLiveParses('auth.telegram', { ok: false, error: { code: 'account_deleting' } })).not.toThrow();
+    expect(() => assertLiveParses('teams.list', { ok: false, error: { code: 'account_deleting' } })).not.toThrow();
+    expect(() => assertLiveParses('teams.list', { ok: false, error: { code: 'something_else' } as never })).toThrow();
   });
 
   it('the guard bites: a new field or a changed shape in an old answer is rejected', () => {

@@ -6,7 +6,7 @@ import type { PrivacyAck } from '@/core/ports';
  * `privacy.*` of `src/i18n/en.phase2.ts` except `privacy.ui.*`): everybody then sees the first-login notice again. `tests/unit/phase2/privacy.test.ts`
  * pins the text and fails when it changes without this number being looked at. The server accepts 1 to 1000.
  */
-export const PRIVACY_NOTICE_VERSION = 1;
+export const PRIVACY_NOTICE_VERSION = 2;
 
 /** True when the person has not acknowledged this version of the notice (nothing acknowledged, or an older version). */
 export const needsNotice = (ack: PrivacyAck | null, current: number = PRIVACY_NOTICE_VERSION): boolean => ack === null || ack.version < current;
@@ -24,6 +24,6 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   { id: 'stored', heading: 'privacy.stored.h', lead: 'privacy.stored.lead', list: ['privacy.stored.id', 'privacy.stored.name', 'privacy.stored.teams', 'privacy.stored.tactics', 'privacy.stored.comments'], paragraphs: ['privacy.stored.telegram'] },
   { id: 'who', heading: 'privacy.who.h', list: ['privacy.who.members', 'privacy.who.drafts', 'privacy.who.admin', 'privacy.who.exception'] },
   { id: 'tracking', heading: 'privacy.tracking.h', paragraphs: ['privacy.tracking.body'] },
-  { id: 'delete', heading: 'privacy.delete.h', list: ['privacy.delete.where', 'privacy.delete.now', 'privacy.delete.shared', 'privacy.delete.backups', 'privacy.delete.team'] },
+  { id: 'delete', heading: 'privacy.delete.h', list: ['privacy.delete.where', 'privacy.delete.now', 'privacy.delete.shared', 'privacy.delete.records', 'privacy.delete.backups', 'privacy.delete.team'] },
   { id: 'questions', heading: 'privacy.questions.h', paragraphs: ['privacy.questions.body'] },
 ];

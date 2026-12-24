@@ -101,3 +101,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 feat: privacy notice page, first-login notice, ack ports, e2e (STORY-079)
 2026-12-24 feat: session expiry banner and neutral invitation page, adapters, e2e (STORY-042)
 2026-12-24 fix: tags and comment edit review findings (IME, live regions, marks, legacy tags) (STORY-062, 066)
+2026-12-24 fix: account deletion, privacy notice, expiry banner review findings (STORY-043, 079, 042)

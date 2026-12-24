@@ -40,6 +40,7 @@ const STATUS: Readonly<Record<ApiErrorCode, number>> = {
   rate_limited: 429,
   invalid: 400,
   revoked: 403,
+  account_deleting: 409,
 };
 
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } as const;

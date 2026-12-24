@@ -94,7 +94,7 @@ test('AC3.2 the first-login notice: once after login, only "I understand" closes
   await expect(page.locator('#root')).not.toHaveAttribute('inert', '');
   const acks = await storedAcks(page);
   expect(acks).toHaveLength(1);
-  expect(acks[0]!.version).toBe(1);
+  expect(acks[0]!.version).toBe(2);
   expect(acks[0]!.at).toBeGreaterThan(1_600_000_000_000); // the server's time
   // not again: after a reload, after logging out and in again
   await page.reload();
@@ -234,4 +234,45 @@ test('AC3.4 at 360 px the notice is a bottom sheet with the button in reach and 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await page.getByTestId('privacy-page').getByText('Ask your team admin.').scrollIntoViewIfNeeded();
   await expect(page.getByText('Ask your team admin.')).toBeVisible();
+});
+
+test('review: after a failed save "Not now" closes the dialog for this session and it is asked again at the next one; the person is never trapped', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await expect(noticeDialog(page)).toBeVisible();
+  await expect(page.getByTestId('privacy-notice-later')).toHaveCount(0); // not offered before something went wrong
+  await loseNext(page, 'privacy.ack');
+  await page.getByTestId('privacy-notice-ok').click();
+  await expect(page.getByTestId('privacy-notice-error')).toContainText('Your answer was not saved. Try again.');
+  await expect(page.getByTestId('privacy-notice-later')).toHaveText('Not now');
+  await expect.poll(async () => (await page.getByTestId('privacy-notice-later').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.getByTestId('privacy-notice-later').click();
+  await expect(noticeDialog(page)).toHaveCount(0);
+  await expect(page.locator('#root')).not.toHaveAttribute('inert', '');
+  await forget(page); // the lost answer had reached the server, which stored it: take that back so the next session start must ask again
+  await menuGo(page, 'Profile'); // the account works while the notice is put off
+  await expect(page.getByTestId('profile-page')).toBeVisible();
+  await expect(noticeDialog(page)).toHaveCount(0);
+  await page.reload();
+  await expect(noticeDialog(page)).toBeVisible(); // asked again at the next session start
+});
+
+test('review: a session that expires closes the notice, and the expiry banner is reachable by keyboard; after the next login the notice is back', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  await expect(noticeDialog(page)).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __futsalFake: { advanceClock(ms: number): void } }).__futsalFake.advanceClock(9 * 3_600_000));
+  await expect(page.getByTestId('session-expired')).toBeVisible();
+  await expect(noticeDialog(page)).toHaveCount(0);
+  await expect(page.locator('#root')).not.toHaveAttribute('inert', '');
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+  });
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('session-expired-signin')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('login-dialog')).toBeVisible();
 });

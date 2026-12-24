@@ -11,7 +11,7 @@ import { paths } from '../paths';
 import { idemKeyOf, lookupIdem, pruneIdem, writeIdem } from '../idempotency';
 import { isPlainText } from '../sanitize';
 import type { Json, Reader } from '../store/Store';
-import { coreActor, denyContent, isFormerMember, readTeamFacts, teamContext } from './access';
+import { coreActor, denyContent, isDeleting, isFormerMember, readTeamFacts, teamContext } from './access';
 import type { TeamFacts } from './access';
 
 const readCtx = (f: TeamFacts, t: TacticDoc | null) => ({ ...teamContext(f), tactic: t ? { authorUid: t.authorUid, visibility: t.visibility } : undefined });
@@ -47,6 +47,7 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
   const result = await ctx.store.runTransaction(async (tx) => {
     created = false;
     const f = await readTeamFacts(tx, teamId, ctx.uid);
+    if (await isDeleting(tx, ctx.uid)) return err('account_deleting'); // a save that races the deletion creates nothing
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
     if (!can(coreActor(ctx.actor), 'tactic.create', teamContext(f))) return err('not_found');
     if (key !== null) {

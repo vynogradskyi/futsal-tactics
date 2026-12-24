@@ -3,7 +3,7 @@ import type { ReadRouteId, RouteId } from '@/contract/routes';
 import { errorDetail, TransportFailure } from '@/core/ports';
 import type { ApiErrorCode, Result } from '@/core/ports';
 
-const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked'];
+const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked', 'account_deleting'];
 
 export { TransportFailure } from '@/core/ports';
 

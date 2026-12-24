@@ -31,6 +31,11 @@ export interface Ctx extends Env {
    * and leaves an orphan sign-in with no futsal data, for the platform's sweep (docs/09).
    */
   readonly eraseAuthUser?: ((uid: UserId) => Promise<void>) | undefined;
+  /**
+   * Where the server reports a swallowed failure (the platform hook `eraseAuthUser`): a closed, NON-identifying event name only, never an id, a name or an
+   * error text. Injected by the platform (its logger); absent means silent. The sweep that this event asks for is in docs/09.
+   */
+  readonly logEvent?: ((event: 'erase_auth_user_failed') => void) | undefined;
 }
 
 /** The caller as the handlers of signed-in routes see him: loaded and checked by the dispatcher before the handler runs. */
@@ -53,13 +58,16 @@ export interface Req {
 export type Handler = (ctx: Ctx, req: Req) => Promise<Result<unknown>>;
 export type UserHandler = (ctx: UserCtx, req: Req) => Promise<Result<unknown>>;
 
-/** Loads the signed-in account. No account, or a disabled one, is `forbidden` on every endpoint (N19, N11). */
+/**
+ * Loads the signed-in account. No account (never made, or deleted) is `revoked`; one being deleted answers `account_deleting` on every route but the
+ * deletion itself; a disabled one is `forbidden` (N19, N11).
+ */
 export async function loadActor(ctx: Ctx, routeId?: string): Promise<Result<Actor>> {
   if (ctx.uid === null) return err('forbidden');
   const user = (await ctx.store.get(paths.user(ctx.uid))) as UserDoc | null;
   // A deleted account (no document) or one being deleted: the old token is `revoked` everywhere, except the call that finishes the deletion.
   if (!user) return err('revoked');
-  if (user.deleting === true && routeId !== 'account.delete') return err('revoked');
+  if (user.deleting === true && routeId !== 'account.delete') return err('account_deleting');
   if (user.disabled === true) return err('forbidden');
   return ok({ uid: ctx.uid, isAdmin: user.isAdmin, teamIds: [...user.teamIds] });
 }

@@ -11,7 +11,7 @@ import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { sanitizeLine } from '../sanitize';
 import type { Json } from '../store/Store';
-import { coreActor, denyStructure, readTeamFacts, teamContext } from './access';
+import { coreActor, denyStructure, isDeleting, readTeamFacts, teamContext } from './access';
 import { deleteTeamCascade } from './cascade';
 import { teamNameKey } from './names';
 
@@ -39,6 +39,7 @@ export async function teamsCreate(ctx: UserCtx, req: Req): Promise<Result<unknow
   let created = false;
   const result = await ctx.store.runTransaction(async (tx) => {
     created = false;
+    if (await isDeleting(tx, ctx.uid)) return err('account_deleting'); // the keyed record must not appear after the deletion has swept them
     if (idem !== null) {
       const seen = await lookupIdem(tx, idem, ctx.clock.now());
       if (seen.kind === 'conflict') return err('invalid');

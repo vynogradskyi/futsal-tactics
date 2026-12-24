@@ -26,6 +26,7 @@ export const enPhase2 = {
   'login.working': 'Waiting…',
   'login.failed': "We couldn't log you in. Try again.",
   'login.rateLimited': 'Too many attempts. Wait a minute and try again.',
+  'login.deleting': 'Deletion in progress, try again.',
 
   // refusal without an invitation (DS 8.6, C-09)
   'invited.title': 'You are not invited yet',
@@ -70,6 +71,7 @@ export const enPhase2 = {
   'join.openBoard': 'Open the board',
   'join.retry': 'Try again',
   'join.working': 'Joining…',
+  'join.checkFailed': 'We could not check the invitation. Try again.',
 
   // account menu and pages
   'menu.open': 'Account menu: {name}',
@@ -467,6 +469,7 @@ export const enPhase2 = {
   'privacy.delete.where': 'You can delete your account on the Profile page.',
   'privacy.delete.now': 'Your profile, display name, team memberships and private drafts are removed at once.',
   'privacy.delete.shared': 'What you shared with a team stays and shows “Former member” as the author, unless you choose to delete it too.',
+  'privacy.delete.records': 'Team records such as invitations, joins, role changes and the deletion itself keep only your random account id, for up to 12 months. A marker of a former member may stay in a team until that team is deleted. After your account is deleted, that id cannot be linked to your name or your Telegram account.',
   'privacy.delete.backups': 'Copies in platform backups expire within 56 days at the latest.',
   'privacy.delete.team': 'When a team is deleted, everything in it is removed. This cannot be undone.',
   'privacy.questions.h': 'Questions',
@@ -478,6 +481,7 @@ export const enPhase2 = {
   'privacy.ui.ok': 'I understand',
   'privacy.ui.saving': 'Saving…',
   'privacy.ui.failed': 'Your answer was not saved. Try again.',
+  'privacy.ui.notNow': 'Not now',
 } as const;
 
 export type Phase2Key = keyof typeof enPhase2;

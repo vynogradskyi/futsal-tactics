@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   authCb: null as null | ((u: { uid: string } | null) => void),
   currentUid: null as string | null,
   signedOut: 0,
+  onSignOut: null as null | (() => void),
   signIns: [] as string[],
   getDocResult: null as unknown,
   getDocError: null as unknown,
@@ -68,6 +69,7 @@ const mockAuth = () => {
       h.authCb?.({ uid: U_PLAYER });
     },
     signOut: async () => {
+      h.onSignOut?.();
       h.signedOut++;
       h.currentUid = null;
       h.authCb?.(null);
@@ -282,7 +284,7 @@ describe('transport: built from the route table', () => {
   it('maps error JSON {code} to an ApiError, status codes when the body has none, and 5xx to a transport failure', async () => {
     const s = await signedIn();
     const ask = async () => (await s.teams.createTeam('X')) as { ok: false; error: { code: string } };
-    for (const code of ['quota', 'rate_limited', 'forbidden', 'not_found', 'invalid', 'revoked', 'invitation_unavailable']) {
+    for (const code of ['quota', 'rate_limited', 'forbidden', 'not_found', 'invalid', 'revoked', 'invitation_unavailable', 'account_deleting']) {
       answers.push(() => json({ code }, 400));
       if (code === 'forbidden' || code === 'revoked') answers.push(() => json(SESSION)); // they start the session check (STORY-042); it finds the session alive
       expect((await ask()).error.code).toBe(code);
@@ -977,6 +979,29 @@ describe('session expiry signal (STORY-042)', () => {
     await s.auth.signOut();
     await flush();
     expect(expired).toEqual([]);
+  });
+
+  it('a deliberate logout and an account deletion clear the session marker BEFORE the SDK signs out, so another tab never takes the sign-out for an expiry', async () => {
+    for (const how of ['logout', 'delete'] as const) {
+      vi.resetModules();
+      vi.doMock('firebase/app', mockApp);
+      vi.doMock('firebase/auth', mockAuth);
+      vi.doMock('firebase/firestore', mockFirestore);
+      const m = new Map<string, string>([['futsal.session', '1']]);
+      vi.stubGlobal('window', { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } });
+      const s = await signedIn();
+      let atSignOut: string | null | undefined;
+      h.onSignOut = () => {
+        atSignOut = m.get('futsal.session') ?? null; // what another tab would read the moment the SDK reports "no user"
+      };
+      if (how === 'logout') await s.auth.signOut();
+      else {
+        answers.push(() => json({}, 200));
+        await s.auth.deleteAccount({ deleteContent: false });
+      }
+      expect(atSignOut, how).toBeNull();
+      h.onSignOut = null;
+    }
   });
 
   it('a new login clears the signal; a deliberate account deletion never raises it', async () => {

@@ -10,7 +10,7 @@ const noticeText = noticeKeys.map((k) => `${k}=${enPhase2[k as keyof typeof enPh
 describe('privacy notice version (STORY-079)', () => {
   it('the text is pinned: if this fails, the notice text changed. BUMP PRIVACY_NOTICE_VERSION in src/phase2/privacy.ts (everybody then sees the notice again), then update the hash below', () => {
     const hash = createHash('sha256').update(noticeText).digest('hex').slice(0, 16);
-    expect({ version: PRIVACY_NOTICE_VERSION, hash }).toEqual({ version: 1, hash: 'cf585a0392ef34aa' });
+    expect({ version: PRIVACY_NOTICE_VERSION, hash }).toEqual({ version: 2, hash: '473f2cf5153f685d' });
   });
 
   it('the version is an integer the server accepts (1 to 1000)', () => {
@@ -46,5 +46,9 @@ describe('privacy notice version (STORY-079)', () => {
     expect(t).toMatch(/Former member/);
     expect(t).toMatch(/team is deleted, everything in it is removed\. This cannot be undone/);
     expect(t).toMatch(/Ask your team admin/);
+    // PM ruling 24.12.2026 (version 2): what team records keep after the deletion
+    expect(enPhase2['privacy.delete.records']).toBe(
+      'Team records such as invitations, joins, role changes and the deletion itself keep only your random account id, for up to 12 months. A marker of a former member may stay in a team until that team is deleted. After your account is deleted, that id cannot be linked to your name or your Telegram account.',
+    );
   });
 });

@@ -10,12 +10,12 @@ import { DevInvite, DevLogin } from './DevLogin';
 // the import and the Telegram script URL are removed from the bundle (tests/unit/offBuild.test.ts).
 const TelegramWidget = __TG_REAL__ ? lazy(() => import('../TelegramWidget')) : null;
 
-type View = 'form' | 'working' | 'failed' | 'rateLimited' | 'notInvited' | 'unavailable';
+type View = 'form' | 'working' | 'failed' | 'rateLimited' | 'deleting' | 'notInvited' | 'unavailable';
 
 const noop = (): void => undefined;
 
 const viewOf = (code: ApiErrorCode): View =>
-  code === 'invitation_required' ? 'notInvited' : code === 'invitation_unavailable' ? 'unavailable' : code === 'rate_limited' ? 'rateLimited' : 'failed';
+  code === 'invitation_required' ? 'notInvited' : code === 'invitation_unavailable' ? 'unavailable' : code === 'rate_limited' ? 'rateLimited' : code === 'account_deleting' ? 'deleting' : 'failed';
 
 /**
  * The login screen (DS 8.6) as a dialog over the guest board. The refusal for a person with no invitation is a friendly message, not
@@ -67,7 +67,7 @@ export function LoginDialog({ services, onClose }: { readonly services: Services
       <p>{tp('login.lead')}</p>
       <p className="note">{tp('login.noPassword')}</p>
       <p role="status" data-testid="login-status">
-        {view === 'working' ? tp('login.working') : view === 'failed' ? tp('login.failed') : view === 'rateLimited' ? tp('login.rateLimited') : ''}
+        {view === 'working' ? tp('login.working') : view === 'failed' ? tp('login.failed') : view === 'rateLimited' ? tp('login.rateLimited') : view === 'deleting' ? tp('login.deleting') : ''}
       </p>
       {TelegramWidget ? (
         <div role="group" aria-label={tp('login.telegram')}>

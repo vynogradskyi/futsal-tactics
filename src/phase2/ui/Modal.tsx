@@ -39,8 +39,10 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
     root?.setAttribute('inert', '');
     const el = box.current;
     // Controls inside a closed <details> cannot take focus (only its summary can), so they are not part of the Tab ring.
-    const items = (): HTMLElement[] => (el ? [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('details:not([open])') || n.tagName === 'SUMMARY') : []);
-    (el?.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0] ?? el)?.focus();
+    const own = (): HTMLElement[] => (el ? [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('details:not([open])') || n.tagName === 'SUMMARY') : []);
+    // The expiry banner (STORY-042) sits outside the page that is held inert and above the scrim: its controls are part of the Tab ring, so a dialog never hides them from the keyboard.
+    const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(FOCUSABLE.split(', ').map((q) => `.p2-expiry-host ${q}`).join(', ')), ...own()];
+    (el?.querySelector<HTMLElement>('[data-autofocus]') ?? own()[0] ?? el)?.focus();
     const onKey = (e: KeyboardEvent): void => {
       if (stack[stack.length - 1] !== me) return;
       if (e.key === 'Escape') {

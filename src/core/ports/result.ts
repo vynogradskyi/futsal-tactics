@@ -7,7 +7,12 @@ export type ApiErrorCode =
   | 'quota'
   | 'rate_limited'
   | 'invalid'
-  | 'revoked';
+  | 'revoked'
+  /**
+   * The account is being deleted (STORY-043, PM ruling 24.12.2026): every route but `account.delete` and a login answer it until the deletion is finished.
+   * HTTP 409, so the LIVE client (main), which does not know the code, reads it by status as `invalid` (a generic "could not do that") and nothing breaks.
+   */
+  | 'account_deleting';
 
 export interface ApiError {
   readonly code: ApiErrorCode;

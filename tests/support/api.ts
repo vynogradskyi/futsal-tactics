@@ -44,6 +44,12 @@ export interface Api {
   ctx(uid: UserId | null, clientKey?: string): Ctx;
   /** Runs one route as `uid` (null = not signed in) through the same dispatcher the HTTP router uses. */
   call<T = unknown>(uid: UserId | null, routeId: string, c?: Call, clientKey?: string): Promise<Result<T>>;
+  /**
+   * Like `call`, but behind a stand-in for the PLATFORM's token gate: the platform refuses a token whose access record is missing or not enabled
+   * (docs/04 N11) before the request reaches this server. Tests that resume a half-done deletion must go through it, because a gate that refuses a
+   * disabled access record would lock the person out of the very call that finishes the deletion.
+   */
+  callGated<T = unknown>(uid: UserId, routeId: string, c?: Call, clientKey?: string): Promise<Result<T>>;
   /** Real login through `auth.telegram` with a payload signed by the synthetic bot token. */
   login(telegramId: number, firstName: string, inviteToken?: string, clientKey?: string): Promise<Result<{ customToken: string; session: { uid: UserId; isAdmin: boolean; teamIds: string[] } }>>;
   /** A user created through the real login path with a throw-away team-admin-free setup: the account is made by an invitation of `inviter`'s team. */
@@ -51,12 +57,12 @@ export interface Api {
   cleanup(): Promise<void>;
 }
 
-export async function makeApi(factory: StoreFactory = memoryFactory, opts: { seed?: number; config?: ServerConfig; eraseAuthUser?: (uid: UserId) => Promise<void> } = {}): Promise<Api> {
+export async function makeApi(factory: StoreFactory = memoryFactory, opts: { seed?: number; config?: ServerConfig; eraseAuthUser?: (uid: UserId) => Promise<void>; logEvent?: (event: 'erase_auth_user_failed') => void } = {}): Promise<Api> {
   const h = await factory();
   const clock = fixedClock(T0);
   const rand = seededRand(opts.seed ?? 7);
   const tokens = new FakeSessionTokens(testHasher, 'synthetic-fake-secret', clock, 3_600_000);
-  const app = createApp({ store: h.store, clock, rand, hasher: testHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN, config: opts.config ?? relaxedConfig, eraseAuthUser: opts.eraseAuthUser });
+  const app = createApp({ store: h.store, clock, rand, hasher: testHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN, config: opts.config ?? relaxedConfig, eraseAuthUser: opts.eraseAuthUser, logEvent: opts.logEvent });
   const answers: unknown[] = [];
   const record = <T>(r: T, routeId?: string): T => (answers.push(r), routeId !== undefined && assertLiveParses(routeId, r as Result<unknown>), r);
   const api: Api = {
@@ -67,6 +73,11 @@ export async function makeApi(factory: StoreFactory = memoryFactory, opts: { see
     app,
     ctx: (uid, key) => app.ctxFor(uid, key),
     call: async (uid, id, c = {}, key) => record(await dispatch(app.ctxFor(uid, key), id, { params: c.params ?? {}, body: c.body ?? {} }), id) as never,
+    callGated: async (uid, id, c = {}, key) => {
+      const access = await h.store.get(paths.access(uid));
+      if (access === null || access['enabled'] !== true) return { ok: false, error: { code: 'forbidden' } } as never;
+      return api.call(uid, id, c, key) as never;
+    },
     login: async (telegramId, firstName, inviteToken, key) => {
       const fields = await signTelegramPayload({ id: String(telegramId), first_name: firstName, auth_date: String(Math.floor(clock.now() / 1000)) }, SYNTHETIC_BOT_TOKEN);
       return record(await dispatch(app.ctxFor(null, key), 'auth.telegram', { params: {}, body: { fields, ...(inviteToken !== undefined ? { inviteToken } : {}) } }), 'auth.telegram') as never;

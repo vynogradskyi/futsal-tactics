@@ -276,3 +276,22 @@ test('AC2.8 at 360 px the dialog is a bottom sheet, nothing scrolls sideways and
   await expect(page.getByTestId('account-deleted')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+test('review: a dialog open when the session expires keeps the expiry banner in its Tab ring (Shift+Tab from the first control reaches Sign in)', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'playerA1');
+  const dialog = await openDialog(page);
+  await page.evaluate(() => (window as unknown as { __futsalFake: { advanceClock(ms: number): void } }).__futsalFake.advanceClock(9 * 3_600_000));
+  await expect(page.getByTestId('session-expired')).toBeVisible();
+  await expect(dialog).toBeVisible();
+  // walk backwards through the ring: the banner's button is in it
+  let reached = false;
+  for (let i = 0; i < 12 && !reached; i++) {
+    await page.keyboard.press('Shift+Tab');
+    reached = await page.getByTestId('session-expired-signin').evaluate((e) => e === document.activeElement);
+  }
+  expect(reached).toBe(true);
+  // and forwards again: the next stop is inside the dialog
+  await page.keyboard.press('Tab');
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+});

@@ -200,7 +200,7 @@ export const session = z.strictObject({
 export const apiError = z.strictObject({
   blockingTeams: z.array(z.strictObject({ id, name: z.string().min(1).max(60) })).max(20).optional(),
   lastAdmin: z.boolean().optional(),
-  code: z.enum(['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked']),
+  code: z.enum(['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked', 'account_deleting']),
 });
 
 // Compile-time: what the schemas parse is accepted wherever a port type is expected (a mismatch fails `npm run typecheck`).

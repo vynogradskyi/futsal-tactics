@@ -7,6 +7,18 @@ import { liveApiError, liveRoutes } from './liveContract';
  * emulator, so a new field in an old answer fails the suite that produced it. Routes the live client does not know are skipped.
  * Failures name the route and the schema paths only, never the data.
  */
+/**
+ * Error codes the LIVE client does not know. Its transport (`main`, `HttpTransport.call`) keeps a body code only when it is one of its eight, and otherwise
+ * decides by the HTTP status (401/403 forbidden, 404 not_found, 429 rate_limited, anything else `invalid`). So a new code is safe exactly when the status the
+ * server sends for it maps to a code the live client knows; `liveSeen` applies that mapping, and the strict live error schema then checks the result.
+ */
+const NEW_CODE_STATUS: Readonly<Record<string, number>> = { account_deleting: 409 };
+const liveByStatus = (status: number): string => (status === 401 || status === 403 ? 'forbidden' : status === 404 ? 'not_found' : status === 429 ? 'rate_limited' : 'invalid');
+export function liveSeen(error: { readonly code: string }): { readonly code: string } {
+  const status = NEW_CODE_STATUS[error.code];
+  return status === undefined ? error : { code: liveByStatus(status) };
+}
+
 export const liveRouteIds = (): string[] => liveRoutes.map((r) => r.id);
 
 /** Answers that can only exist after the NEW client edited something: the live client never makes or reads them through these routes. */
@@ -19,7 +31,7 @@ export function assertLiveParses(routeId: string, r: Result<unknown>): void {
   const route = liveRoutes.find((x) => x.id === routeId);
   if (!route) return;
   if (!r.ok) {
-    const e = liveApiError.safeParse(r.error);
+    const e = liveApiError.safeParse(liveSeen(r.error));
     if (!e.success) throw new Error(`live client cannot parse the error answer of ${routeId}`);
     return;
   }

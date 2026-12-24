@@ -1,9 +1,9 @@
 import { err } from '@/core/ports';
 import type { ApiErrorCode, Result, UserId } from '@/core/ports';
 import { isActiveMember, teamIsOpen } from '@/core/teams';
-import type { Actor as CoreActor, Membership, PermissionContext } from '@/core/teams';
+import type { Actor as CoreActor, MemberFact, Membership, PermissionContext } from '@/core/teams';
 import type { Actor } from '../ctx';
-import type { MemberDoc, TeamDoc } from '../model';
+import type { MemberDoc, TeamDoc, UserDoc } from '../model';
 import { paths } from '../paths';
 import type { Reader } from '../store/Store';
 
@@ -57,3 +57,20 @@ export const refuse = (code: ApiErrorCode): Result<never> => err(code);
 
 /** Path parameters must look like our ids; anything else is a plain `not_found` before it can reach a store path. */
 export const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** True when the account is marked as being deleted (read INSIDE the transaction that attaches something to it, so a write that races the deletion is refused or retried). */
+export async function isDeleting(r: Reader, uid: UserId): Promise<boolean> {
+  return ((await r.get(paths.user(uid))) as UserDoc | null)?.deleting === true;
+}
+
+/**
+ * The facts `wouldLeaveNoTeamAdmin` needs, where a team admin whose account is being deleted does NOT count as active: he is leaving, so he cannot be
+ * the admin who stays (two team admins who delete themselves at the same time, or one who leaves while the other deletes, must not empty the team).
+ * Reads the user document of every active team admin of the team (inside the caller's transaction, so a parallel marking conflicts and retries).
+ */
+export async function liveFacts(r: Reader, members: readonly MemberDoc[]): Promise<MemberFact[]> {
+  const admins = members.filter((m) => m.revokedAt === null && m.role === 'teamAdmin');
+  const leaving = new Set<string>();
+  for (const m of admins) if (await isDeleting(r, m.uid)) leaving.add(m.uid);
+  return members.map((m) => ({ uid: m.uid, role: m.role, active: m.revokedAt === null && !leaving.has(m.uid) }));
+}

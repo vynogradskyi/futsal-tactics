@@ -49,7 +49,7 @@ export interface UserDoc {
   /** The person's acknowledgement of the privacy notice (STORY-079): the notice version and the server time. Deleted with the user document. */
   readonly privacyAck?: { readonly version: number; readonly at: number };
   /**
-   * Account deletion in progress (STORY-043, 080, 081): set first, with access disabled; every route except `account.delete` answers `revoked`.
+   * Account deletion in progress (STORY-043, 080, 081): set first; the access record STAYS enabled until the last transaction; every route except `account.delete` answers `account_deleting`, and a login issues no session.
    * `deleteContent` is the choice made in the first call (a repeat uses it, not the body); `deletingTeams` are the teams still to leave;
    * `affectedTeams` all of them (for the one audit record). The document is deleted LAST.
    */

@@ -102,6 +102,7 @@ export async function redeemInvitation(env: Env, token: unknown, uid: UserId): P
     const user = (await tx.get(paths.user(uid))) as UserDoc | null;
     const profile = (await tx.get(paths.profile(uid))) as ProfileDoc | null;
     if (!user || !profile) return err('forbidden'); // no account: login with an invitation creates it first
+    if (user.deleting === true) return err('account_deleting'); // a join that races the deletion must not attach him to a team again
     const members = (await pageAll(tx, paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
     const activeMembers = members.filter((m) => m.revokedAt === null);
 

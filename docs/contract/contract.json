@@ -1197,7 +1197,8 @@
             "quota",
             "rate_limited",
             "invalid",
-            "revoked"
+            "revoked",
+            "account_deleting"
           ]
         }
       },
