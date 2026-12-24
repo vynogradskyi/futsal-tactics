@@ -311,3 +311,49 @@ describe('profile and invitations through the ports', () => {
     expect((await c.dev!.createInvitationLink('nobody', team.id, 'player')).ok).toBe(false);
   });
 });
+
+describe('delete my account (STORY-043, 080, 081)', () => {
+  it('a sole team admin is refused with the team named, a last Admin is refused, nothing is deleted and the session stays', async () => {
+    const w = await world();
+    const coach = await w.as('coachA');
+    const sessions: (Session | null)[] = [];
+    coach.c.auth.watchSession((s) => sessions.push(s));
+    await waitFor(() => sessions.length > 0, 'session');
+    const r = await coach.c.auth.deleteAccount({ deleteContent: true });
+    expect(r).toEqual({ ok: false, error: { code: 'invalid', blockingTeams: [{ id: coach.session.teamIds[0], name: TEAM_A_NAME }] } });
+    expect(sessions[sessions.length - 1]).not.toBeNull();
+    expect(await w.backend.uidOf('coachA')).toBe(coach.session.uid);
+    const admin = await w.as('admin');
+    expect(await admin.c.auth.deleteAccount({ deleteContent: false })).toEqual({ ok: false, error: { code: 'invalid', lastAdmin: true } });
+  });
+
+  it('success ends the session like a logout, removes the account (a new login needs an invitation), and the shared tactic stays without an author', async () => {
+    const w = await world();
+    const player = await w.as('playerA1');
+    const teamId = player.session.teamIds[0]!;
+    const saved = await player.c.tactics.saveTactic(teamId, { title: 'Eli shared plan', visibility: 'team', tags: [], content: tacticContent });
+    expect(saved.ok).toBe(true);
+    const sessions: (Session | null)[] = [];
+    player.c.auth.watchSession((s) => sessions.push(s));
+    await waitFor(() => sessions.length > 0, 'session');
+    expect(await player.c.auth.deleteAccount({ deleteContent: false })).toEqual({ ok: true, value: undefined });
+    expect(sessions[sessions.length - 1]).toBeNull();
+    expect(await w.backend.uidOf('playerA1')).toBeNull();
+    const again = await w.login(w.client(), 'playerA1');
+    expect(again).toEqual({ ok: false, error: { code: 'invitation_required' } });
+    const coach = await w.as('coachA');
+    const list = await new Promise<readonly TacticSummary[]>((res) => coach.c.tactics.watchTactics(teamId, {}, res, () => undefined));
+    expect(list.map((t) => [t.title, t.authorUid])).toEqual([['Eli shared plan', null]]);
+  });
+
+  it('with deleteContent the shared tactic is gone', async () => {
+    const w = await world();
+    const player = await w.as('playerA1');
+    const teamId = player.session.teamIds[0]!;
+    await player.c.tactics.saveTactic(teamId, { title: 'Eli shared plan', visibility: 'team', tags: [], content: tacticContent });
+    expect(await player.c.auth.deleteAccount({ deleteContent: true })).toEqual({ ok: true, value: undefined });
+    const coach = await w.as('coachA');
+    const list = await new Promise<readonly TacticSummary[]>((res) => coach.c.tactics.watchTactics(teamId, {}, res, () => undefined));
+    expect(list).toEqual([]);
+  });
+});

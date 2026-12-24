@@ -185,6 +185,10 @@ export const comment = z.strictObject({
   editedAt: millis.optional(),
 });
 
+/** The privacy-notice acknowledgement of the signed-in person (STORY-079): the notice version he accepted and when. Never part of `profile` or `session` (the live client's answers stay as they are). */
+export const privacyAck = z.strictObject({ version: z.number().int().min(1).max(1000), at: millis });
+export const privacyState = z.strictObject({ ack: privacyAck.nullable() });
+
 export const session = z.strictObject({
   uid: userId,
   profile,
@@ -194,6 +198,8 @@ export const session = z.strictObject({
 
 /** Closed error body: a code and nothing else (no free text, no team names, no ids). */
 export const apiError = z.strictObject({
+  blockingTeams: z.array(z.strictObject({ id, name: z.string().min(1).max(60) })).max(20).optional(),
+  lastAdmin: z.boolean().optional(),
   code: z.enum(['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked']),
 });
 

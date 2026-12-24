@@ -25,6 +25,12 @@ export interface Ctx extends Env {
   readonly minter: TokenMinter;
   /** The bot token of THIS environment; server-only (Secret Manager in the platform). */
   readonly botToken: string;
+  /**
+   * Erases the platform sign-in (Firebase Auth user) of an account that was just deleted (STORY-043). Injected by the platform; absent in fake mode
+   * and in tests. Runs AFTER the last transaction (the data is gone first, the person can no longer resume anyway); a failure is swallowed
+   * and leaves an orphan sign-in with no futsal data, for the platform's sweep (docs/09).
+   */
+  readonly eraseAuthUser?: ((uid: UserId) => Promise<void>) | undefined;
 }
 
 /** The caller as the handlers of signed-in routes see him: loaded and checked by the dispatcher before the handler runs. */
@@ -48,9 +54,12 @@ export type Handler = (ctx: Ctx, req: Req) => Promise<Result<unknown>>;
 export type UserHandler = (ctx: UserCtx, req: Req) => Promise<Result<unknown>>;
 
 /** Loads the signed-in account. No account, or a disabled one, is `forbidden` on every endpoint (N19, N11). */
-export async function loadActor(ctx: Ctx): Promise<Result<Actor>> {
+export async function loadActor(ctx: Ctx, routeId?: string): Promise<Result<Actor>> {
   if (ctx.uid === null) return err('forbidden');
   const user = (await ctx.store.get(paths.user(ctx.uid))) as UserDoc | null;
-  if (!user || user.disabled === true) return err('forbidden');
+  // A deleted account (no document) or one being deleted: the old token is `revoked` everywhere, except the call that finishes the deletion.
+  if (!user) return err('revoked');
+  if (user.deleting === true && routeId !== 'account.delete') return err('revoked');
+  if (user.disabled === true) return err('forbidden');
   return ok({ uid: ctx.uid, isAdmin: user.isAdmin, teamIds: [...user.teamIds] });
 }

@@ -9,10 +9,11 @@ export const paths = {
   access: (uid: string) => `access/${uid}`,
   telegramIndex: (telegramId: number | string) => `${ROOT}/telegramIndex/${telegramId}`,
   profile: (uid: string) => `${ROOT}/profiles/${uid}`,
+  users: `${ROOT}/users`,
   user: (uid: string) => `${ROOT}/users/${uid}`,
   /**
    * Idempotency records of one user (STORY-141): `users/{uid}/idem/{hash(scope:teamId:requestId)}`. Server-written only: `users/{uid}` has a
-   * rule, its subcollections have none, so the deny-all applies. The account-deletion story (STORY-043/080) must recursively delete them (no handler yet).
+   * rule, its subcollections have none, so the deny-all applies. Account deletion (`handlers/account.ts`) recursively deletes them.
    */
   idemAll: (uid: string) => `${ROOT}/users/${uid}/idem`,
   idem: (uid: string, keyHash: string) => `${ROOT}/users/${uid}/idem/${keyHash}`,

@@ -1,4 +1,4 @@
-import type { ApiErrorCode, Result, UserId } from '@/core/ports';
+import type { ApiError, ApiErrorCode, Result, UserId } from '@/core/ports';
 import { allRoutes } from '@/contract/routes';
 import type { Route } from '@/contract/routes';
 import type { Ctx } from './ctx';
@@ -45,7 +45,8 @@ const STATUS: Readonly<Record<ApiErrorCode, number>> = {
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } as const;
 
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: HEADERS });
-export const errorResponse = (code: ApiErrorCode): Response => json(STATUS[code], { code });
+export const errorResponse = (code: ApiErrorCode, detail?: Pick<ApiError, 'blockingTeams' | 'lastAdmin'>): Response =>
+  json(STATUS[code], { code, ...(detail?.blockingTeams !== undefined ? { blockingTeams: detail.blockingTeams } : {}), ...(detail?.lastAdmin === true ? { lastAdmin: true } : {}) });
 /** Transport-level failure (a store error, a response that failed its schema): not a domain code, nothing about the cause. A repeated delete finishes a half-done one (docs/04 6.6). */
 const unavailable = (retryAfterSec?: number): Response => {
   const res = json(503, { code: 'unavailable' });
@@ -116,7 +117,7 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
       }
       const clientKey = keyOf(req);
       const result: Result<unknown> = await dispatch(deps.ctxFor(uid, clientKey), hit.c.route.id, { params: hit.params, body });
-      if (!result.ok) return errorResponse(result.error.code);
+      if (!result.ok) return errorResponse(result.error.code, result.error);
       const checked = hit.c.route.res.safeParse(result.value);
       return checked.success ? json(200, checked.data) : unavailable();
     } catch (e) {

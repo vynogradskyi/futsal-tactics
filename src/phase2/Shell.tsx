@@ -4,6 +4,7 @@ import { Route, Switch, useLocation } from 'wouter';
 import type { Services } from '@/core/ports';
 import { resumeTarget } from '@/core/pending';
 import { isAccountPath } from '@/core/nav';
+import { setDeletePhase, useDeletePhase } from './accountDelete';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { captureInvite } from './inviteVault';
 import { tp } from '@/i18n/phase2';
@@ -76,6 +77,18 @@ function NotAvailable({ openLogin, onShowBoard, saveRequest }: { readonly openLo
   );
 }
 
+/** The one confirmation after "Delete my account": memory only, so it shows to nobody else; gone when somebody logs in or presses Dismiss. */
+function DeletedNotice() {
+  const phase = useDeletePhase();
+  if (phase !== 'done') return null;
+  return (
+    <div className="p2-snack" data-testid="account-deleted">
+      <p role="status">{tp('account.delete.done')}</p>
+      <button type="button" className="btn" onClick={() => setDeletePhase(null)}>{tp('account.delete.dismiss')}</button>
+    </div>
+  );
+}
+
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
   if (services === null) return <NotAvailable openLogin={props.openLogin} onShowBoard={props.onShowBoard} saveRequest={props.saveRequest} />;
   return (
@@ -104,6 +117,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
   return (
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
+      <DeletedNotice />
       <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />
       <Switch>
         <Route path="/" />

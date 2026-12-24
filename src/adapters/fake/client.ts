@@ -112,6 +112,11 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
       announce(null);
       return ok(undefined);
     },
+    deleteAccount: async ({ deleteContent }) => {
+      const r = await http.call<unknown>({ method: 'DELETE', path: '/account', body: { deleteContent } });
+      if (!r.ok && r.error.code !== 'revoked') return r as Result<never>; // `revoked`: the account is already gone, which is what was asked
+      return auth.signOut();
+    },
     updateProfile: async (patch: ProfilePatch) => {
       const r = await http.call<Profile>({ method: 'PATCH', path: '/profile', body: patch });
       if (r.ok && session) announce({ ...session, profile: r.value });
@@ -180,10 +185,12 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
   // is part of the fake chunk, never of the off or real build: `tests/unit/realBuild.test.ts` forbids it there); nothing here runs unless a test calls it.
   if (typeof window !== 'undefined') {
     (window as unknown as { __futsalFake?: unknown }).__futsalFake = {
-      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update'): void =>
-        what === 'comments.update'
-          ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+\/comments\/[^/]+$/)
-          : http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
+      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update' | 'account.delete'): void =>
+        what === 'account.delete'
+          ? http.loseNextAnswer('DELETE', /^\/account$/)
+          : what === 'comments.update'
+            ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+\/comments\/[^/]+$/)
+            : http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
     };
   }
 

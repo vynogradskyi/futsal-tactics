@@ -46,6 +46,26 @@ export interface UserDoc {
   readonly teamIds: readonly string[];
   /** Set by the platform Admin tooling; a disabled account is refused on its next request (the platform caches this about 30 s, docs/04 N11). */
   readonly disabled?: boolean;
+  /** The person's acknowledgement of the privacy notice (STORY-079): the notice version and the server time. Deleted with the user document. */
+  readonly privacyAck?: { readonly version: number; readonly at: number };
+  /**
+   * Account deletion in progress (STORY-043, 080, 081): set first, with access disabled; every route except `account.delete` answers `revoked`.
+   * `deleteContent` is the choice made in the first call (a repeat uses it, not the body); `deletingTeams` are the teams still to leave;
+   * `affectedTeams` all of them (for the one audit record). The document is deleted LAST.
+   */
+  readonly deleting?: boolean;
+  readonly deleteContent?: boolean;
+  readonly deletingTeams?: readonly string[];
+  readonly affectedTeams?: readonly string[];
+}
+
+/** The single audit record of an account deletion (ruling 2): opaque id, time, teams, whether content went too. No `teamId` field, so no team's audit trail lists it. */
+export interface AccountDeleteAuditDoc {
+  readonly op: 'accountDelete';
+  readonly uid: UserId;
+  readonly teamIds: readonly string[];
+  readonly contentDeleted: boolean;
+  readonly at: number;
 }
 
 export interface TeamDoc {

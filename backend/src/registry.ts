@@ -7,7 +7,8 @@ import { loadActor } from './ctx';
 import { pruneAudit } from './prune';
 import { SAFE_ID } from './handlers/access';
 import { authTelegram, invitationsAccept, invitationsPeek, sessionGet } from './handlers/auth';
-import { profileGet, profileUpdate } from './handlers/profile';
+import { profileAcknowledgePrivacy, profileGet, profilePrivacy, profileUpdate } from './handlers/profile';
+import { accountDelete } from './handlers/account';
 import { commentsAdd, commentsDelete, commentsList, commentsUpdate } from './handlers/comments';
 import { invitationsCreate, invitationsList, invitationsRevoke } from './handlers/invitations';
 import { auditList, membersDemote, membersLeave, membersPromote, membersRemove } from './handlers/members';
@@ -23,6 +24,9 @@ const entries: Readonly<Record<string, Entry>> = {
   'session.get': { user: sessionGet },
   'profile.get': { user: profileGet },
   'profile.update': { user: profileUpdate },
+  'profile.privacy': { user: profilePrivacy },
+  'profile.acknowledgePrivacy': { user: profileAcknowledgePrivacy },
+  'account.delete': { user: accountDelete },
   'teams.list': { user: teamsList },
   'teams.create': { user: teamsCreate },
   'teams.rename': { user: teamsRename },
@@ -68,7 +72,7 @@ export async function dispatch(ctx: Ctx, routeId: string, req: Req): Promise<Res
     const parsed = route.req.safeParse(req.body);
     return parsed.success ? entry.public(ctx, { params: req.params, body: parsed.data }) : err('invalid');
   }
-  const actor = await loadActor(ctx);
+  const actor = await loadActor(ctx, routeId);
   if (!actor.ok) return actor;
   if (!ctx.limiter.allow(`u:${actor.value.uid}`, routeId)) return err('rate_limited');
   const parsed = route.req.safeParse(req.body);

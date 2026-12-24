@@ -46,6 +46,8 @@ export const routes = [
   { id: 'tactics.delete', method: 'DELETE', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
   { id: 'comments.add', method: 'POST', path: '/teams/:teamId/tactics/:tacticId/comments', auth: 'user', req: z.strictObject({ body: z.string().min(1).max(500) }), res: s.comment, errors: ['forbidden', 'not_found', 'quota', 'invalid', 'rate_limited'] },
   { id: 'comments.update', method: 'PATCH', path: '/teams/:teamId/tactics/:tacticId/comments/:commentId', auth: 'user', req: z.strictObject({ body: z.string().min(1).max(500), expectedVersion: z.number().int().positive() }), res: s.comment, errors: ['forbidden', 'not_found', 'invalid', 'rate_limited'] },
+  { id: 'account.delete', method: 'DELETE', path: '/account', auth: 'user', req: z.strictObject({ deleteContent: z.boolean().optional() }), res: empty, errors: ['forbidden', 'invalid'] },
+  { id: 'profile.acknowledgePrivacy', method: 'POST', path: '/profile/privacy', auth: 'user', req: z.strictObject({ version: z.number().int().min(1).max(1000) }), res: s.privacyState, errors: ['forbidden', 'invalid', 'revoked'] },
   { id: 'comments.delete', method: 'DELETE', path: '/teams/:teamId/tactics/:tacticId/comments/:commentId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
 ] as const satisfies readonly Route[];
 
@@ -59,6 +61,7 @@ export type RouteId = (typeof routes)[number]['id'];
  */
 export const readRoutes = [
   { id: 'profile.get', method: 'GET', path: '/profile', auth: 'user', req: empty, res: s.profile, errors: ['forbidden'] },
+  { id: 'profile.privacy', method: 'GET', path: '/profile/privacy', auth: 'user', req: empty, res: s.privacyState, errors: ['forbidden', 'revoked'] },
   { id: 'teams.list', method: 'GET', path: '/teams', auth: 'user', req: empty, res: z.array(s.team), errors: ['forbidden'] },
   { id: 'members.list', method: 'GET', path: '/teams/:teamId/members', auth: 'user', req: empty, res: z.array(s.member), errors: ['forbidden', 'not_found'] },
   { id: 'tactics.list', method: 'GET', path: '/teams/:teamId/tactics', auth: 'user', req: z.strictObject({ visibility: s.tacticVisibility.optional(), tag: z.string().max(24).optional(), q: z.string().max(60).optional() }), res: z.array(s.tacticSummary), errors: ['forbidden', 'not_found'] },

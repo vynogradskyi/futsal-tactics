@@ -421,6 +421,49 @@ describe('login and session', () => {
     un();
   });
 
+  it('deleteAccount: DELETE /account with the choice, the session ends like a logout; `revoked` counts as done; a refusal carries its detail, a 503 is a transport failure and the session stays', async () => {
+    const s = await signedIn();
+    const un = s.tactics.watchTactics(TEAM, {}, () => undefined, () => undefined);
+    const seen: Array<Session | null> = [];
+    s.auth.watchSession((x) => seen.push(x));
+    await flush();
+    // refusals: the detail passes (validated), nothing else
+    answers.push(() => json({ code: 'invalid', blockingTeams: [{ id: 't_1', name: 'Alpha' }, { id: 't_2', name: 'Beta', extra: 1 }], lastAdmin: 'yes' }, 400));
+    const blocked = await s.auth.deleteAccount({ deleteContent: false });
+    expect(blocked).toEqual({ ok: false, error: { code: 'invalid', blockingTeams: [{ id: 't_1', name: 'Alpha' }, { id: 't_2', name: 'Beta' }] } });
+    answers.push(() => json({ code: 'invalid', lastAdmin: true }, 400));
+    expect(await s.auth.deleteAccount({ deleteContent: true })).toEqual({ ok: false, error: { code: 'invalid', lastAdmin: true } });
+    answers.push(() => json({ code: 'invalid', blockingTeams: [{ id: 5, name: 'x' }] }, 400));
+    expect(await s.auth.deleteAccount({ deleteContent: true })).toEqual({ ok: false, error: { code: 'invalid' } });
+    answers.push(() => json({ code: 'unavailable' }, 503));
+    const down = await s.auth.deleteAccount({ deleteContent: false });
+    expect(down.ok).toBe(false);
+    expect(h.signedOut).toBe(0);
+    expect(last(seen)?.uid).toBe(ME);
+    // success
+    answers.push(() => json({}));
+    expect(await s.auth.deleteAccount({ deleteContent: true })).toEqual({ ok: true, value: undefined });
+    const del = calls.filter((c) => c.url.endsWith('/account'));
+    expect(del.map((c) => c.init.method)).toEqual(['DELETE', 'DELETE', 'DELETE', 'DELETE', 'DELETE']);
+    expect(JSON.parse(String(del[0]?.init.body))).toEqual({ deleteContent: false });
+    expect(JSON.parse(String(del[4]?.init.body))).toEqual({ deleteContent: true });
+    expect(h.listeners.filter((l) => !l.off)).toEqual([]);
+    expect(h.signedOut).toBe(1);
+    expect(last(seen)).toBeNull();
+    un();
+  });
+
+  it('deleteAccount: `revoked` (the account is already gone) is success', async () => {
+    const s = await signedIn();
+    const seen: Array<Session | null> = [];
+    s.auth.watchSession((x) => seen.push(x));
+    await flush();
+    answers.push(() => json({ code: 'revoked' }, 401));
+    expect(await s.auth.deleteAccount({ deleteContent: false })).toEqual({ ok: true, value: undefined });
+    expect(h.signedOut).toBe(1);
+    expect(last(seen)).toBeNull();
+  });
+
   it('profile update is PATCH /profile and the session is announced with the new profile', async () => {
     const s = await signedIn();
     const seen: Array<Session | null> = [];

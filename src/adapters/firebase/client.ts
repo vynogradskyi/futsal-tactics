@@ -235,6 +235,12 @@ export function createFirebaseServices(deps: Deps): Services {
       await dropSession();
       return ok(undefined);
     },
+    deleteAccount: async ({ deleteContent }) => {
+      const r = await transport.call<unknown>('account.delete', { body: { deleteContent } });
+      if (!r.ok && r.error.code !== 'revoked') return r as Result<never>; // `revoked`: the account is already gone, which is what was asked
+      await dropSession(); // listeners and mirror stopped, the SDK signed out, `null` announced
+      return ok(undefined);
+    },
     updateProfile: async (patch: ProfilePatch) => {
       const r = await transport.call<Profile>('profile.update', { body: patch });
       if (r.ok && session) announce({ ...session, profile: r.value });

@@ -1,4 +1,5 @@
 import { memoryFactory } from '../support/api';
+import { describeAccountApi } from './api/account.suite';
 import { describeAuthApi } from './api/auth.suite';
 import { describeCommentsApi } from './api/comments.suite';
 import { describeHttpApi } from './api/http.suite';
@@ -19,3 +20,4 @@ describeCommentsApi('MemoryStore', memoryFactory);
 describeHttpApi('MemoryStore', memoryFactory);
 describeScaleApi('MemoryStore', memoryFactory);
 describeIdempotencyApi('MemoryStore', memoryFactory);
+describeAccountApi('MemoryStore', memoryFactory);

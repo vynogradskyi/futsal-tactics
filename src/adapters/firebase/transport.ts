@@ -1,6 +1,6 @@
 import { routeById } from '@/contract/routes';
 import type { ReadRouteId, RouteId } from '@/contract/routes';
-import { TransportFailure } from '@/core/ports';
+import { errorDetail, TransportFailure } from '@/core/ports';
 import type { ApiErrorCode, Result } from '@/core/ports';
 
 const CODES: readonly ApiErrorCode[] = ['invitation_required', 'invitation_unavailable', 'forbidden', 'not_found', 'quota', 'rate_limited', 'invalid', 'revoked'];
@@ -90,7 +90,7 @@ export class HttpTransport implements Transport {
       }
       if (!res.ok) {
         const code = (json as { code?: unknown } | null)?.code;
-        return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : byStatus(res.status) } };
+        return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : byStatus(res.status), ...errorDetail(json) } };
       }
       const parsed = route.res.safeParse(json);
       if (!parsed.success) return { ok: false, error: new TransportFailure('malformed') };

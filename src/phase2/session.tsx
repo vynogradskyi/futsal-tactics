@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ApiError, OnData, OnError, Services, Session, Unsubscribe } from '@/core/ports';
+import type { ApiError, OnData, OnError, Result, Services, Session, Unsubscribe } from '@/core/ports';
 import { clearSessionMarker, setSessionMarker } from '@/adapters/sessionMarker';
 import { sessionPendingStore } from '@/adapters/pendingStore';
+import { deletePhase, setDeletePhase } from './accountDelete';
 import { inviteVault } from './inviteVault';
 
 export type SessionState = { readonly status: 'loading' } | { readonly status: 'out' } | { readonly status: 'in'; readonly session: Session };
@@ -11,6 +12,8 @@ interface Account {
   readonly state: SessionState;
   /** Logout (STORY-042): the adapter ends the session and every listener, the marker and the pending intent are removed; the guest board is not touched. */
   signOut(): Promise<void>;
+  /** Delete my account (STORY-043, 080, 081): on success the session, the marker, the pending intent and the invitation vault are cleared like after logout. */
+  deleteAccount(opts: { readonly deleteContent: boolean }): Promise<Result<void>>;
 }
 
 const Ctx = createContext<Account | null>(null);
@@ -31,6 +34,7 @@ export function SessionProvider({ services, children }: { readonly services: Ser
   useEffect(
     () =>
       services.auth.watchSession((session) => {
+        if (session && deletePhase() === 'done') setDeletePhase(null); // somebody logged in: the confirmation of the deleted account is no longer his business
         if (session) setSessionMarker();
         else clearSessionMarker();
         setState(session ? { status: 'in', session } : { status: 'out' });
@@ -46,6 +50,17 @@ export function SessionProvider({ services, children }: { readonly services: Ser
         clearSessionMarker();
         sessionPendingStore().clear();
         inviteVault.clear();
+      },
+      deleteAccount: async (opts) => {
+        setDeletePhase('running'); // the page behind must not send the person to the login screen when the session ends
+        const r = await services.auth.deleteAccount(opts);
+        if (r.ok) {
+          clearSessionMarker();
+          sessionPendingStore().clear();
+          inviteVault.clear();
+        }
+        setDeletePhase(r.ok ? 'done' : null);
+        return r;
       },
     }),
     [services, state],

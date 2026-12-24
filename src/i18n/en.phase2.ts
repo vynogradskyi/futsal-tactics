@@ -249,7 +249,23 @@ export const enPhase2 = {
   'profile.saved': 'Saved.',
   'profile.saveFailed': 'Could not save. Use 1 to 30 plain characters and try again.',
   'profile.logout': 'Log out',
-  'profile.delete.note': 'Deleting your account is not available yet.',
+
+  // delete my account (STORY-043, 080, 081; ruling 2)
+  'account.delete.section': 'Delete account',
+  'account.delete.open': 'Delete my account',
+  'account.delete.title': 'Delete your account?',
+  'account.delete.now': 'This removes at once your profile and display name, your team memberships, your private drafts and your login. It cannot be undone.',
+  'account.delete.shared': 'Tactics and comments you shared with a team stay for that team, and their author is shown as "Former member". Tick the box to delete them too.',
+  'account.delete.content': 'Also delete my shared tactics and comments',
+  'account.delete.contentHelp': 'This includes your comments under other people\'s tactics. Comments of others on a tactic of yours go with it.',
+  'account.delete.type': 'Type {word} to confirm',
+  'account.delete.confirm': 'Delete account permanently',
+  'account.delete.working': 'Deleting your account…',
+  'account.delete.blocked': 'You are the only team admin of {team}. Make someone else team admin first, or delete the team.',
+  'account.delete.lastAdmin': 'You are the last platform Admin, and the last Admin cannot delete his own account.',
+  'account.delete.failed': 'Could not finish. Try again.',
+  'account.delete.done': 'Your account was deleted.',
+  'account.delete.dismiss': 'Dismiss',
 
   // tactic library (slice 7: DS 8.2 to 8.5)
   'lib.nav.mine': 'My tactics',

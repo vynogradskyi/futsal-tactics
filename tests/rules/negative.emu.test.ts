@@ -213,6 +213,21 @@ describe('N8, N12, N41: every client write is denied (API only, PP-3 open)', () 
   });
 });
 
+describe('STORY-043: account deletion stays server-side', () => {
+  it('no client can delete or change his own user, profile, access or privacy documents (the Rules are unchanged by account deletion)', async () => {
+    for (const uid of [w.p1, w.coach1, w.admin]) {
+      const db = as(uid);
+      expect(await allowed(deleteDoc(doc(db, `${ROOT}/users/${uid}`))), `delete users/${uid}`).toBe(false);
+      expect(await allowed(updateDoc(doc(db, `${ROOT}/users/${uid}`), { deleting: true })), 'mark deleting').toBe(false);
+      expect(await allowed(updateDoc(doc(db, `${ROOT}/users/${uid}`), { privacyAck: { version: 1, at: 1 } })), 'write ack').toBe(false);
+      expect(await allowed(deleteDoc(doc(db, `${ROOT}/profiles/${uid}`))), 'delete profile').toBe(false);
+      expect(await allowed(deleteDoc(doc(db, `access/${uid}`))), 'delete access').toBe(false);
+      expect(await allowed(deleteDoc(doc(db, `${ROOT}/users/${uid}/idem/x`))), 'delete idem').toBe(false);
+    }
+    expect(await w.store.get(`${ROOT}/users/${w.p1}`)).not.toBeNull();
+  });
+});
+
 describe('N9, N44: former members', () => {
   it('a removed member reads nothing of the team; his tombstone is invisible; his tactics now have no author and stay readable to members', async () => {
     const db = as(w.former1);

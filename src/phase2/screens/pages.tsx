@@ -1,11 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Session } from '@/core/ports';
 import { myRoles, roleIn } from '@/core/teams';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { tp } from '@/i18n/phase2';
+import { deletePhase } from '../accountDelete';
 import { useMyTeams } from '../data';
 import { useAccount } from '../session';
+import { DeleteAccountDialog } from '../ui/DeleteAccountDialog';
 import { Icon } from '../ui/Icon';
 import { PageFrame } from '../ui/PageFrame';
 
@@ -30,6 +32,10 @@ export function Protected({ children, title }: { readonly children: (session: Se
   const out = state.status === 'out';
   useEffect(() => {
     if (!out) return;
+    if (deletePhase() !== null) {
+      navigate('/', { replace: true }); // the account was just deleted: back to the board, no login intent
+      return;
+    }
     sessionPendingStore().write({ kind: 'login', returnTo: path });
     navigate('/login', { replace: true });
   }, [out, path, navigate]);
@@ -101,6 +107,8 @@ export function ProfilePage({ session }: { readonly session: Session }) {
   const valid = used >= 1 && used <= NAME_MAX;
   const changed = name.trim() !== savedName || lang !== savedLang;
   const roles = myRoles(session, mine ?? []);
+  const [deleting, setDeleting] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
 
   return (
     <PageFrame title={tp('profile.title')} testId="profile-page">
@@ -170,7 +178,13 @@ export function ProfilePage({ session }: { readonly session: Session }) {
       >
         {tp('profile.logout')}
       </button>
-      <p className="note">{tp('profile.delete.note')}</p>
+      <section aria-labelledby="p2-danger">
+        <h2 id="p2-danger">{tp('account.delete.section')}</h2>
+        <button ref={opener} type="button" className="btn danger-outline" data-testid="delete-account-open" onClick={() => setDeleting(true)}>
+          {tp('account.delete.open')}
+        </button>
+      </section>
+      {deleting ? <DeleteAccountDialog onClose={() => setDeleting(false)} returnFocus={() => opener.current} /> : null}
     </PageFrame>
   );
 }

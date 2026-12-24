@@ -1,4 +1,5 @@
 import { firestoreFactory } from '../support/emu';
+import { describeAccountApi } from './api/account.suite';
 import { describeAuthApi } from './api/auth.suite';
 import { describeCommentsApi } from './api/comments.suite';
 import { describeHttpApi } from './api/http.suite';
@@ -19,3 +20,4 @@ describeCommentsApi('FirestoreStore', firestoreFactory);
 describeHttpApi('FirestoreStore', firestoreFactory);
 describeScaleApi('FirestoreStore', firestoreFactory);
 describeIdempotencyApi('FirestoreStore', firestoreFactory);
+describeAccountApi('FirestoreStore', firestoreFactory);

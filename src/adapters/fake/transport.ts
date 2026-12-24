@@ -1,4 +1,4 @@
-import { TransportFailure } from '@/core/ports';
+import { errorDetail, TransportFailure } from '@/core/ports';
 import type { ApiErrorCode, ApiError, OnData, OnError, Result, Unsubscribe } from '@/core/ports';
 import { BASE } from './backend';
 import type { FakeBackend } from './backend';
@@ -51,7 +51,7 @@ export class FakeTransport {
       }
       if (res.ok) return { ok: true, value: json as T };
       const code = (json as { code?: unknown } | null)?.code;
-      return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : 'invalid' } };
+      return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : 'invalid', ...errorDetail(json) } };
     } catch {
       return { ok: false, error: { code: 'invalid' } };
     }

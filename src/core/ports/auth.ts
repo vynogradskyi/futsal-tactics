@@ -31,5 +31,11 @@ export interface AuthPort {
   /** Neutral check shown before login: the team name for a valid invitation, one refusal for every other case. */
   peekInvitation(token: string): Promise<Result<{ readonly teamName: string }>>;
   /** Accepts an invitation as the signed-in user. */
+  /**
+   * "Delete my account" (STORY-043, 080, 081): everything of the person is removed at once; with `deleteContent` his shared tactics and comments too.
+   * On success the session has ended, exactly as after `signOut` (the guest board is not touched). `invalid` may carry `blockingTeams` or `lastAdmin`
+   * (nothing was deleted). `revoked` (the account is already gone) counts as success. A transport failure means: repeat the call, it resumes.
+   */
+  deleteAccount(opts: { readonly deleteContent: boolean }): Promise<Result<void>>;
   acceptInvitation(token: string): Promise<Result<{ readonly teamId: TeamId }>>;
 }

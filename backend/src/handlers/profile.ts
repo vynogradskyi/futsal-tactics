@@ -48,3 +48,25 @@ export async function profileUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     return ok(toProfile({ ...profile, ...(patch as Partial<ProfileDoc>) }));
   });
 }
+
+/** The person's own privacy-notice acknowledgement (STORY-079), or null when he has not acknowledged any version. */
+export async function profilePrivacy(ctx: UserCtx): Promise<Result<unknown>> {
+  const user = (await ctx.store.get(paths.user(ctx.uid))) as UserDoc | null;
+  return user ? ok({ ack: user.privacyAck ?? null }) : err('forbidden');
+}
+
+/**
+ * Stores "I understand" for a notice version with the SERVER time (never the client's). A higher version replaces a lower one; the same or a
+ * lower version changes nothing (the first time stays), so a repeat is harmless. Stored on the user's own document, which is deleted with the account.
+ */
+export async function profileAcknowledgePrivacy(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const { version } = req.body as { version: number };
+  return ctx.store.runTransaction(async (tx) => {
+    const user = (await tx.get(paths.user(ctx.uid))) as UserDoc | null;
+    if (!user) return err('forbidden');
+    if (user.privacyAck !== undefined && user.privacyAck.version >= version) return ok({ ack: user.privacyAck });
+    const ack = { version, at: ctx.clock.now() };
+    await tx.update(paths.user(ctx.uid), { privacyAck: ack });
+    return ok({ ack });
+  });
+}

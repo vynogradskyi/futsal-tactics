@@ -129,13 +129,13 @@ export function describeAuthApi(name: string, factory: StoreFactory): void {
         expect(await a.call(coach, 'invitations.create', { params: { teamId }, body: { role: 'player' } })).toEqual({ ok: false, error: { code: 'forbidden' } });
       });
 
-      it('N19 without a session, or with no account, every signed-in endpoint answers forbidden', async () => {
+      it('N19 without a session every signed-in endpoint answers forbidden; with a token of no account (deleted) it answers revoked (STORY-043)', async () => {
         const a = await make();
         const ghost = 'u_ghost0000000000000000' as const;
         for (const r of allRoutes.filter((x) => x.auth === 'user' && handledRouteIds().includes(x.id))) {
           const params = Object.fromEntries([...r.path.matchAll(/:([A-Za-z]+)/g)].map((m) => [m[1]!, 'x1']));
           expect(await a.call(null, r.id, { params, body: {} }), r.id).toEqual({ ok: false, error: { code: 'forbidden' } });
-          expect(await a.call(ghost, r.id, { params, body: {} }), r.id).toEqual({ ok: false, error: { code: 'forbidden' } });
+          expect(await a.call(ghost, r.id, { params, body: {} }), r.id).toEqual({ ok: false, error: { code: 'revoked' } });
         }
       });
     });

@@ -51,12 +51,12 @@ export interface Api {
   cleanup(): Promise<void>;
 }
 
-export async function makeApi(factory: StoreFactory = memoryFactory, opts: { seed?: number; config?: ServerConfig } = {}): Promise<Api> {
+export async function makeApi(factory: StoreFactory = memoryFactory, opts: { seed?: number; config?: ServerConfig; eraseAuthUser?: (uid: UserId) => Promise<void> } = {}): Promise<Api> {
   const h = await factory();
   const clock = fixedClock(T0);
   const rand = seededRand(opts.seed ?? 7);
   const tokens = new FakeSessionTokens(testHasher, 'synthetic-fake-secret', clock, 3_600_000);
-  const app = createApp({ store: h.store, clock, rand, hasher: testHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN, config: opts.config ?? relaxedConfig });
+  const app = createApp({ store: h.store, clock, rand, hasher: testHasher, minter: tokens, botToken: SYNTHETIC_BOT_TOKEN, config: opts.config ?? relaxedConfig, eraseAuthUser: opts.eraseAuthUser });
   const answers: unknown[] = [];
   const record = <T>(r: T, routeId?: string): T => (answers.push(r), routeId !== undefined && assertLiveParses(routeId, r as Result<unknown>), r);
   const api: Api = {

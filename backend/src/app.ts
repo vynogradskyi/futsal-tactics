@@ -14,6 +14,8 @@ export interface AppDeps {
   /** The bot token of this environment; the synthetic one in tests and fake mode. */
   readonly botToken: string;
   readonly config?: ServerConfig;
+  /** Platform hook that erases the Auth user of a deleted account (absent in fake mode and tests). */
+  readonly eraseAuthUser?: ((uid: UserId) => Promise<void>) | undefined;
 }
 
 /** Wires the injected parts into per-request contexts. One limiter per app, so the windows survive between requests. */
@@ -22,6 +24,6 @@ export function createApp(deps: AppDeps): { ctxFor(uid: UserId | null, clientKey
   const limiter = new RateLimiter(deps.clock, config.rateLimits);
   return {
     limiter,
-    ctxFor: (uid, clientKey = 'local') => ({ store: deps.store, clock: deps.clock, rand: deps.rand, hasher: deps.hasher, uid, clientKey, config, limiter, minter: deps.minter, botToken: deps.botToken }),
+    ctxFor: (uid, clientKey = 'local') => ({ store: deps.store, clock: deps.clock, rand: deps.rand, hasher: deps.hasher, uid, clientKey, config, limiter, minter: deps.minter, botToken: deps.botToken, eraseAuthUser: deps.eraseAuthUser }),
   };
 }

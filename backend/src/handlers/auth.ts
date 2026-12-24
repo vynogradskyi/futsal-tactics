@@ -31,7 +31,7 @@ export async function authTelegram(ctx: Ctx, req: Req): Promise<Result<unknown>>
 
   const user = (await ctx.store.get(paths.user(login.uid))) as UserDoc | null;
   const profile = (await ctx.store.get(paths.profile(login.uid))) as ProfileDoc | null;
-  if (!user || !profile || user.disabled === true) return err('forbidden');
+  if (!user || !profile || user.disabled === true || user.deleting === true) return err('forbidden');
   // The platform's ACL record is the kill switch (docs/04 N11): a missing or disabled one, or one without the futsal app, gets no token.
   const access = (await ctx.store.get(paths.access(login.uid))) as AccessDoc | null;
   if (!access || access.enabled !== true || !['viewer', 'editor'].includes(access.apps?.futsal ?? '')) return err('forbidden');

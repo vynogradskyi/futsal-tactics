@@ -22,8 +22,7 @@ test('AC-S043-1 the profile shows name, language, roles and teams, and never a T
   expect(text).not.toMatch(/9100000\d\d/); // the invented Telegram ids
   expect(text).not.toMatch(/u_[a-z0-9]{8,}/); // no opaque id either
   expect(text).not.toContain('@');
-  await expect(page.getByText('Deleting your account is not available yet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /delete/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete my account' })).toBeVisible(); // the flow itself: accountDelete.spec.ts
 });
 
 test('AC-S043-1 roles: a player, an Admin and a person with no team', async ({ page }) => {

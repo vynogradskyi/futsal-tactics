@@ -1160,6 +1160,33 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "blockingTeams": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lastAdmin": {
+          "type": "boolean"
+        },
         "code": {
           "type": "string",
           "enum": [
@@ -2551,6 +2578,95 @@
       }
     },
     {
+      "id": "account.delete",
+      "method": "DELETE",
+      "path": "/account",
+      "auth": "user",
+      "errors": [
+        "forbidden",
+        "invalid"
+      ],
+      "req": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deleteContent": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "res": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "profile.acknowledgePrivacy",
+      "method": "POST",
+      "path": "/profile/privacy",
+      "auth": "user",
+      "errors": [
+        "forbidden",
+        "invalid",
+        "revoked"
+      ],
+      "req": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "res": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ack": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ack"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "comments.delete",
       "method": "DELETE",
       "path": "/teams/:teamId/tactics/:tacticId/comments/:commentId",
@@ -2590,6 +2706,59 @@
       },
       "res": {
         "$ref": "#/schemas/profile"
+      }
+    },
+    {
+      "id": "profile.privacy",
+      "method": "GET",
+      "path": "/profile/privacy",
+      "auth": "user",
+      "errors": [
+        "forbidden",
+        "revoked"
+      ],
+      "req": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "res": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ack": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ack"
+        ],
+        "additionalProperties": false
       }
     },
     {
