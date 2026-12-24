@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { config } from '@/core/config';
 import { teamsConfig } from '@/core/teams/config';
-import { USER_ID_RE, cleanLine, newEntityId, newUserId, normalizeTags, parseTag, randomChars, validateComment, validateInvitationLabel, validateTactic, validateTacticContent, validateTags, validateTeamName } from '@/core/teams';
+import { USER_ID_RE, checkTag, cleanLine, newEntityId, newUserId, normalizeTags, parseTag, randomChars, validateComment, validateInvitationLabel, validateTactic, validateTacticContent, validateTags, validateTeamName } from '@/core/teams';
 import * as s from '@/contract/schemas';
 import * as f from '@/contract/fixtures';
 import { seededRand } from '../../support/rand';
@@ -167,6 +167,27 @@ describe('tags (PM ruling 5, STORY-062)', () => {
     expect(parseTag('\u{1F600}'.repeat(2))).toBeNull(); // symbols are not letters
     expect(parseTag('a'.repeat(19) + '\u{10400}')).not.toBeNull(); // 20 code points (40 UTF-16 units) still fit
     for (const bad of ['', '   ', 'a#b', 'a.b', 'a,b', 'a\tb', 'a\nb', 'a\u200Bb', 'a\u202Eb', 'a\uD800', '<b>', 'a:b', 'a@b', 5, null, undefined]) expect(parseTag(bad), String(bad)).toBeNull();
+  });
+  it('combining marks are allowed after a letter (stress, Indic and Arabic signs), the Turkish capital dotted I works, and a refusal says why', () => {
+    expect(parseTag('Углово\u0301й')).toBe('углово\u0301й'.normalize('NFC')); // Russian stress mark kept
+    expect(parseTag('Кутови\u0301й')).toBe('кутови\u0301й');
+    expect(parseTag('हिन्दी')).toBe('हिन्दी'); // Devanagari vowel signs and virama are marks
+    expect(parseTag('كَتَبَ')).toBe('كَتَبَ'); // Arabic harakat
+    expect(parseTag('\u0130stanbul')).toBe('i\u0307stanbul'); // lower-cased first (i and a dot above), then NFC: the dot is a kept mark
+    expect(parseTag('Caf\u0065\u0301')).toBe('caf\u00e9');
+    expect(parseTag('\u0301a')).toBeNull(); // a mark cannot start a tag
+    expect(parseTag('x\u0301\u0301\u0301\u0301\u0301')).toBeNull(); // more than 4 marks in a row
+    expect(parseTag('x\u0301\u0301\u0301\u0301')).not.toBeNull();
+    expect(parseTag('a\uFE0F')).toBeNull(); // a variation selector is invisible
+    expect(parseTag('a\u200Cb')).toBeNull(); // a zero width non-joiner is still refused
+    expect(parseTag('x'.repeat(20) + '\u0301')).toBeNull(); // marks count as characters
+    expect(parseTag('\u0130'.repeat(13))).toBeNull(); // 26 code points after lower-casing
+    expect(checkTag('bad#tag')).toEqual({ ok: false, refusal: { reason: 'char', char: '#' } });
+    expect(checkTag('x'.repeat(21))).toEqual({ ok: false, refusal: { reason: 'long' } });
+    expect(checkTag('a\u200Bb')).toEqual({ ok: false, refusal: { reason: 'unsafe' } });
+    expect(checkTag('\u0301a')).toEqual({ ok: false, refusal: { reason: 'marks' } });
+    expect(checkTag('  ')).toEqual({ ok: false, refusal: { reason: 'empty' } });
+    expect(checkTag('ok')).toEqual({ ok: true, tag: 'ok' });
   });
   it('NBSP and other white space between words is one space', () => {
     expect(parseTag('set\u00A0\u00A0piece')).toBe('set piece');

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Member, Session, Tactic, TacticComment, Team } from '@/core/ports';
 import type { ApiErrorCode } from '@/core/ports';
 import { TransportFailure } from '@/core/ports';
@@ -24,6 +24,9 @@ const sendError = (code: ApiErrorCode, online: boolean): Phase2Key =>
           : code === 'forbidden' || code === 'not_found' || code === 'revoked'
             ? 'comments.err.gone'
             : 'comments.err.generic';
+
+/** The `{max}` of an error message: the comment count limit for `quota`, the text length limit for everything else. */
+const errArgs = (key: Phase2Key): { readonly max: number } => ({ max: key === 'comments.err.quota' ? teamsConfig.maxCommentsPerTactic : teamsConfig.commentMax });
 
 /**
  * The comment thread of a shared tactic (STORY-064, 065; DS 8.5): ONE flat thread for the whole tactic, oldest first, each comment with its
@@ -90,7 +93,15 @@ function Thread({ session, team, tactic, facts, people }: {
   const actor = { uid: session.uid, isAdmin: session.isAdmin };
   const mayPost = can(actor, 'comment.create', facts);
   const draft = draftState(text);
-  const rows = list.data;
+  // A comment this person just saved, as the server answered: shown (and used for the next edit's version) until the live list catches up.
+  const [saved, setSaved] = useState<ReadonlyMap<string, TacticComment>>(new Map());
+  const rows = useMemo(
+    () => list.data?.map((c) => {
+      const mine = saved.get(c.id);
+      return mine !== undefined && (mine.version ?? 1) > (c.version ?? 1) ? mine : c;
+    }),
+    [list.data, saved],
+  );
   const view = rows ? lastComments(rows, shown) : null;
 
   const send = async (): Promise<void> => {
@@ -133,6 +144,7 @@ function Thread({ session, team, tactic, facts, people }: {
       if (r.error instanceof TransportFailure) return void setEditError('comments.edit.err.generic');
       return void setEditError(r.error.code === 'invalid' ? 'comments.edit.conflict' : sendError(r.error.code, online));
     }
+    setSaved((m) => new Map(m).set(r.value.id, r.value));
     closeEdit(editing.id, tp('comments.edit.saved'));
   };
 
@@ -175,7 +187,7 @@ function Thread({ session, team, tactic, facts, people }: {
                       <strong data-testid="comment-author">{name}</strong>
                       {c.authorUid !== null && c.authorUid === tactic.authorUid ? <span className="p2-badge" data-testid="comment-tactic-author">{tp('comments.author')}</span> : null}
                       <time dateTime={new Date(c.createdAt).toISOString()} data-testid="comment-time">{fmtDateTime(c.createdAt)}</time>
-                      {c.editedAt !== undefined ? <span className="p2-comment-edited" title={fmtDateTime(c.editedAt)} data-testid="comment-edited">{tp('comments.edited')}</span> : null}
+                      {c.editedAt !== undefined ? <span className="p2-comment-edited" data-testid="comment-edited">{tp('comments.edited', { time: fmtDateTime(c.editedAt) })}</span> : null}
                     </p>
                     {editing?.id === c.id ? (
                       <EditBox
@@ -190,7 +202,7 @@ function Thread({ session, team, tactic, facts, people }: {
                     )}
                     {mayEdit && editing?.id !== c.id ? (
                       <button
-                        type="button" className="btn" disabled={!online}
+                        type="button" className="btn" disabled={!online || editing !== null}
                         ref={(el) => (el ? editButtons.current.set(c.id, el) : editButtons.current.delete(c.id))}
                         onClick={() => (setEditing({ id: c.id, version: c.version ?? 1, text: c.body }), setEditError(null), setAnnounce(''))}
                         aria-label={tp('comments.edit.label', { name })} data-testid="comment-edit"
@@ -240,7 +252,7 @@ function Thread({ session, team, tactic, facts, people }: {
             </small>
             <small id={ids.help} className="note">{tp('comments.who', { team: team.name })}</small>
           </div>
-          <p role="alert" id={ids.err} className="p2-warn" data-testid="comment-error">{error ? tp(error, { max: teamsConfig.maxCommentsPerTactic }) : ''}</p>
+          <p role="alert" id={ids.err} className="p2-warn" data-testid="comment-error">{error ? tp(error, errArgs(error)) : ''}</p>
           <div className="row-end">
             <button type="submit" className="btn primary" disabled={busy || !draft.canSend || !online} aria-label={busy ? undefined : tp('comments.send.label')} data-testid="comment-send">
               {busy ? tp('comments.sending') : tp('comments.send')}
@@ -318,7 +330,7 @@ function EditBox({ id, text, busy, online, error, field, unchanged, onChange, on
           {draft.over > 0 ? tp('comments.tooLong', { over: draft.over }) : tp('comments.counter', { used: draft.used, max: draft.max })}
         </small>
       </div>
-      <p id={`${id}-e`} role="alert" className="p2-warn" data-testid="comment-edit-error">{error ? tp(error, { max: teamsConfig.maxCommentsPerTactic }) : empty ? tp('comments.edit.empty') : ''}</p>
+      <p id={`${id}-e`} role="alert" className="p2-warn" data-testid="comment-edit-error">{error ? tp(error, errArgs(error)) : empty ? tp('comments.edit.empty') : ''}</p>
       <div className="row-end">
         <button type="button" className="btn" onClick={onCancel} disabled={busy} data-testid="comment-edit-cancel">{tp('comments.edit.cancel')}</button>
         <button type="submit" className="btn primary" disabled={busy || !draft.canSend || unchanged || !online} aria-busy={busy} data-testid="comment-edit-save">

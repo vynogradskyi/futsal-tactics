@@ -1,4 +1,4 @@
-import { parseTag } from '@/core/teams';
+import { checkTag, type TagRefusal } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 
 /** What the tag field does with typed text (pure, so every edge is tested): the tags after it, the text left in the field and why it stopped. */
@@ -7,6 +7,8 @@ export interface TagAdd {
   /** The text that was NOT turned into a tag (an invalid piece and everything after it, or what did not fit). Empty when all went in. */
   readonly rest: string;
   readonly error: 'invalid' | 'max' | null;
+  /** Why the piece was refused (with `error` = 'invalid'). */
+  readonly refusal?: TagRefusal | undefined;
   /** The tags that were really added (not the duplicates). */
   readonly added: readonly string[];
 }
@@ -23,9 +25,10 @@ export function addTags(current: readonly string[], text: string): TagAdd {
   for (let i = 0; i < pieces.length; i++) {
     const piece = pieces[i]!;
     if (piece.trim() === '') continue;
-    const tag = parseTag(piece);
-    const stop = (error: 'invalid' | 'max'): TagAdd => ({ tags, rest: pieces.slice(i).join(','), error, added });
-    if (tag === null) return stop('invalid');
+    const checked = checkTag(piece);
+    const stop = (error: 'invalid' | 'max', refusal?: TagRefusal): TagAdd => ({ tags, rest: pieces.slice(i).join(','), error, added, refusal });
+    if (!checked.ok) return stop('invalid', checked.refusal);
+    const tag = checked.tag;
     if (tags.includes(tag)) continue;
     if (tags.length >= teamsConfig.tagsMax) return stop('max');
     tags.push(tag);

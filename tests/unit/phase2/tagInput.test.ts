@@ -10,8 +10,8 @@ describe('addTags', () => {
     expect(addTags(['corner'], 'Attack, ,CORNER,pressing,')).toEqual({ tags: ['corner', 'attack', 'pressing'], rest: '', error: null, added: ['attack', 'pressing'] });
   });
   it('an invalid piece is refused, not cleaned: it and everything after it stay in the field, what came before is added', () => {
-    expect(addTags([], 'good, bad#tag, later')).toEqual({ tags: ['good'], rest: ' bad#tag, later', error: 'invalid', added: ['good'] });
-    expect(addTags([], 'x'.repeat(21))).toMatchObject({ tags: [], rest: 'x'.repeat(21), error: 'invalid' });
+    expect(addTags([], 'good, bad#tag, later')).toEqual({ tags: ['good'], rest: ' bad#tag, later', error: 'invalid', added: ['good'], refusal: { reason: 'char', char: '#' } });
+    expect(addTags([], 'x'.repeat(21))).toMatchObject({ tags: [], rest: 'x'.repeat(21), error: 'invalid', refusal: { reason: 'long' } });
   });
   it('a sixth tag does not fit: the field keeps it with the max error; a duplicate of an existing chip still goes silently when full', () => {
     const five = ['1', '2', '3', '4', '5'];

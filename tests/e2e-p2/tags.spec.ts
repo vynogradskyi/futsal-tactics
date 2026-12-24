@@ -106,7 +106,7 @@ test('AC5.1 the Save dialog tag field: Enter and comma make chips, Backspace rem
   // invalid text is refused, not cleaned: it stays in the field with a message
   await input.fill('bad#tag');
   await input.press('Enter');
-  await expect(dialog.getByTestId('save-tags-error')).toHaveText('A tag has 1 to 20 characters: letters, digits, spaces, - _ and /.');
+  await expect(dialog.getByTestId('save-tags-error')).toHaveText('The character # is not allowed in a tag (symbols and punctuation). Use letters, digits, spaces, - _ and /.');
   await expect(input).toHaveValue('bad#tag');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
   await expect(chips(dialog)).toHaveCount(1);
@@ -116,7 +116,7 @@ test('AC5.1 the Save dialog tag field: Enter and comma make chips, Backspace rem
   await expect(input).toBeFocused();
   await input.fill('x'.repeat(21));
   await input.press('Enter');
-  await expect(dialog.getByTestId('save-tags-error')).toContainText('1 to 20 characters');
+  await expect(dialog.getByTestId('save-tags-error')).toHaveText('A tag has at most 20 characters. Shorten it.');
   await input.fill('');
   await expect(dialog.getByTestId('save-tags-error')).toHaveText('');
 
@@ -242,7 +242,7 @@ test('AC5.4 the edit dialog edits the tags too; changed tags ask before discardi
   await input.fill('no!');
   await input.press('Enter');
   await dialog.getByTestId('edit-save').click();
-  await expect(dialog.getByTestId('edit-tags-error')).toContainText('1 to 20 characters');
+  await expect(dialog.getByTestId('edit-tags-error')).toContainText('The character ! is not allowed');
   await input.fill('');
   await dialog.getByTestId('edit-save').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

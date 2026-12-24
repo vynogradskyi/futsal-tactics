@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import type { Member, Session, Team } from '@/core/ports';
+import type { ApiError, Member, Session, Team } from '@/core/ports';
+import { TransportFailure } from '@/core/ports';
 import { teamsConfig } from '@/core/teams/config';
 import { cleanLine, createRequestKey, validateTeamName } from '@/core/teams';
 import { useOnline } from '@/features/shell/useOnline';
@@ -61,6 +62,9 @@ export function AdminPage({ session }: { readonly session: Session }) {
   );
 }
 
+/** Why a create or rename was refused: `invalid` is the duplicate name only when the server said so; a dropped connection or a server fault (`TransportFailure`) is "not saved, try again". */
+const teamErrorText = (e: ApiError): string => (e instanceof TransportFailure ? tp('admin.create.notSaved') : e.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(e.code)));
+
 /** A name field with a counter, checked the way the server checks it (3 to 40 characters after trimming); a duplicate is the server's answer. */
 function NameField({ value, onChange, label, help, kind }: { readonly kind: 'create' | 'rename'; readonly value: string; readonly onChange: (v: string) => void; readonly label: string; readonly help: string }) {
   const ids = { f: useId(), h: useId() };
@@ -109,7 +113,7 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
             onDone(tp('admin.create.done', { name: r.value.name }));
           } else {
             if (r.error.code === 'not_found') reqKey.clear(); // a replay whose team is gone: the next press is a new action
-            setError(r.error.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(r.error.code)));
+            setError(teamErrorText(r.error));
           }
         });
       }}
@@ -162,7 +166,7 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
           onRename={async (name) => {
             const r = await teams.renameTeam(team.id, name);
             if (r.ok) onNote(tp('admin.rename.done'));
-            return r.ok ? null : r.error.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(r.error.code));
+            return r.ok ? null : teamErrorText(r.error);
           }}
         />
       ) : null}

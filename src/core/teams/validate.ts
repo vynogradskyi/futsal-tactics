@@ -52,22 +52,49 @@ export function validateInvitationLabel(label: unknown): Validated<string | unde
 /** Tags are NFC, trimmed, lower-cased and de-duplicated (OQ-24: case-insensitive, trimmed). Lenient: used for FILTERING stored data, never for validating input (see `parseTag`). */
 export const normalizeTags = (tags: readonly string[]): string[] => [...new Set(tags.map((t) => cleanLine(t).normalize('NFC').toLowerCase()).filter((t) => t !== ''))];
 
-/** Letters, digits, space, `-`, `_` and `/` (PM ruling 5, STORY-062). */
-export const TAG_CHARS_RE = /^[\p{L}\p{N} _/-]+$/u;
+/**
+ * Letters, combining marks, digits, space, `-`, `_` and `/` (PM ruling 5, STORY-062). Marks (stress in Russian and Ukrainian, Indic and Arabic
+ * vowel signs, the dot of a lower-cased Turkish İ) are allowed after a base character only: not first, at most `TAG_MARKS_RUN` in a row, and
+ * never a variation selector (invisible).
+ */
+export const TAG_CHARS_RE = /^[\p{L}\p{M}\p{N} _/-]+$/u;
+const TAG_MARKS_RUN = 4;
+// eslint-disable-next-line no-misleading-character-class -- variation selectors are named on purpose
+const INVISIBLE_MARK_RE = /[\u180B-\u180D\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
+const MARKS_RUN_RE = new RegExp(`\\p{M}{${TAG_MARKS_RUN + 1}}`, 'u');
+
+/** Why a tag was refused: `char` carries the first offending character (a symbol or punctuation mark), never an invisible one. */
+export type TagRefusal =
+  | { readonly reason: 'empty' | 'unsafe' | 'long' | 'marks' }
+  | { readonly reason: 'char'; readonly char: string };
+
+/** `parseTag` with the reason: the tag normalised (NFC, trimmed, collapsed, lower-cased, NFC again), or why it is refused. */
+export function checkTag(raw: unknown): { readonly ok: true; readonly tag: string } | { readonly ok: false; readonly refusal: TagRefusal } {
+  const s = sanitizeLine(raw);
+  if (s === null) return { ok: false, refusal: { reason: 'unsafe' } };
+  // Lower-case first, NFC last: a lower-cased capital can decompose (İ gives i and U+0307), and the stored form must be composed.
+  const t = s.toLowerCase().normalize('NFC');
+  if (t === '') return { ok: false, refusal: { reason: 'empty' } };
+  if (codePoints(t) > teamsConfig.tagMax) return { ok: false, refusal: { reason: 'long' } };
+  if (!TAG_CHARS_RE.test(t)) {
+    const bad = [...t].find((c) => !TAG_CHARS_RE.test(c));
+    return { ok: false, refusal: bad === undefined ? { reason: 'unsafe' } : { reason: 'char', char: bad } };
+  }
+  if (/^\p{M}/u.test(t) || MARKS_RUN_RE.test(t) || INVISIBLE_MARK_RE.test(t)) return { ok: false, refusal: { reason: 'marks' } };
+  // Also at most 24 UTF-16 units: the LIVE client's answer schema bounds a tag at 24 units, so a longer one (only possible with letters outside
+  // the BMP) would hide the tactic from it (live-compatibility rule, docs/09 7.2). Drop this line when the live client is retired.
+  if (t.length > 24) return { ok: false, refusal: { reason: 'long' } };
+  return { ok: true, tag: t };
+}
 
 /**
  * One tag of a NEW input (PM ruling 5): NFC, trimmed, inner whitespace collapsed to one space, lower-cased; then 1 to 20 code points of
- * letters, digits, space, `-`, `_`, `/`. Returns the normalised tag, or null when the input is not a valid tag (it is refused, never
+ * letters, marks, digits, space, `-`, `_`, `/`. Returns the normalised tag, or null when the input is not a valid tag (it is refused, never
  * cleaned: an invisible or bidi character, a symbol, an empty text).
  */
 export function parseTag(raw: unknown): string | null {
-  const s = sanitizeLine(raw);
-  if (s === null) return null;
-  const t = s.toLowerCase().normalize('NFC');
-  const n = codePoints(t);
-  // Also at most 24 UTF-16 units: the LIVE client's answer schema bounds a tag at 24 units, so a longer one (only possible with letters outside
-  // the BMP) would hide the tactic from it (live-compatibility rule, docs/09 7.2). Drop this line when the live client is retired.
-  return n >= 1 && n <= teamsConfig.tagMax && t.length <= 24 && TAG_CHARS_RE.test(t) ? t : null;
+  const r = checkTag(raw);
+  return r.ok ? r.tag : null;
 }
 
 /**

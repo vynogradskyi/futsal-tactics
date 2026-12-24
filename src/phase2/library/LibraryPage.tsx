@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import type { Member, Session, TacticSummary } from '@/core/ports';
 import { useServices, useWatch } from '../session';
@@ -73,8 +73,12 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
   const tagChoices = useMemo(() => [...new Set(visible.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b)), [visible]);
   // A chosen tag that no visible tactic carries any more (the status filter changed, a tactic was edited) filters nothing.
   const activeTag = tag !== null && tagChoices.includes(tag) ? tag : null;
+  // ...and the choice is forgotten then, so the same tag coming back later (another status filter, another edit) does not silently filter again.
+  useEffect(() => {
+    if (tag !== null && activeTag === null && list.data !== undefined) setTag(null);
+  }, [tag, activeTag, list.data]);
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().normalize('NFC').toLowerCase();
     return visible
       .filter((t) => activeTag === null || t.tags.includes(activeTag))
       .filter((t) => q === '' || t.title.toLowerCase().includes(q) || t.tags.some((g) => g.includes(q)));

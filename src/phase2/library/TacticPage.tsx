@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { config, totalSeconds } from '@/core/config';
 import { initialBoard } from '@/core/board';
 import type { Member, Session, Tactic, Team } from '@/core/ports';
+import { TransportFailure } from '@/core/ports';
 import { can, cleanLine, colorsOf, isPlainText, layoutOf, piecesOf, sessionFromContent, stepsOf, validateTactic } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { cleanMultiline, cleanText, graphemeCount, truncateGraphemes } from '@/core/text';
@@ -330,13 +331,15 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
 
   // Escape, a press outside, Cancel: with changed text they ask first (AC-S061-6); with nothing changed they just close.
   const dirty =
-    name !== tactic.title || visibility !== tactic.visibility || tags.length !== tactic.tags.length || tags.some((g, i) => g !== tactic.tags[i]) ||
+    tagsPending || name !== tactic.title || visibility !== tactic.visibility || tags.length !== tactic.tags.length || tags.some((g, i) => g !== tactic.tags[i]) ||
     stepTitles.some((v, i) => v !== (tactic.content.steps[i]?.title ?? '')) || stepDescs.some((v, i) => v !== (tactic.content.steps[i]?.description ?? ''));
   const requestClose = (): void => (dirty ? setAsking(true) : onClose());
 
   const submit = async (): Promise<void> => {
     if (!valid || !plain || inFlight.current) return;
     if (tagsPending) return void tagInput.current?.focus(); // unfinished text in the tag field: its message is shown
+    // A tactic saved under older rules can carry more tags than the server accepts now (the contract bounds a request at 5): say so, send nothing.
+    if (tags.length > teamsConfig.tagsMax) return void setError('edit.tags.tooMany');
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -347,6 +350,8 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
     inFlight.current = false;
     setBusy(false);
     if (!r) return void setError(checked.ok ? 'err.generic' : checked.issues.includes('tags') ? 'edit.tags.legacy' : 'err.generic');
+    // A dropped connection or a server fault reads as `invalid` too but says why (`TransportFailure`): that is "not saved, try again", never a conflict.
+    if (!r.ok && r.error instanceof TransportFailure) return void setError('edit.err.notSaved');
     // The text was checked above, so what is left of `invalid` is a newer version stored by someone else.
     if (!r.ok) return void setError(r.error.code === 'invalid' ? 'edit.conflict' : errorKey(r.error.code));
     onSaved();

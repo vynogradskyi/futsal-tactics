@@ -88,7 +88,7 @@ test('AC5.5 the author edits her comment inline: Save and Cancel, focus, status 
   await expect(edited.getByTestId('comment-body')).toContainText('<b>not bold</b>');
   await expect(edited.getByTestId('comment-body')).toContainText('line two');
   await expect(edited.getByTestId('comment-body').locator('b')).toHaveCount(0);
-  await expect(edited.getByTestId('comment-edited')).toHaveText('(edited)');
+  await expect(edited.getByTestId('comment-edited')).toHaveText(/^\(edited .+\)$/);
   await expect(edited.getByTestId('comment-edit')).toBeFocused();
   await expect(edited.getByTestId('comment-time')).toHaveAttribute('datetime', time!);
   expect((await page.getByTestId('comment-body').allTextContents()).map((b) => b.slice(0, 5))).toEqual(['First', 'Bette']);
@@ -145,7 +145,7 @@ test('AC5.5 a conflict (the edit was stored but its answer was lost, the person 
   await expect(page.getByTestId('comment-edit-error')).toHaveText('This comment was changed somewhere else. Cancel to see the new version.');
   await expect(page.getByTestId('comment-edit-form')).toBeVisible(); // the typed text is not lost
   await page.getByTestId('comment-edit-cancel').click();
-  await expect(page.getByTestId('comment').filter({ hasText: 'Changed once' }).getByTestId('comment-edited')).toHaveText('(edited)');
+  await expect(page.getByTestId('comment').filter({ hasText: 'Changed once' }).getByTestId('comment-edited')).toHaveText(/^\(edited .+\)$/);
   // a fresh editor carries the new version
   await page.getByTestId('comment-edit').click();
   await page.getByRole('textbox', { name: 'Edit your comment' }).fill('Changed twice');

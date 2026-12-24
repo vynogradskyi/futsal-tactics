@@ -268,14 +268,18 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
         await backend.store.set(path, rest);
         await backend.persist();
       },
-      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update' | 'account.delete' | 'privacy.read' | 'privacy.ack'): void =>
+      loseNextAnswer: (what: 'tactics.save' | 'tactics.update' | 'teams.create' | 'teams.rename' | 'comments.update' | 'account.delete' | 'privacy.read' | 'privacy.ack'): void =>
         what === 'account.delete'
           ? http.loseNextAnswer('DELETE', /^\/account$/)
           : what === 'privacy.read'
             ? http.loseNextAnswer('GET', /^\/profile\/privacy$/)
             : what === 'privacy.ack'
               ? http.loseNextAnswer('POST', /^\/profile\/privacy$/)
-              : what === 'comments.update'
+              : what === 'tactics.update'
+            ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+$/)
+            : what === 'teams.rename'
+            ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+$/)
+            : what === 'comments.update'
             ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+\/comments\/[^/]+$/)
             : http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
     };
