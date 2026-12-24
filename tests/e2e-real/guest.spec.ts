@@ -1,4 +1,4 @@
-import { expect, test as plain } from '@playwright/test';
+import { expect, test as plain, type Page } from '@playwright/test';
 import { test as guarded } from '../e2e/fixtures';
 
 /**
@@ -36,7 +36,7 @@ guarded('a pure guest: only same-origin phase 1 requests, no account chunk, no T
  */
 const STUB = `window.__tgCalls = [];
 window.Telegram = { Login: { auth: function (options, cb) { window.__tgCalls.push(options); cb(window.__tgAnswer); } } };`;
-const calls = (page: import('@playwright/test').Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[] }).__tgCalls);
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { __tgCalls: unknown[] }).__tgCalls);
 const EXPECT_ID = Number(process.env['EXPECT_BOT_ID'] ?? '1234567890');
 
 // Choosing Log in is the user's choice: now the account code and the Telegram script may load (from telegram.org, no iframe). Still no
