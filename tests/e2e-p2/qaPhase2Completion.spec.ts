@@ -464,7 +464,7 @@ const teamAndUid = (page: Page, name: string) =>
 test.describe('account deletion, exploratory', () => {
   test('AC2.4 the only team admin is refused with the team named; after he makes someone else team admin the SAME open dialog deletes him (the refusal is not sticky)', async ({ page }) => {
     const dialog = await profileDialog(page, 'coachA');
-    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await dialog.getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
     await dialog.getByTestId('delete-account-confirm').click();
     await expect(dialog.getByTestId('delete-account-error')).toContainText('You are the only team admin of Synthetic Falcons. Make someone else team admin first, or delete the team.');
     await expect(dialog).toBeVisible();
@@ -479,7 +479,7 @@ test.describe('account deletion, exploratory', () => {
 
   test('AC2.8 a double press on the confirm button deletes once and shows no error', async ({ page }) => {
     const dialog = await profileDialog(page, 'playerA2');
-    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await dialog.getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
     await dialog.getByTestId('delete-account-confirm').dblclick();
     await expect(page.getByTestId('login-button')).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: /.+/ })).toHaveCount(0);
@@ -499,7 +499,7 @@ test.describe('account deletion, exploratory', () => {
     await page.goto('/profile'); // a full page load: the board restores from its own storage
     await page.getByTestId('delete-account-open').click();
     const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
-    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await dialog.getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
     await dialog.getByTestId('delete-account-confirm').click();
     await expect(page.getByTestId('board')).toBeVisible();
     await expect(page.getByTestId('login-button')).toBeVisible();
@@ -511,7 +511,7 @@ test.describe('account deletion, exploratory', () => {
     const dialog = await profileDialog(page, 'playerA1');
     const { uid } = await teamAndUid(page, 'Eli Player');
     await dialog.getByLabel('Also delete my shared tactics and comments').check();
-    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await dialog.getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
     await dialog.getByTestId('delete-account-confirm').click();
     await expect(page.getByTestId('login-button')).toBeVisible();
     const left = await page.evaluate((u) => {
@@ -638,7 +638,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByTestId('comment-edit-cancel').click();
       await page.goto('/profile');
       await page.getByTestId('delete-account-open').click();
-      await page.getByRole('dialog').getByLabel('Type DELETE to confirm').fill('DELETE');
+      await page.getByRole('dialog').getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
       await page.getByTestId('delete-account-confirm').click();
       await expect(page.getByTestId('delete-account-error')).toContainText('only team admin');
       await scan('deletion dialog with its refusal', '[role="dialog"]');

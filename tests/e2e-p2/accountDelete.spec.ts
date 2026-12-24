@@ -47,7 +47,7 @@ async function openDialog(page: Page) {
 
 const confirm = async (page: Page, box = false): Promise<void> => {
   if (box) await page.getByLabel('Also delete my shared tactics and comments').check();
-  await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await page.getByLabel('Type DELETE in capital Latin letters to confirm').fill('DELETE');
   await page.getByTestId('delete-account-confirm').click();
 };
 
@@ -71,7 +71,7 @@ test('AC2.1 the dialog: the text, the box is off, Delete stays disabled until ex
   await expect(box).not.toBeChecked();
   const confirmButton = page.getByRole('button', { name: 'Delete account permanently' });
   await expect(confirmButton).toBeDisabled();
-  const field = page.getByLabel('Type DELETE to confirm');
+  const field = page.getByLabel('Type DELETE in capital Latin letters to confirm');
   for (const wrong of ['delete', 'Delete', 'DELETE ', ' DELETE', 'DELET']) {
     await field.fill(wrong);
     await expect(confirmButton, `"${wrong}" keeps it disabled`).toBeDisabled();
@@ -113,7 +113,7 @@ test('AC2.1 AC2.8 accessibility: a named modal dialog, focus goes in and stays i
   await expect(dialog.getByRole('alert')).toHaveCount(1);
   await expect(dialog.getByRole('status')).toHaveCount(1);
   await expect(dialog.getByRole('checkbox', { name: 'Also delete my shared tactics and comments' })).toBeVisible();
-  await expect(dialog.getByRole('textbox', { name: 'Type DELETE to confirm' })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Type DELETE in capital Latin letters to confirm' })).toBeVisible();
   await expect(page.getByTestId('delete-account-open')).toHaveClass(/danger-outline/); // destructive styling; the filled red button is only the final confirm
   await expect(page.getByTestId('delete-account-confirm')).toHaveClass(/danger/);
 });

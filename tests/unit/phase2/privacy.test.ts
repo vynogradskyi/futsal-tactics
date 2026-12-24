@@ -10,7 +10,7 @@ const noticeText = noticeKeys.map((k) => `${k}=${enPhase2[k as keyof typeof enPh
 describe('privacy notice version (STORY-079)', () => {
   it('the text is pinned: if this fails, the notice text changed. BUMP PRIVACY_NOTICE_VERSION in src/phase2/privacy.ts (everybody then sees the notice again), then update the hash below', () => {
     const hash = createHash('sha256').update(noticeText).digest('hex').slice(0, 16);
-    expect({ version: PRIVACY_NOTICE_VERSION, hash }).toEqual({ version: 2, hash: '473f2cf5153f685d' });
+    expect({ version: PRIVACY_NOTICE_VERSION, hash }).toEqual({ version: 3, hash: '473f2cf5153f685d' });
   });
 
   it('the version is an integer the server accepts (1 to 1000)', () => {

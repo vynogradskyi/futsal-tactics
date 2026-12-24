@@ -94,7 +94,7 @@ test('AC3.2 the first-login notice: once after login, only "I understand" closes
   await expect(page.locator('#root')).not.toHaveAttribute('inert', '');
   const acks = await storedAcks(page);
   expect(acks).toHaveLength(1);
-  expect(acks[0]!.version).toBe(2);
+  expect(acks[0]!.version).toBe(3);
   expect(acks[0]!.at).toBeGreaterThan(1_600_000_000_000); // the server's time
   // not again: after a reload, after logging out and in again
   await page.reload();

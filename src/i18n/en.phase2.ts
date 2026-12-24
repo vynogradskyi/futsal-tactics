@@ -264,7 +264,7 @@ export const enPhase2 = {
   'account.delete.shared': 'Tactics and comments you shared with a team stay for that team, and their author is shown as "Former member". Tick the box to delete them too.',
   'account.delete.content': 'Also delete my shared tactics and comments',
   'account.delete.contentHelp': 'This includes your comments under other people\'s tactics. Comments of others on a tactic of yours go with it.',
-  'account.delete.type': 'Type {word} to confirm',
+  'account.delete.type': 'Type {word} in capital Latin letters to confirm',
   'account.delete.confirm': 'Delete account permanently',
   'account.delete.working': 'Deleting your account…',
   'account.delete.blocked': 'You are the only team admin of {team}. Make someone else team admin first, or delete the team.',

@@ -6,7 +6,7 @@ import type { PrivacyAck } from '@/core/ports';
  * `privacy.*` of `src/i18n/en.phase2.ts` except `privacy.ui.*`): everybody then sees the first-login notice again. `tests/unit/phase2/privacy.test.ts`
  * pins the text and fails when it changes without this number being looked at. The server accepts 1 to 1000.
  */
-export const PRIVACY_NOTICE_VERSION = 2;
+export const PRIVACY_NOTICE_VERSION = 3;
 
 /** True when the person has not acknowledged this version of the notice (nothing acknowledged, or an older version). */
 export const needsNotice = (ack: PrivacyAck | null, current: number = PRIVACY_NOTICE_VERSION): boolean => ack === null || ack.version < current;
