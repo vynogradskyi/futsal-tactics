@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { teamsConfig } from '@/core/teams/config';
 import { allRoutes } from '@/contract/routes';
 import { paths } from '../../../backend/src/paths';
-import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../../support/api';
+import { addPlayer, bootstrapAdmin, buildTeam, forgetCounters, makeApi, tacticInput } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
 import { FlakyStore } from '../../support/flaky';
 import { T0 } from '../../support/world';
@@ -205,6 +205,7 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
       expect((await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('fine') })).ok).toBe(true);
       // the 100 drafts above do not count for the team; 199 shared ones, with sam's own fill it
       for (let i = 0; i < teamsConfig.maxTacticsPerTeam - 1; i++) await a.store.set(paths.tactic(teamId, `tac_sh${i}`), { id: `tac_sh${i}`, authorUid: null, visibility: 'team' });
+      await forgetCounters(a.store, teamId); // documents written by hand: the handlers recount once
       expect(await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('team is full') })).toEqual({ ok: false, error: { code: 'quota' } });
     });
 
@@ -238,6 +239,7 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
       expect((await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('draft', 'private') })).ok).toBe(true);
       // fill the shared side to the cap
       for (let i = 1; i < teamsConfig.maxTacticsPerTeam; i++) await a.store.set(paths.tactic(teamId, `tac_s${i}`), { id: `tac_s${i}`, authorUid: null, visibility: 'team' });
+      await forgetCounters(a.store, teamId);
       expect(await a.call(sam, 'tactics.save', { params: { teamId }, body: tacticInput('over', 'team') })).toEqual({ ok: false, error: { code: 'quota' } });
       const d = await save(a, sam, teamId, 'my draft 2', 'private'); // drafts do not meet the team cap
       expect(await a.call(sam, 'tactics.update', { params: { teamId, tacticId: d.id }, body: { input: tacticInput('my draft 2', 'team'), expectedVersion: 1 } })).toEqual({ ok: false, error: { code: 'quota' } });

@@ -2,6 +2,7 @@ import type { ApiErrorCode, Result, UserId } from '@/core/ports';
 import { allRoutes } from '@/contract/routes';
 import type { Route } from '@/contract/routes';
 import type { Ctx } from './ctx';
+import { RetryLater } from './handlers/drain';
 import { dispatch } from './registry';
 
 /**
@@ -46,7 +47,11 @@ const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-cont
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: HEADERS });
 export const errorResponse = (code: ApiErrorCode): Response => json(STATUS[code], { code });
 /** Transport-level failure (a store error, a response that failed its schema): not a domain code, nothing about the cause. A repeated delete finishes a half-done one (docs/04 6.6). */
-const unavailable = (): Response => json(503, { code: 'unavailable' });
+const unavailable = (retryAfterSec?: number): Response => {
+  const res = json(503, { code: 'unavailable' });
+  if (retryAfterSec !== undefined) res.headers.set('retry-after', String(retryAfterSec));
+  return res;
+};
 
 interface Compiled {
   readonly route: Route;
@@ -114,8 +119,9 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
       if (!result.ok) return errorResponse(result.error.code);
       const checked = hit.c.route.res.safeParse(result.value);
       return checked.success ? json(200, checked.data) : unavailable();
-    } catch {
-      return unavailable();
+    } catch (e) {
+      // A long operation that ran out of time (team delete): the work done stays done, a repeat continues (`Retry-After` says so). Same body as every 503.
+      return unavailable(e instanceof RetryLater ? 1 : undefined);
     }
   };
 }

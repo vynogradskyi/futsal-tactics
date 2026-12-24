@@ -50,12 +50,14 @@ type Docs = Map<string, DocData>;
 
 function runQuery(docs: Docs, collection: string, options: QueryOptions = {}): QueryDoc[] {
   collectionPath(collection);
+  if (options.startAfterId !== undefined && (options.orderBy !== undefined || typeof options.startAfterId !== 'string' || options.startAfterId === '')) throw new StoreError('invalid', 'startAfterId');
   const prefix = `${collection}/`;
   let out: QueryDoc[] = [];
   for (const [path, data] of docs) {
     if (!path.startsWith(prefix)) continue;
     const id = path.slice(prefix.length);
     if (id.includes('/')) continue; // a document of a subcollection
+    if (options.startAfterId !== undefined && !(id > options.startAfterId)) continue;
     if ((options.where ?? []).every((w) => matches(data, w))) out.push({ id, path, data: structuredClone(data) });
   }
   const dir = options.orderBy?.dir === 'desc' ? -1 : 1;

@@ -123,6 +123,31 @@ export function describeStore(name: string, factory: () => Promise<StoreHarness>
       });
     });
 
+    describe('paging (startAfterId)', () => {
+      it('pages a collection by document id; with where; the last page is short; a transaction pages too', async () => {
+        const s = await make();
+        const col = `${BASE}/t1/tactics`;
+        for (let i = 0; i < 7; i++) await s.set(`${col}/k${i}`, { n: i, even: i % 2 === 0 });
+        await s.set(`${col}/k3/comments/c1`, { x: 1 }); // a subcollection document is never in the page
+        const ids = (r: readonly { id: string }[]): string[] => r.map((d) => d.id);
+        expect(ids(await s.query(col, { limit: 3 }))).toEqual(['k0', 'k1', 'k2']);
+        expect(ids(await s.query(col, { limit: 3, startAfterId: 'k2' }))).toEqual(['k3', 'k4', 'k5']);
+        expect(ids(await s.query(col, { limit: 3, startAfterId: 'k5' }))).toEqual(['k6']);
+        expect(ids(await s.query(col, { limit: 3, startAfterId: 'k6' }))).toEqual([]);
+        expect(ids(await s.query(col, { startAfterId: 'k0', where: [{ field: 'even', op: '==', value: true }], limit: 2 }))).toEqual(['k2', 'k4']);
+        expect(ids(await s.query(col, { startAfterId: 'k1-missing' }))).toEqual(['k2', 'k3', 'k4', 'k5', 'k6']); // the cursor need not exist
+        expect(ids(await s.runTransaction((tx) => tx.query(col, { limit: 2, startAfterId: 'k4' })))).toEqual(['k5', 'k6']);
+      });
+
+      it('refuses startAfterId together with orderBy, and an empty cursor', async () => {
+        const s = await make();
+        const col = `${BASE}/t1/tactics`;
+        await s.set(`${col}/k1`, { n: 1 });
+        await expect(s.query(col, { startAfterId: 'k0', orderBy: { field: 'n' } })).rejects.toMatchObject({ code: 'invalid' });
+        await expect(s.query(col, { startAfterId: '' })).rejects.toMatchObject({ code: 'invalid' });
+      });
+    });
+
     describe('query edge cases (Firestore semantics)', () => {
       it('orderBy leaves out documents without the field; ties break by id in the same direction', async () => {
         const s = await make();

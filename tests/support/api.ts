@@ -110,3 +110,15 @@ export async function addPlayer(api: Api, teamId: TeamId, inviter: UserId, teleg
 export function tacticInput(title = 'Corner play', visibility: 'private' | 'team' = 'team', tags: string[] = []): { title: string; tags: string[]; visibility: 'private' | 'team'; content: typeof tacticContent } {
   return { title, tags, visibility, content: structuredClone(tacticContent) };
 }
+
+/**
+ * Makes a team look like one that was written before counters existed (STORY-140): no counters document, no `commentCount` on
+ * any tactic. Tests that fill a team by writing documents straight into the store call this afterwards, because the handlers
+ * (not the store) keep the counters; the first save or comment then recounts from the data, exactly as live data does today.
+ */
+export async function forgetCounters(store: Store, teamId: string): Promise<void> {
+  await store.delete(paths.teamCounters(teamId));
+  for (const t of await store.query(paths.tactics(teamId))) {
+    await store.set(t.path, Object.fromEntries(Object.entries(t.data).filter(([k]) => k !== 'commentCount')));
+  }
+}

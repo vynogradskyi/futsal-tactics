@@ -7,8 +7,11 @@ import { toInvitation } from './dto';
 import type { Env } from './env';
 import { toDoc } from './model';
 import type { InviteIndexDoc, MemberDoc, ProfileDoc, TeamDoc, UserDoc } from './model';
+import { pageAll } from './paging';
 import { paths } from './paths';
-import type { Transaction } from './store/Store';
+import { pruneInvites } from './prune';
+import type { ServerConfig } from './config';
+import type { QueryDoc, Transaction } from './store/Store';
 
 /**
  * Invitation operations over the Store (docs/04 6.6). Only the SHA-256 hash of a token is stored and looked up
@@ -21,16 +24,18 @@ import type { Transaction } from './store/Store';
 const asRecord = (d: unknown): InvitationRecord => d as InvitationRecord;
 
 /** Creates a single-use invitation valid 7 days; returns the token once. */
-export async function createInvitation(env: Env, input: { teamId: TeamId; role: TeamRole; label?: string | undefined; createdBy: UserId }): Promise<Result<InvitationCreated>> {
+export async function createInvitation(env: Env, input: { teamId: TeamId; role: TeamRole; label?: string | undefined; createdBy: UserId }, config?: ServerConfig): Promise<Result<InvitationCreated>> {
   const label = validateInvitationLabel(input.label);
   if (!label.ok) return err('invalid');
   const token = generateToken(env.rand);
   const tokenHash = await hashToken(env.hasher, token);
   const now = env.clock.now();
-  return env.store.runTransaction(async (tx) => {
+  let read: readonly QueryDoc[] = [];
+  const created = await env.store.runTransaction(async (tx) => {
     const team = (await tx.get(paths.team(input.teamId))) as TeamDoc | null;
     if (!team || team.status !== 'active') return err('not_found');
-    const existing = (await tx.query(paths.invites(input.teamId))).map((d) => asRecord(d.data));
+    read = await pageAll(tx, paths.invites(input.teamId));
+    const existing = read.map((d) => asRecord(d.data));
     const pending = existing.filter((i) => invitationStatus(i, now) === 'pending').length;
     if (!withinQuota('pendingInvitationsPerTeam', pending)) return err('quota');
 
@@ -49,6 +54,9 @@ export async function createInvitation(env: Env, input: { teamId: TeamId; role: 
     await writeAudit(tx, env, { op: 'invite', teamId: input.teamId, byUid: input.createdBy });
     return ok({ invitation: toInvitation(rec, now), token });
   });
+  // Lazy pruning of what the transaction read (best effort; only when the caller can say how long to keep things).
+  if (created.ok && config !== undefined) await pruneInvites({ store: env.store, clock: env.clock, config }, input.teamId, read);
+  return created;
 }
 
 interface Found {
@@ -94,7 +102,7 @@ export async function redeemInvitation(env: Env, token: unknown, uid: UserId): P
     const user = (await tx.get(paths.user(uid))) as UserDoc | null;
     const profile = (await tx.get(paths.profile(uid))) as ProfileDoc | null;
     if (!user || !profile) return err('forbidden'); // no account: login with an invitation creates it first
-    const members = (await tx.query(paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
+    const members = (await pageAll(tx, paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
     const activeMembers = members.filter((m) => m.revokedAt === null);
 
     const outcome = evaluateRedeem({

@@ -134,6 +134,8 @@ async function seedComments(page: Page, teamId: string, tacticId: string, author
         const id = `com_seeded${String(i).padStart(10, '0')}`;
         world[`apps/futsal/teams/${team}/tactics/${tactic}/comments/${id}`] = { id, tacticId: tactic, authorUid: author, body: `Seeded comment ${i + 1}`, createdAt: base + i * 1000 };
       }
+      // Written by hand, so the count kept by the server is stale: drop it, as for a tactic from before counters (the next comment recounts, STORY-140).
+      delete world[`apps/futsal/teams/${team}/tactics/${tactic}`]?.['commentCount'];
       sessionStorage.setItem(key as string, JSON.stringify(world));
     },
     [WORLD, teamId, tacticId, authorUid, count],

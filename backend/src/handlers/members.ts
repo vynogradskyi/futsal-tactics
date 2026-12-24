@@ -2,18 +2,21 @@ import { err, ok } from '@/core/ports';
 import type { Result, TeamRole, UserId } from '@/core/ports';
 import { can, isSelfPromotion, wouldLeaveNoTeamAdmin } from '@/core/teams';
 import type { InvitationRecord, MemberFact } from '@/core/teams';
+import { loadCounters, withoutOwn, writeCounters } from '../counters';
 import { writeAudit } from '../audit';
 import type { Ctx, Req, UserCtx } from '../ctx';
 import { toAudit, toMember } from '../dto';
 import type { MemberDoc, TeamDoc, UserDoc } from '../model';
+import { pageAll, pages } from '../paging';
 import { paths } from '../paths';
+import { deadlineOf, drain } from './drain';
 import type { Reader, Transaction } from '../store/Store';
 import { coreActor, denyContent, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
 
 const factsOf = (members: readonly MemberDoc[]): MemberFact[] => members.map((m) => ({ uid: m.uid, role: m.role, active: m.revokedAt === null }));
 
 async function readMembers(r: Reader, teamId: string): Promise<MemberDoc[]> {
-  return (await r.query(paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
+  return (await pageAll(r, paths.members(teamId))).map((d) => d.data as unknown as MemberDoc);
 }
 
 const teamAdminsOf = (members: readonly MemberDoc[], override?: { uid: UserId; role: TeamRole | null }): TeamDoc['teamAdmins'] =>
@@ -27,7 +30,7 @@ const teamAdminsOf = (members: readonly MemberDoc[], override?: { uid: UserId; r
 async function revokeMembership(ctx: Ctx, tx: Transaction, team: TeamDoc, members: readonly MemberDoc[], target: MemberDoc, op: 'remove' | 'leave', byUid: UserId): Promise<void> {
   const user = (await tx.get(paths.user(target.uid))) as UserDoc | null;
   // Links the person made are his (QA-D7, decision 14): pending ones are revoked in the same transaction, so the link is unavailable and not listed.
-  const own = (await tx.query(paths.invites(team.id))).map((d) => d.data as unknown as InvitationRecord).filter((i) => i.createdBy === target.uid && i.usedBy === undefined && i.revokedAt === undefined);
+  const own = (await pageAll(tx, paths.invites(team.id), { where: [{ field: 'createdBy', op: '==', value: target.uid }] })).map((d) => d.data as unknown as InvitationRecord).filter((i) => i.createdBy === target.uid && i.usedBy === undefined && i.revokedAt === undefined);
   for (const inv of own) {
     await tx.update(paths.invite(team.id, inv.id), { revokedAt: ctx.clock.now() });
     await tx.delete(paths.inviteIndex(inv.tokenHash));
@@ -46,29 +49,32 @@ async function revokeMembership(ctx: Ctx, tx: Transaction, team: TeamDoc, member
  */
 export async function anonymiseFormerMember(ctx: Ctx, teamId: string, uid: UserId): Promise<void> {
   const { store } = ctx;
-  const size = ctx.config.batchSize;
-  for (;;) {
-    const drafts = await store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }, { field: 'visibility', op: '==', value: 'private' }], limit: size });
-    if (drafts.length === 0) break;
+  const size = Math.max(1, ctx.config.batchSize);
+  const deadline = deadlineOf(ctx);
+  await drain(store, paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }, { field: 'visibility', op: '==', value: 'private' }], size, deadline, what: 'drafts' }, async (drafts) => {
     for (const d of drafts) await store.recursiveDelete(d.path);
-  }
-  for (;;) {
-    const shared = await store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }], limit: size });
-    if (shared.length === 0) break;
+  });
+  await drain(store, paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }], size, deadline, what: 'tactics' }, async (shared) => {
     await store.runTransaction(async (tx) => {
       for (const d of shared) await tx.update(d.path, { authorUid: null });
     });
-  }
-  const tactics = await store.query(paths.tactics(teamId));
-  for (const t of tactics) {
-    for (;;) {
-      const mine = await store.query(`${t.path}/comments`, { where: [{ field: 'authorUid', op: '==', value: uid }], limit: size });
-      if (mine.length === 0) break;
-      await store.runTransaction(async (tx) => {
-        for (const c of mine) await tx.update(c.path, { authorUid: null });
+  });
+  // Comments sit under any tactic of the team: walk the tactics page by page, and drain the person's comments under each.
+  for await (const page of pages(store, paths.tactics(teamId))) {
+    for (const t of page) {
+      await drain(store, paths.comments(teamId, t.id), { where: [{ field: 'authorUid', op: '==', value: uid }], size, deadline, what: 'comments' }, async (mine) => {
+        await store.runTransaction(async (tx) => {
+          for (const c of mine) await tx.update(c.path, { authorUid: null });
+        });
       });
     }
   }
+  // His drafts are gone and his shared tactics are anonymous: his own count goes (counters that do not exist yet need nothing).
+  await store.runTransaction(async (tx) => {
+    const counters = await loadCounters(tx, teamId);
+    const without = counters === null ? null : withoutOwn(counters, uid);
+    if (without !== null) await writeCounters(tx, teamId, without);
+  });
   const m = (await store.get(paths.member(teamId, uid))) as MemberDoc | null;
   if (m !== null && m.revokedAt !== null) await store.update(paths.member(teamId, uid), { cleanupPending: false });
 }
@@ -141,7 +147,7 @@ export async function auditList(ctx: UserCtx, req: Req): Promise<Result<unknown>
   const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
   if (f.team === null) return err('not_found');
   if (!can(coreActor(ctx.actor), 'audit.read', teamContext(f))) return denyContent(f, true); // an open-team member who is no team admin: forbidden; everyone else: not_found
-  const docs = await ctx.store.query(paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }] });
+  const docs = await pageAll(ctx.store, paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }] });
   // Sorted here, not by the query: equality plus an order on another field needs a composite index in the live Firestore (the emulator does not enforce it).
   const records = docs.map((d) => toAudit(d.data as never)).sort((a, b) => a.at - b.at);
   return ok(records);

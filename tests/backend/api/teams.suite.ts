@@ -182,11 +182,15 @@ export function describeTeamsApi(name: string, factory: StoreFactory): void {
       });
 
       it.each([
-        ['a tactic delete', 'recursiveDelete', 2],
-        ['the first tactic delete', 'recursiveDelete', 1],
-        ['an invitation delete', 'delete', 1],
-        ['the members batch', 'runTransaction', 2],
-        ['the final transaction', 'runTransaction', 3],
+        ['the comments of a tactic', 'recursiveDelete', 2],
+        ['the comments of the first tactic', 'recursiveDelete', 1],
+        ['the token index delete', 'runTransaction', 2],
+        ['the invitation delete', 'runTransaction', 3],
+        ['the tactics batch', 'runTransaction', 4],
+        ['the members batch', 'runTransaction', 5],
+        ['the audit batch', 'runTransaction', 6],
+        ['the team bookkeeping', 'recursiveDelete', 4],
+        ['the final transaction', 'runTransaction', 7],
       ] as const)('resumable: a failure in %s leaves a closed, half-empty team, and repeating the delete finishes it', async (_label, op, nth) => {
         let flaky: FlakyStore | undefined;
         const a = await make(async () => {

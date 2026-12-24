@@ -12,6 +12,9 @@ export const paths = {
   user: (uid: string) => `${ROOT}/users/${uid}`,
   teams: `${ROOT}/teams`,
   team: (teamId: string) => `${ROOT}/teams/${teamId}`,
+  /** Closed bookkeeping of a team (counters, STORY-140): no client rule matches it, so the deny-all applies, the Admin included. */
+  teamMeta: (teamId: string) => `${ROOT}/teams/${teamId}/meta`,
+  teamCounters: (teamId: string) => `${ROOT}/teams/${teamId}/meta/counters`,
   members: (teamId: string) => `${ROOT}/teams/${teamId}/members`,
   member: (teamId: string, uid: string) => `${ROOT}/teams/${teamId}/members/${uid}`,
   invites: (teamId: string) => `${ROOT}/teams/${teamId}/invites`,
@@ -27,6 +30,6 @@ export const paths = {
 } as const;
 
 /** Path fragments of the closed collections (no client access, ever). */
-export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/', '/teamNames/'] as const;
+export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/', '/teamNames/', '/meta/'] as const;
 /** The only paths that may hold the numeric Telegram id. */
 export const TELEGRAM_ID_FRAGMENTS = ['/telegramIndex/', '/profiles/'] as const;

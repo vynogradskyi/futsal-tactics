@@ -152,6 +152,11 @@ export class FirestoreStore implements Store {
   private build(collection: string, options: QueryOptions = {}): Query {
     let q: Query = this.col(collection);
     for (const w of options.where ?? []) q = q.where(w.field, w.op, w.value);
+    if (options.startAfterId !== undefined) {
+      if (options.orderBy !== undefined || typeof options.startAfterId !== 'string' || options.startAfterId === '') throw new StoreError('invalid', 'startAfterId');
+      // document id order: the built-in index, no composite index needed
+      q = q.orderBy(FieldPath.documentId()).startAfter(options.startAfterId);
+    }
     if (options.orderBy) q = q.orderBy(options.orderBy.field, options.orderBy.dir ?? 'asc');
     if (options.limit !== undefined) {
       if (!Number.isInteger(options.limit) || options.limit < 0) throw new StoreError('invalid', 'limit');

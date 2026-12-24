@@ -5,6 +5,7 @@ import type { Req, UserCtx } from '../ctx';
 import { toComment } from '../dto';
 import type { CommentDoc, TacticDoc } from '../model';
 import { toDoc } from '../model';
+import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { sanitizeMultiline } from '../sanitize';
 import type { Reader } from '../store/Store';
@@ -32,10 +33,12 @@ export async function commentsAdd(ctx: UserCtx, req: Req): Promise<Result<unknow
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     const t = await readTacticDoc(tx, teamId, tacticId);
     if (!can(coreActor(ctx.actor), 'comment.create', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
-    const existing = await tx.query(paths.comments(teamId, tacticId));
-    if (!withinQuota('commentsPerTactic', existing.length)) return err('quota');
+    // The count lives on the tactic (STORY-140). A tactic saved before counters existed is recounted once, here (paged, keys only matter).
+    const count = typeof t!.commentCount === 'number' ? t!.commentCount : (await pageAll(tx, paths.comments(teamId, tacticId))).length;
+    if (!withinQuota('commentsPerTactic', count)) return err('quota');
     const doc: CommentDoc = { id, tacticId, authorUid: ctx.uid, body: v.value, createdAt: ctx.clock.now() };
     await tx.set(paths.comment(teamId, tacticId, id), toDoc(doc));
+    await tx.update(paths.tactic(teamId, tacticId), { commentCount: count + 1 });
     return ok(toComment(doc));
   });
 }
@@ -63,6 +66,8 @@ export async function commentsDelete(ctx: UserCtx, req: Req): Promise<Result<unk
     if (c === null) return err('not_found');
     if (!can(coreActor(ctx.actor), 'comment.delete', { ...tacticCtx(f, t), comment: { authorUid: c.authorUid } })) return err('forbidden');
     await tx.delete(paths.comment(teamId, tacticId, c.id));
+    // An absent count (a tactic from before counters) stays absent: the next comment recounts from the data.
+    if (typeof t!.commentCount === 'number') await tx.update(paths.tactic(teamId, tacticId), { commentCount: Math.max(0, t!.commentCount - 1) });
     return ok({});
   });
 }

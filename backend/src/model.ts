@@ -81,6 +81,8 @@ export interface TacticDoc {
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly content: TacticContent;
+  /** Comments on this tactic (STORY-140). Absent on a tactic saved before counters existed: the next comment recounts it once. Never sent to a client. */
+  readonly commentCount?: number;
 }
 
 export interface CommentDoc {

@@ -4,6 +4,7 @@ import { describeCommentsApi } from './api/comments.suite';
 import { describeHttpApi } from './api/http.suite';
 import { describeInvitationsApi } from './api/invitations.suite';
 import { describeMembersApi } from './api/members.suite';
+import { describeScaleApi } from './api/scale.suite';
 import { describeTacticsApi } from './api/tactics.suite';
 import { describeTeamsApi } from './api/teams.suite';
 
@@ -15,3 +16,4 @@ describeMembersApi('MemoryStore', memoryFactory);
 describeTacticsApi('MemoryStore', memoryFactory);
 describeCommentsApi('MemoryStore', memoryFactory);
 describeHttpApi('MemoryStore', memoryFactory);
+describeScaleApi('MemoryStore', memoryFactory);

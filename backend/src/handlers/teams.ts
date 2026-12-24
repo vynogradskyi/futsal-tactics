@@ -6,6 +6,7 @@ import type { Req, UserCtx } from '../ctx';
 import { toMember, toTeam } from '../dto';
 import { toDoc } from '../model';
 import type { MemberDoc, TeamDoc, TeamNameDoc, UserDoc } from '../model';
+import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { sanitizeLine } from '../sanitize';
 import { coreActor, denyStructure, readTeamFacts, teamContext } from './access';
@@ -73,8 +74,8 @@ export async function teamsDelete(ctx: UserCtx, req: Req): Promise<Result<unknow
 /** My teams: the open teams I am an active member of; the Admin sees every team (name and member lists only, N10), including one being deleted. */
 export async function teamsList(ctx: UserCtx): Promise<Result<unknown>> {
   if (ctx.actor.isAdmin) {
-    const all = await ctx.store.query(paths.teams, { orderBy: { field: 'createdAt' } });
-    return ok(all.map((d) => toTeam(d.data as unknown as TeamDoc)));
+    const all = (await pageAll(ctx.store, paths.teams)).map((d) => d.data as unknown as TeamDoc).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+    return ok(all.map(toTeam));
   }
   const user = (await ctx.store.get(paths.user(ctx.uid))) as UserDoc | null;
   const out: TeamDoc[] = [];
@@ -91,6 +92,7 @@ export async function membersList(ctx: UserCtx, req: Req): Promise<Result<unknow
   const f = await readTeamFacts(ctx.store, teamId, ctx.uid);
   if (f.team === null) return err('not_found');
   if (!can(coreActor(ctx.actor), 'team.read-members', teamContext(f))) return err('not_found');
-  const docs = await ctx.store.query(paths.members(teamId), { orderBy: { field: 'joinedAt' } });
-  return ok(docs.map((d) => d.data as unknown as MemberDoc).filter((m) => m.revokedAt === null).map(toMember));
+  // Active members only, read in pages; oldest member first, ties by id (the order the stores give for `orderBy joinedAt`).
+  const docs = await pageAll(ctx.store, paths.members(teamId), { where: [{ field: 'revokedAt', op: '==', value: null }] });
+  return ok(docs.map((d) => d.data as unknown as MemberDoc).sort((a, b) => a.joinedAt - b.joinedAt || (a.uid < b.uid ? -1 : 1)).map(toMember));
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { teamsConfig } from '@/core/teams/config';
 import { defaultServerConfig } from '../../../backend/src/config';
 import { paths } from '../../../backend/src/paths';
-import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../../support/api';
+import { addPlayer, bootstrapAdmin, buildTeam, forgetCounters, makeApi, tacticInput } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
 import { T0 } from '../../support/world';
 
@@ -89,7 +89,8 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
       const c = ((await add(a, pat, teamId, tactic, 'hello')) as { value: { id: string } }).value.id;
       const before = await a.store.get(paths.tactic(teamId, tactic));
       await a.call(pat, 'comments.delete', { params: { teamId, tacticId: tactic, commentId: c } });
-      expect(await a.store.get(paths.tactic(teamId, tactic))).toEqual(before);
+      // only the count of comments changes on the tactic (STORY-140); nothing else of it is touched
+      expect(await a.store.get(paths.tactic(teamId, tactic))).toEqual({ ...before, commentCount: 0 });
       await add(a, pat, teamId, tactic, 'again');
       await a.call(author, 'tactics.delete', { params: { teamId, tacticId: tactic } });
       expect(await a.store.query(paths.comments(teamId, tactic))).toEqual([]);
@@ -108,6 +109,7 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
       const a = await make();
       const { teamId, pat, tactic } = await setup(a);
       for (let i = 0; i < teamsConfig.maxCommentsPerTactic; i++) await a.store.set(paths.comment(teamId, tactic, `com_f${i}`), { id: `com_f${i}`, authorUid: pat, body: 'x', createdAt: T0 + i });
+      await forgetCounters(a.store, teamId); // written by hand: the first comment recounts once
       expect(await add(a, pat, teamId, tactic, 'one more')).toEqual({ ok: false, error: { code: 'quota' } });
 
       const b = await make({ config: defaultServerConfig });

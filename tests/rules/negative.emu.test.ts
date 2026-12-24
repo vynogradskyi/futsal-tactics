@@ -342,3 +342,21 @@ describe('STORY-064: the comment list query the real adapter uses (docs/08 secti
     expect(await allowed(thread(as(null), w.tactics.s1))).toBe(false);
   });
 });
+
+describe('STORY-140: the per-team counters document is closed to everybody (the Admin sees no counts)', () => {
+  const path = (): string => `${T(w.t1)}/meta/counters`;
+  it('the document exists (the handlers wrote it) and nobody reads, lists, groups or writes it: Admin, Admin-member, team admin, player, outsider, guest', async () => {
+    expect(await w.store.get(`${ROOT}/teams/${w.t1}/meta/counters`)).toMatchObject({ v: 1 });
+    for (const who of [w.admin, w.adminMember, w.coach1, w.p1, OUTSIDER, null]) {
+      const db = as(who);
+      expect(await allowed(readDoc(db, path())), `get as ${who}`).toBe(false);
+      expect(await allowed(readList(db, `${T(w.t1)}/meta`)), `list as ${who}`).toBe(false);
+      expect(await allowed(readCount(db, `${T(w.t1)}/meta`)), `count as ${who}`).toBe(false);
+      expect(await allowed(readGroup(db, 'meta')), `group as ${who}`).toBe(false);
+      expect(await allowed(setDoc(doc(db, path()), { v: 1, shared: 0 })), `set as ${who}`).toBe(false);
+      expect(await allowed(updateDoc(doc(db, path()), { shared: 0 })), `update as ${who}`).toBe(false);
+      expect(await allowed(deleteDoc(doc(db, path()))), `delete as ${who}`).toBe(false);
+    }
+    expect(await w.store.get(`${ROOT}/teams/${w.t1}/meta/counters`)).toMatchObject({ v: 1 });
+  });
+});

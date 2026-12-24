@@ -1,10 +1,12 @@
 import { err, ok } from '@/core/ports';
 import type { Result, TacticVisibility } from '@/core/ports';
 import { can, newEntityId, normalizeTags, validateTactic, withinQuota } from '@/core/teams';
+import { adjust, ensureCounters, loadCounters, ownOf, sharedOf, writeCounters } from '../counters';
 import type { Req, UserCtx } from '../ctx';
 import { toSummary, toTactic } from '../dto';
 import type { TacticDoc } from '../model';
 import { toDoc } from '../model';
+import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { isPlainText } from '../sanitize';
 import type { Reader } from '../store/Store';
@@ -38,16 +40,17 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
     if (!can(coreActor(ctx.actor), 'tactic.create', teamContext(f))) return err('not_found');
-    // Two equality queries instead of a read of the whole collection (equality only: no composite index in the live Firestore, and
-    // other people's drafts are never read). The team cap counts SHARED tactics only: other people's drafts are private, so they must
-    // not show through a quota error. Drafts count against their author's own cap. A shared save meets the team cap; a draft does not.
-    const shared = input.visibility === 'team' ? await tx.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] }) : [];
-    const mine = await tx.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: ctx.uid }] });
-    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', shared.length)) return err('quota');
-    if (!withinQuota('tacticsPerAuthor', mine.length)) return err('quota');
+    // The quota checks read ONE counters document (STORY-140), not a range of the tactics collection: no range lock inside the save,
+    // and other people's drafts are never read. A team that predates counters is recounted once, here, and the document is written
+    // with the tactic. The team cap counts SHARED tactics only (other people's drafts must not show through a quota error); drafts
+    // count against their author's own cap. A shared save meets the team cap; a draft does not.
+    const c = await ensureCounters(tx, teamId);
+    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', sharedOf(c))) return err('quota');
+    if (!withinQuota('tacticsPerAuthor', ownOf(c, ctx.uid))) return err('quota');
     const now = ctx.clock.now();
-    const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content };
+    const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content, commentCount: 0 };
     await tx.set(paths.tactic(teamId, id), toDoc(doc));
+    await writeCounters(tx, teamId, adjust(c, { shared: input.visibility === 'team' ? 1 : 0, own: { uid: ctx.uid, by: 1 } }));
     return ok(toTactic(doc));
   });
 }
@@ -67,13 +70,15 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     if (!can(coreActor(ctx.actor), 'tactic.read', rc)) return err('not_found');
     if (!can(coreActor(ctx.actor), 'tactic.update', rc)) return denyContent(f, true);
     if (cur!.version !== body.expectedVersion) return err('invalid');
-    // A draft shared with the team now meets the team cap (shared tactics only, as in save).
-    if (cur!.visibility !== 'team' && input.visibility === 'team') {
-      const shared = await tx.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] });
-      if (!withinQuota('tacticsPerTeam', shared.length)) return err('quota');
-    }
+    // A draft shared with the team now meets the team cap (shared tactics only, as in save); a shared one made private frees a place.
+    // Both read the counters before the first write. No counters yet: a flip to shared recounts once, a flip to private leaves it to the next recount.
+    const toShared = cur!.visibility !== 'team' && input.visibility === 'team';
+    const toPrivate = cur!.visibility === 'team' && input.visibility !== 'team';
+    const counters = toShared ? await ensureCounters(tx, teamId) : toPrivate ? await loadCounters(tx, teamId) : null;
+    if (toShared && !withinQuota('tacticsPerTeam', sharedOf(counters!))) return err('quota');
     const doc: TacticDoc = { ...cur!, title: input.title, tags: input.tags, visibility: input.visibility, stepCount: input.content.steps.length, version: cur!.version + 1, updatedAt: ctx.clock.now(), content: input.content };
     await tx.set(paths.tactic(teamId, cur!.id), toDoc(doc));
+    if (counters !== null) await writeCounters(tx, teamId, adjust(counters, { shared: toShared ? 1 : -1 }));
     return ok(toTactic(doc));
   });
 }
@@ -102,7 +107,11 @@ export async function tacticsDelete(ctx: UserCtx, req: Req): Promise<Result<unkn
     await ctx.store.recursiveDelete(paths.comments(teamId, id));
     const gone = await ctx.store.runTransaction(async (tx) => {
       if ((await tx.query(paths.comments(teamId, id), { limit: 1 })).length > 0) return false; // a comment arrived meanwhile
+      const cur = await readTactic(tx, teamId, id);
+      const counters = cur === null ? null : await loadCounters(tx, teamId);
       await tx.delete(paths.tactic(teamId, id));
+      // The decrement happens only when this transaction removes the tactic (a repeat after success finds nothing and changes no count), and only against counters that exist.
+      if (cur !== null && counters !== null) await writeCounters(tx, teamId, adjust(counters, { shared: cur.visibility === 'team' ? -1 : 0, ...(cur.authorUid !== null ? { own: { uid: cur.authorUid, by: -1 } } : {}) }));
       return true;
     });
     if (gone) return ok({});
@@ -130,8 +139,8 @@ export async function tacticsList(ctx: UserCtx, req: Req): Promise<Result<unknow
   // What this person may read is the shared tactics plus his own drafts: two equality queries (the same two the client listeners use), so
   // other people's drafts are never read, and no composite index is needed. `can` below still decides every document.
   const [shared, own] = await Promise.all([
-    ctx.store.query(paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] }),
-    ctx.store.query(paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: ctx.uid }] }),
+    pageAll(ctx.store, paths.tactics(teamId), { where: [{ field: 'visibility', op: '==', value: 'team' }] }),
+    pageAll(ctx.store, paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: ctx.uid }] }),
   ]);
   const byId = new Map<string, TacticDoc>();
   for (const d of [...shared, ...own]) byId.set(d.id, d.data as unknown as TacticDoc);

@@ -20,6 +20,11 @@ export interface QueryOptions {
   readonly where?: readonly Where[];
   readonly orderBy?: { readonly field: string; readonly dir?: 'asc' | 'desc' };
   readonly limit?: number;
+  /**
+   * Paging: only documents whose id sorts strictly after this one, in id order (ascending). Needs no index. Valid without `orderBy`
+   * only (a page of a field order has no stable cursor here); combining the two is `invalid`.
+   */
+  readonly startAfterId?: string;
 }
 export interface QueryDoc {
   readonly id: string;

@@ -4,6 +4,7 @@ import { allRoutes } from '@/contract/routes';
 import type { Route } from '@/contract/routes';
 import type { Ctx, Handler, Req, UserHandler } from './ctx';
 import { loadActor } from './ctx';
+import { pruneAudit } from './prune';
 import { SAFE_ID } from './handlers/access';
 import { authTelegram, invitationsAccept, invitationsPeek, sessionGet } from './handlers/auth';
 import { profileGet, profileUpdate } from './handlers/profile';
@@ -71,5 +72,7 @@ export async function dispatch(ctx: Ctx, routeId: string, req: Req): Promise<Res
   if (!ctx.limiter.allow(`u:${actor.value.uid}`, routeId)) return err('rate_limited');
   const parsed = route.req.safeParse(req.body);
   if (!parsed.success) return err('invalid');
-  return entry.user({ ...ctx, uid: actor.value.uid, actor: actor.value }, { params: req.params, body: parsed.data });
+  const result = await entry.user({ ...ctx, uid: actor.value.uid, actor: actor.value }, { params: req.params, body: parsed.data });
+  await pruneAudit(ctx); // lazy and best effort (STORY-140): at most one pass an hour per instance, never fails the request
+  return result;
 }
