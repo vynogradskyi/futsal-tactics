@@ -545,7 +545,7 @@ New backlog defects:
 - AC-S028-4 Given markup, newlines, control characters and RTL text, then they render as text (`textContent`, `white-space: pre-wrap`) and `dir="auto"`.
 - AC-S028-5 Given the GIF, then the caption strip shows the title only and never the description; a step with no title shows no caption (a description without a title is shown as caption detail in playback only).
 - AC-S028-6 Given a saved tactic, then title and description are editable (E3) and visible to team members; they are stored as text, not as a template.
-- AC-S028-7 Given Russian or Ukrainian text and 200% text zoom, then rows do not overflow.
+- AC-S028-7 Given Russian or Ukrainian text and 200% text zoom, then rows do not overflow. (Status 24.12.2026: the ru and uk catalogues are built, STORY-142, to review by owner; the 360 px check passes automatically; the 200% zoom run is still open.)
 
 **S029 Limits**
 - AC-S029-1 Given 80 steps, then a warning appears; given 100, a further drag that would create a step is refused, the piece returns to its start, and a message appears (docs/01 5 item 9 / 7a C-17: refuse and return; DS R35 and the prototype agree).

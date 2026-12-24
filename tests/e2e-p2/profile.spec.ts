@@ -49,12 +49,15 @@ test('AC-S043-1 changing the display name and the language is saved, shown at on
   await page.getByLabel('Language').selectOption('uk');
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(page.getByTestId('profile-note')).toHaveText('Saved.');
+  // The language field is the app's language (STORY-142): the whole screen is Ukrainian from here on.
+  await expect(page.getByTestId('profile-note')).toHaveText('Збережено.');
   await expect(save).toBeDisabled();
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Account menu: Eli P.');
+  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Меню акаунта: Eli P.');
   await page.reload();
-  await expect(page.getByLabel('Display name')).toHaveValue('Eli P.');
-  await expect(page.getByLabel('Language')).toHaveValue('uk');
+  await expect(page.getByLabel("Відображуване ім'я")).toHaveValue('Eli P.');
+  await expect(page.getByLabel('Мова')).toHaveValue('uk');
+  await page.getByLabel('Мова').selectOption('en'); // back to English for the rest of the test (a device setting, not saved to the profile here)
+  await expect(page.getByLabel('Language')).toHaveValue('en');
   // The team lists show the new name too (AC-ID-6): the team admin of the same team sees it.
   await page.getByTestId('profile-logout').click();
   await loginAs(page, 'coachA');
