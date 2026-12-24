@@ -59,13 +59,12 @@ export const normalizeTags = (tags: readonly string[]): string[] => [...new Set(
  */
 export const TAG_CHARS_RE = /^[\p{L}\p{M}\p{N} _/-]+$/u;
 const TAG_MARKS_RUN = 4;
-// eslint-disable-next-line no-misleading-character-class -- variation selectors are named on purpose
 const INVISIBLE_MARK_RE = /[\u180B-\u180D\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
 const MARKS_RUN_RE = new RegExp(`\\p{M}{${TAG_MARKS_RUN + 1}}`, 'u');
 
 /** Why a tag was refused: `char` carries the first offending character (a symbol or punctuation mark), never an invisible one. */
 export type TagRefusal =
-  | { readonly reason: 'empty' | 'unsafe' | 'long' | 'marks' }
+  | { readonly reason: 'empty' | 'unsafe' | 'long' | 'size' | 'marks' }
   | { readonly reason: 'char'; readonly char: string };
 
 /** `parseTag` with the reason: the tag normalised (NFC, trimmed, collapsed, lower-cased, NFC again), or why it is refused. */
@@ -75,7 +74,9 @@ export function checkTag(raw: unknown): { readonly ok: true; readonly tag: strin
   // Lower-case first, NFC last: a lower-cased capital can decompose (İ gives i and U+0307), and the stored form must be composed.
   const t = s.toLowerCase().normalize('NFC');
   if (t === '') return { ok: false, refusal: { reason: 'empty' } };
-  if (codePoints(t) > teamsConfig.tagMax) return { ok: false, refusal: { reason: 'long' } };
+  // `long`: the person typed more than the limit. `size`: what he typed fits, but the stored form (lower-cased, composed) does not: a capital
+  // İ becomes two code points, a letter outside the BMP is two UTF-16 units. The message must not claim a count he did not exceed.
+  if (codePoints(t) > teamsConfig.tagMax) return { ok: false, refusal: { reason: codePoints(s) > teamsConfig.tagMax ? 'long' : 'size' } };
   if (!TAG_CHARS_RE.test(t)) {
     const bad = [...t].find((c) => !TAG_CHARS_RE.test(c));
     return { ok: false, refusal: bad === undefined ? { reason: 'unsafe' } : { reason: 'char', char: bad } };
@@ -83,7 +84,7 @@ export function checkTag(raw: unknown): { readonly ok: true; readonly tag: strin
   if (/^\p{M}/u.test(t) || MARKS_RUN_RE.test(t) || INVISIBLE_MARK_RE.test(t)) return { ok: false, refusal: { reason: 'marks' } };
   // Also at most 24 UTF-16 units: the LIVE client's answer schema bounds a tag at 24 units, so a longer one (only possible with letters outside
   // the BMP) would hide the tactic from it (live-compatibility rule, docs/09 7.2). Drop this line when the live client is retired.
-  if (t.length > 24) return { ok: false, refusal: { reason: 'long' } };
+  if (t.length > 24) return { ok: false, refusal: { reason: codePoints(s) > teamsConfig.tagMax ? 'long' : 'size' } };
   return { ok: true, tag: t };
 }
 

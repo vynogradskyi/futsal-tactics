@@ -154,8 +154,12 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
   );
 }
 
+/**
+ * `quota` has one code for two caps and the live server sends nothing that tells them apart (the live client's answer schema is strict, so a new field
+ * is not live-compatible). A draft meets only the author's own cap (the team cap counts shared tactics); a shared save may meet either, so its
+ * message names both numbers.
+ */
 const ERR: Partial<Record<ApiErrorCode, Phase2Key>> = {
-  quota: 'save.err.quota',
   forbidden: 'save.err.gone',
   not_found: 'save.err.gone',
   revoked: 'save.err.gone',
@@ -243,7 +247,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
       // `not_found` on a keyed create: the server holds a record for a team that is gone (or the team changed under us); forget the key so
       // the person can retry as a new action instead of meeting the same answer on every press.
       if (r.error.code === 'not_found') reqKey.clear();
-      return void setError(ERR[r.error.code] ?? 'save.err.generic');
+      return void setError(r.error.code === 'quota' ? (visibility === 'private' ? 'save.err.quotaOwn' : 'save.err.quota') : (ERR[r.error.code] ?? 'save.err.generic'));
     }
     reqKey.clear();
     onSaved({ id: r.value.id, teamName: team.name }, recFingerprint(board.rec!));
@@ -303,7 +307,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
           <Thumb content={mapped.content} theme={settings.theme} label={tp('lib.thumb.alt', { title: title || tp('save.title') })} />
         </div>
 
-        <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error) : ''}</p>
+        <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error, { max: teamsConfig.maxTacticsPerAuthor, team: teamsConfig.maxTacticsPerTeam }) : ''}</p>
         <div className="row-end">
           <button type="button" className="btn" onClick={close} disabled={busy} data-testid="save-cancel">{tp('dialog.cancel')}</button>
           <button type="submit" className="btn primary" disabled={busy} aria-busy={busy} data-testid="save-submit">{busy ? tp('dialog.working') : tp('save.submit')}</button>

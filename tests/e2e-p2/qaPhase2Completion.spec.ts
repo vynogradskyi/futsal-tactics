@@ -85,12 +85,11 @@ async function audit(page: Page, lang: string, what: string, root = '#root'): Pr
 /**
  * QA-P2C-1 (Minor, AC1.3 spirit): the generated step title of the board's step list is cut after two lines at desktop width in Russian and Ukrainian
  * ("Рухається: Гравець 2, сторона 1" shows two lines and an ellipsis in the 112 px column), and the full text is nowhere in reach (no title, no tooltip).
- * Marked `fail` so the suite goes red the day it is fixed: then remove the mark.
+ * Fixed 24.12.2026: the step name wraps in full.
  */
 for (const lang of ['ru', 'uk'] as const) {
   test(`QA-P2C-1 ${lang} 1280px: the generated step title in the step list is not cut off`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'WebKit reports no overflow height for a line-clamped box, so only Chromium can measure it');
-    test.fail(true, 'known defect QA-P2C-1');
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     await setLanguage(page, lang);
@@ -301,15 +300,23 @@ test.describe('tags, real input', () => {
   /**
    * QA-P2C-2 (Minor): thirteen letters outside the BMP (13 characters, under the 20 of the rule) are refused with "A tag has at most 20 characters", which
    * the person did not exceed: the real limit is 24 UTF-16 units (the live client's schema). The same for eleven Turkish capital İ (lower-cased to 22 code
-   * points). The message should name the real reason. Marked `fail`: remove the mark when the message is fixed.
+   * points). The message should name the real reason. Fixed 24.12.2026: the message names the real reason.
    */
   test('QA-P2C-2 a refusal for the 24-unit or lower-cased length does not claim "at most 20 characters" to someone who typed 13', async ({ page }) => {
-    test.fail(true, 'known defect QA-P2C-2');
     const { input, error } = await openSaveDialog(page);
     await input.fill('𠀀'.repeat(13));
     await input.press('Enter');
     await expect(error).not.toHaveText('');
     await expect(error).not.toHaveText('A tag has at most 20 characters. Shorten it.');
+    await expect(error).toHaveText('A tag is too long once stored: some letters count as more than one character. Use fewer letters.');
+    // a really long tag keeps the plain message
+    await input.fill('ж'.repeat(21));
+    await input.press('Enter');
+    await expect(error).toHaveText('A tag has at most 20 characters. Shorten it.');
+    // eleven capital İ typed (11 characters) become 22 code points once lower-cased: the size message, not "at most 20"
+    await input.fill('İ'.repeat(11));
+    await input.press('Enter');
+    await expect(error).toHaveText('A tag is too long once stored: some letters count as more than one character. Use fewer letters.');
   });
 
   test('AC5.1 a decomposed letter (e + combining acute) is one code point after NFC and equals the precomposed one: the duplicate is dropped silently', async ({ page }) => {
@@ -400,13 +407,17 @@ test.describe('comment edit under conflict', () => {
     expect(stored).toBe(0);
   });
 
-  /** QA-P2C-3 (Minor): the editor, with the text the person was typing, vanishes without a word when the comment is deleted elsewhere. Marked `fail` until a message exists. */
+  /** QA-P2C-3 (Minor): the editor, with the text the person was typing, vanishes without a word when the comment is deleted elsewhere. Fixed 24.12.2026: a status message and the typed text stay. */
   test('QA-P2C-3 the status region says why the editor closed when the comment was deleted elsewhere', async ({ page }) => {
-    test.fail(true, 'known defect QA-P2C-3');
     const { teamId, tacticId, commentId, field } = await startEditing(page, 'playerA1', 'Will be removed');
+    await field.fill('Words I was typing');
     expect((await callAs(page, 'coachA', 'comments.delete', { teamId, tacticId, commentId })).ok).toBe(true);
     await expect(field).toHaveCount(0);
-    await expect(page.getByTestId('comment-live')).not.toHaveText('', { timeout: 2000 });
+    await expect(page.getByTestId('comment-live')).toHaveText('This comment was deleted while you were editing it. Your text is kept below.', { timeout: 2000 });
+    await expect(page.getByTestId('comment-lost-text')).toHaveValue('Words I was typing');
+    await expect(page.getByTestId('comment')).toHaveCount(0);
+    await page.getByTestId('comment-lost-dismiss').click();
+    await expect(page.getByTestId('comment-lost')).toHaveCount(0);
   });
 
   test('AC5.5 the tactic was deleted while the editor is open: the editor closes, nothing is stored and a reload is the neutral Not found page', async ({ page }) => {
@@ -813,7 +824,6 @@ test.describe('quota at the caps', () => {
   });
 
   test('QA-P2C-4 the refusal at the personal cap does not say "This team has reached its limit"', async ({ page }) => {
-    test.fail(true, 'known defect QA-P2C-4');
     test.setTimeout(120_000);
     const teamId = await oneSavedTactic(page, 'playerA1', 'private');
     expect(await bulkSave(page, 'playerA1', teamId, 99, 'private', 'Bulk')).toEqual([]);
@@ -821,6 +831,7 @@ test.describe('quota at the caps', () => {
     const alert = dialog.getByRole('alert').filter({ hasText: /.+/ });
     await expect(alert).toBeVisible();
     await expect(alert).not.toContainText('This team has reached');
+    await expect(alert).toHaveText('You have reached your own limit of 100 tactics, drafts included. Delete one and try again.');
   });
 
   test('AC-S140 the 201st shared tactic of a team is refused (team message), a draft is still accepted, and a delete frees a shared place at once', async ({ page }) => {
@@ -830,7 +841,7 @@ test.describe('quota at the caps', () => {
     expect(await bulkSave(page, 'playerA2', teamId, 100, 'team', 'PlayerShared')).toEqual([]); // 200 shared in all
     const before = (await storedTitles(page)).length;
     const refused = await trySave(page, 'Shared 201', 'team');
-    await expect(refused.getByRole('alert').filter({ hasText: /.+/ })).toContainText('This team has reached its limit of tactics');
+    await expect(refused.getByRole('alert').filter({ hasText: /.+/ })).toContainText('A limit of tactics was reached: 200 shared in this team, or 100 of your own');
     expect((await storedTitles(page)).length).toBe(before);
     // a private draft does not meet the team cap: the same dialog, the same name, Draft instead of Team
     await refused.getByTestId('save-vis-private').check();

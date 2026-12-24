@@ -77,6 +77,9 @@ function Thread({ session, team, tactic, facts, people }: {
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const [focusEdit, setFocusEdit] = useState<string | null>(null);
   const editInFlight = useRef(false);
+  // The text of an editor whose comment was deleted elsewhere: the editor goes away with its comment, the typed words stay in view (QA-P2C-3).
+  const [lost, setLost] = useState<string | null>(null);
+  const lostField = useRef<HTMLTextAreaElement>(null);
   const editId = useId();
   const editingId = editing?.id ?? null;
   // Focus: opening puts it in the editor, closing (Save or Cancel) gives it back to that comment's Edit button.
@@ -103,6 +106,17 @@ function Thread({ session, team, tactic, facts, people }: {
     [list.data, saved],
   );
   const view = rows ? lastComments(rows, shown) : null;
+  // A comment that vanishes from the live list under an open editor was deleted elsewhere: say so and keep what was typed.
+  useEffect(() => {
+    if (editing === null || !rows || rows.some((c) => c.id === editing.id)) return;
+    setLost(editing.text);
+    setEditing(null);
+    setEditError(null);
+    setAnnounce(tp('comments.edit.gone'));
+  }, [rows, editing]);
+  useEffect(() => {
+    if (lost !== null) lostField.current?.focus();
+  }, [lost]);
 
   const send = async (): Promise<void> => {
     if (!draft.canSend || inFlight.current) return;
@@ -260,6 +274,16 @@ function Thread({ session, team, tactic, facts, people }: {
           </div>
           {!online ? <p className="note" data-testid="comment-offline">{tp('comments.err.offline')}</p> : null}
         </form>
+      ) : null}
+      {lost !== null ? (
+        <div className="p2-field p2-lost" data-testid="comment-lost">
+          <p className="p2-warn">{tp('comments.edit.gone')}</p>
+          <label htmlFor={`${editId}-lost`}>{tp('comments.edit.lostField')}</label>
+          <textarea id={`${editId}-lost`} ref={lostField} value={lost} rows={3} readOnly dir="auto" data-testid="comment-lost-text" />
+          <div className="row-end">
+            <button type="button" className="btn" onClick={() => (setLost(null), heading.current?.focus())} data-testid="comment-lost-dismiss">{tp('comments.edit.lostDismiss')}</button>
+          </div>
+        </div>
       ) : null}
       <p role="status" className="sr-only" data-testid="comment-live">{announce}</p>
 

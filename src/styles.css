@@ -87,8 +87,8 @@ button:focus-visible, [role='button']:focus-visible, [role='radio']:focus-visibl
 .step-row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; background: #f5f6f8; font: inherit; cursor: pointer; text-align: left; }
 .step-row[aria-current='step'] { border-color: var(--accent); background: #e7efff; }
 .step-no { min-width: 24px; font-weight: 700; }
-/* Two lines before the ellipsis: a generated title is longer in Russian and Ukrainian ("Движется: Игрок 2, сторона 2") and must not be cut at 360 px (STORY-142). */
-.step-name { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+/* The whole title wraps (no ellipsis): a generated title is longer in Russian and Ukrainian ("Рухається: Гравець 2, сторона 1") and the 112 px column at desktop width cut it after two lines (QA-P2C-1). The panel scrolls, the row grows. */
+.step-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .step-meta { color: var(--ink-muted); font-size: 0.85rem; }
 .step-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .step-editor label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }

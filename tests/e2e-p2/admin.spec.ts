@@ -284,3 +284,19 @@ test('AC-S102-1 offline: the Admin console says so and its actions are off', asy
   await expect(page.getByTestId('page-offline')).toHaveCount(0);
   await expect(page.getByTestId('create-team-submit')).toBeEnabled();
 });
+
+test('a 503 on the delete (the rounds ran out of time) says the team is still being deleted, and the dialog stays', async ({ page }) => {
+  await asAdmin(page);
+  await page.evaluate(() => (window as unknown as { __futsalFake: { loseNextAnswer(x: string): void } }).__futsalFake.loseNextAnswer('teams.delete.unavailable'));
+  await page.getByRole('button', { name: 'Delete Synthetic Owls' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete Synthetic Owls permanently?' });
+  await dialog.getByTestId('delete-confirm-name').fill('Synthetic Owls');
+  await dialog.getByTestId('delete-dialog-confirm').click();
+  await expect(dialog.getByRole('alert').filter({ hasText: /.+/ })).toHaveText('The team is still being deleted. Try again in a moment to finish.');
+  await expect(dialog).toBeVisible();
+  // the same dialog, pressed again, finishes the delete
+  await dialog.getByTestId('delete-dialog-confirm').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('admin-note')).toHaveText('The team was deleted.');
+  await expect(page.locator('[data-team-name="Synthetic Owls"]')).toHaveCount(0);
+});

@@ -128,7 +128,7 @@ test('QA-D8 (Minor, AC-S057-4 spirit) pressing Create link twice quickly makes e
   await loginAs(page, 'coachA');
   await openTeam(page, FALCONS);
   await page.getByTestId('invite-create').dblclick();
-  // Actual (about 1 run in 4 in WebKit under load, a button that is not guarded against a second press before it re-renders): two pending links.
+  // Fixed 24.12.2026: the button stays shut for 700 ms after the answer (before, the second click of WebKit's double press came after the first answer: two links).
   await expect(page.getByTestId('invitation-row')).toHaveCount(1);
   await page.waitForTimeout(500);
   await expect(page.getByTestId('invitation-row')).toHaveCount(1);

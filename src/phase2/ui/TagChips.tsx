@@ -12,7 +12,7 @@ export function TagChips({ tags, limit, label, testId = 'tag-chips' }: {
   const more = tags.length - shown.length;
   return (
     <ul className="p2-tagchips p2-tagchips-ro" {...(label ? { 'aria-label': label } : {})} data-testid={testId}>
-      {shown.map((t) => <li key={t} className="p2-tagchip" data-testid={`${testId}-item`}>{t}</li>)}
+      {shown.map((t) => <li key={t} className="p2-tagchip" dir="auto" data-testid={`${testId}-item`}>{t}</li>)}
       {more > 0 ? <li className="p2-tagchip p2-tagmore" data-testid={`${testId}-more`}>{tp('lib.card.tags.more', { count: more })}</li> : null}
     </ul>
   );

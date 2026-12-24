@@ -14,8 +14,8 @@ import { addTags } from './tagInput';
  * submit. The chip row has a reserved height, so a chip made on blur does not move the buttons under a pressed pointer.
  */
 
-const refusalKey = (r: TagRefusal | undefined): 'tags.err.invalid' | 'tags.err.long' | 'tags.err.char' | 'tags.err.unsafe' | 'tags.err.marks' =>
-  r === undefined ? 'tags.err.invalid' : r.reason === 'long' ? 'tags.err.long' : r.reason === 'char' ? 'tags.err.char' : r.reason === 'marks' ? 'tags.err.marks' : r.reason === 'unsafe' ? 'tags.err.unsafe' : 'tags.err.invalid';
+const refusalKey = (r: TagRefusal | undefined): 'tags.err.invalid' | 'tags.err.long' | 'tags.err.size' | 'tags.err.char' | 'tags.err.unsafe' | 'tags.err.marks' =>
+  r === undefined ? 'tags.err.invalid' : r.reason === 'long' ? 'tags.err.long' : r.reason === 'size' ? 'tags.err.size' : r.reason === 'char' ? 'tags.err.char' : r.reason === 'marks' ? 'tags.err.marks' : r.reason === 'unsafe' ? 'tags.err.unsafe' : 'tags.err.invalid';
 
 /** Sets a live region's text so that an identical message is announced again: the region is emptied first, the text comes a moment later. */
 function useSay(): readonly [string, (msg: string) => void] {
@@ -82,7 +82,7 @@ export function TagEditor({ tags, onChange, onPending, inputRef, testId = 'tags'
         <ul className="p2-tagchips" aria-label={tp('tags.list')} data-testid={`${testId}-chips`}>
           {tags.map((t, i) => (
             <li key={t} className="p2-tagchip" data-testid={`${testId}-chip`}>
-              <span>{t}</span>
+              <span dir="auto">{t}</span>
               <button type="button" className="p2-tag-x" aria-label={tp('tags.remove', { tag: t })} onClick={() => removeAt(i)} data-testid={`${testId}-remove`}>
                 <span aria-hidden="true">×</span>
               </button>

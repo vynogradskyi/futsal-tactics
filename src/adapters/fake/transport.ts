@@ -27,11 +27,11 @@ export class FakeTransport {
   ) {}
 
   /** Calls whose NEXT answer is to be lost (test aid, fake builds only): the server runs the call, the client sees a transport failure. */
-  private readonly lost: Array<{ readonly method: Call['method']; readonly path: RegExp }> = [];
+  private readonly lost: Array<{ readonly method: Call['method']; readonly path: RegExp; readonly reason: 'network' | 'unavailable' }> = [];
 
-  /** The next call with this method whose path matches runs on the server, but its answer never reaches the caller (a dropped connection). Used once. */
-  loseNextAnswer(method: Call['method'], path: RegExp): void {
-    this.lost.push({ method, path });
+  /** The next call with this method whose path matches runs on the server, but its answer never reaches the caller (a dropped connection); with `unavailable` it is not run and answers like a 503. Used once. */
+  loseNextAnswer(method: Call['method'], path: RegExp, reason: 'network' | 'unavailable' = 'network'): void {
+    this.lost.push({ method, path, reason });
   }
 
   /** Requests made so far (test aid: the guest board and the privacy page make none). */
@@ -54,13 +54,19 @@ export class FakeTransport {
     const token = this.token();
     if (token) headers['authorization'] = `Bearer ${token}`;
     if (c.body !== undefined) headers['content-type'] = 'application/json';
+    // A 503 (`unavailable`) is answered BEFORE the server finishes: the call is not run here, so the data stays as it was and a repeat can finish it.
+    const busy = this.lost.findIndex((l) => l.reason === 'unavailable' && l.method === c.method && l.path.test(c.path));
+    if (busy >= 0) {
+      this.lost.splice(busy, 1);
+      return { ok: false, error: new TransportFailure('unavailable') };
+    }
     try {
       const res = await this.backend.fetch(new Request(url, { method: c.method, headers, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) }));
       const json = (await res.json()) as unknown;
-      const at = this.lost.findIndex((l) => l.method === c.method && l.path.test(c.path));
+      const at = this.lost.findIndex((l) => l.reason === 'network' && l.method === c.method && l.path.test(c.path));
       if (at >= 0) {
-        this.lost.splice(at, 1);
-        return { ok: false, error: new TransportFailure('network') }; // what the real transport reports for a dropped connection
+        const [gone] = this.lost.splice(at, 1);
+        return { ok: false, error: new TransportFailure(gone!.reason) }; // what the real transport reports for a dropped connection (`network`) or a 503 (`unavailable`)
       }
       if (res.ok) return { ok: true, value: json as T };
       const code = (json as { code?: unknown } | null)?.code;

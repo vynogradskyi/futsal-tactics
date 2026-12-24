@@ -6,6 +6,9 @@ import { useServices, useWatch } from '../session';
 import { InvitationList } from './InvitationList';
 import { LinkBlock } from './LinkBlock';
 
+/** How long Create link stays unavailable after an answer, so a double press cannot make two links. */
+const CREATE_COOLDOWN_MS = 700;
+
 interface Fresh {
   readonly id: string;
   readonly url: string;
@@ -24,21 +27,32 @@ export function InvitePanel({ teamId, role, online }: { readonly teamId: TeamId;
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const cooling = useRef(false);
+  const [cool, setCool] = useState(false);
   const admin = role === 'teamAdmin';
   const open = list.data?.filter((i) => i.role === role);
   const now = useNow();
 
   const create = async (): Promise<void> => {
     // A double press must make one link: the state is only read on the next render, the ref at once.
-    if (inFlight.current) return;
+    if (inFlight.current || cooling.current) return;
     inFlight.current = true;
     setBusy(true);
     setNote('');
     const r = await teams.createInvitation(teamId, { role });
-    inFlight.current = false;
-    setBusy(false);
     if (r.ok) setFresh({ id: r.value.invitation.id, url: `${window.location.origin}/join#${r.value.token}` });
     else setNote(r.error.code === 'quota' ? tp('team.invite.limit') : tp(errorKey(r.error.code)));
+    inFlight.current = false;
+    setBusy(false);
+    // The second press of a double press can arrive AFTER the first answer (a fast backend answers within the gap between two clicks, and WebKit's
+    // gap is the longest): Create link stays shut for a moment after the answer, so one gesture makes one link (QA-D8). It is not an idempotency
+    // key: the create route has no requestId, and the live server rejects fields it does not know. Revoke is not held back by it.
+    cooling.current = true;
+    setCool(true);
+    window.setTimeout(() => {
+      cooling.current = false;
+      setCool(false);
+    }, CREATE_COOLDOWN_MS);
   };
   const revoke = async (i: Invitation): Promise<void> => {
     if (inFlight.current) return;
@@ -58,7 +72,7 @@ export function InvitePanel({ teamId, role, online }: { readonly teamId: TeamId;
     <section aria-labelledby={head} className="p2-section" data-testid={admin ? 'admin-invite-panel' : 'invite-panel'}>
       <h2 id={head}>{admin ? tp('admin.link.title') : tp('team.invite.title')}</h2>
       <p>{admin ? tp('admin.link.help') : tp('team.invite.lead')}</p>
-      <button type="button" className="btn primary" disabled={busy || !online} onClick={() => void create()} data-testid="invite-create">
+      <button type="button" className="btn primary" disabled={busy || cool || !online} onClick={() => void create()} data-testid="invite-create">
         {admin ? tp('admin.link.create') : tp('team.invite.create')}
       </button>
       <p role="status" data-testid="invite-note">{note}</p>
