@@ -508,7 +508,7 @@ export function createFirebaseServices(deps: Deps): Services {
     watchTeams,
     watchMembers,
     watchInvitations,
-    createTeam: (name) => transport.call<Team>('teams.create', { body: { name } }),
+    createTeam: (name, requestId) => transport.call<Team>('teams.create', { body: { name, ...(requestId !== undefined ? { requestId } : {}) } }),
     renameTeam: (teamId, name) => transport.call<Team>('teams.rename', { params: { teamId }, body: { name } }),
     deleteTeam: async (teamId, confirmName) => settle(await transport.call<unknown>('teams.delete', { params: { teamId }, body: { confirmName } }), refresh),
     createInvitation: async (teamId, input) => {
@@ -568,7 +568,7 @@ export function createFirebaseServices(deps: Deps): Services {
         return isDenied(e) ? err('not_found') : { ok: false, error: new TransportFailure('network') };
       }
     },
-    saveTactic: (teamId, input) => transport.call<Tactic>('tactics.save', { params: { teamId }, body: input }),
+    saveTactic: (teamId, input, requestId) => transport.call<Tactic>('tactics.save', { params: { teamId }, body: requestId !== undefined ? { ...input, requestId } : input }),
     updateTactic: (teamId, tacticId, input, expectedVersion) => transport.call<Tactic>('tactics.update', { params: { teamId, tacticId }, body: { input, expectedVersion } }),
     deleteTactic: async (teamId, tacticId) => settle(await transport.call<unknown>('tactics.delete', { params: { teamId, tacticId } })),
   };

@@ -2,6 +2,7 @@ import { err, ok } from '@/core/ports';
 import type { Result } from '@/core/ports';
 import { can, newEntityId, validateTeamName } from '@/core/teams';
 import { writeAudit } from '../audit';
+import { idemKeyOf, lookupIdem, pruneIdem, writeIdem } from '../idempotency';
 import type { Req, UserCtx } from '../ctx';
 import { toMember, toTeam } from '../dto';
 import { toDoc } from '../model';
@@ -9,6 +10,7 @@ import type { MemberDoc, TeamDoc, TeamNameDoc, UserDoc } from '../model';
 import { pageAll } from '../paging';
 import { paths } from '../paths';
 import { sanitizeLine } from '../sanitize';
+import type { Json } from '../store/Store';
 import { coreActor, denyStructure, readTeamFacts, teamContext } from './access';
 import { deleteTeamCascade } from './cascade';
 import { teamNameKey } from './names';
@@ -21,21 +23,41 @@ function cleanTeamName(raw: unknown): string | null {
   return v.ok ? v.value : null;
 }
 
-/** Admin only. The name is unique, compared case-insensitively. A team starts with no members: the Admin then invites a team admin. */
+/**
+ * Admin only. The name is unique, compared case-insensitively. A team starts with no members: the Admin then invites a team admin.
+ * Optional `requestId` (STORY-141, `idempotency.ts`): the same key with the same (cleaned) name returns the team the first call made
+ * instead of the duplicate-name refusal; a different name under the same key is `invalid`; the record is written with the team.
+ */
 export async function teamsCreate(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
   if (!can(coreActor(ctx.actor), 'team.create')) return err('forbidden');
-  const name = cleanTeamName((req.body as { name: string }).name);
+  const body = req.body as { name: string; requestId?: string };
+  const name = cleanTeamName(body.name);
   if (name === null) return err('invalid');
   const key = await teamNameKey(ctx.hasher, name);
   const id = newEntityId('team', ctx.rand);
-  return ctx.store.runTransaction(async (tx) => {
+  const idem = body.requestId === undefined ? null : await idemKeyOf(ctx, 'teams.create', '', body.requestId, { name } as Json);
+  let created = false;
+  const result = await ctx.store.runTransaction(async (tx) => {
+    created = false;
+    if (idem !== null) {
+      const seen = await lookupIdem(tx, idem, ctx.clock.now());
+      if (seen.kind === 'conflict') return err('invalid');
+      if (seen.kind === 'replay') {
+        const first = (await tx.get(paths.team(seen.resultId))) as TeamDoc | null;
+        return first === null ? err('not_found') : ok(toTeam(first));
+      }
+    }
     if ((await tx.get(paths.teamName(key))) !== null) return err('invalid');
     const team: TeamDoc = { id, name, status: 'active', memberCount: 0, teamAdmins: [], createdAt: ctx.clock.now() };
     await tx.set(paths.team(id), toDoc(team));
     await tx.set(paths.teamName(key), toDoc({ teamId: id } satisfies TeamNameDoc));
     await writeAudit(tx, ctx, { op: 'teamCreate', teamId: id, byUid: ctx.uid });
+    if (idem !== null) await writeIdem(tx, ctx, idem, id);
+    created = true;
     return ok(toTeam(team));
   });
+  if (created && idem !== null) await pruneIdem(ctx, ctx.uid);
+  return result;
 }
 
 export async function teamsRename(ctx: UserCtx, req: Req): Promise<Result<unknown>> {

@@ -24,6 +24,14 @@ export class FakeTransport {
     private readonly token: () => string | null,
   ) {}
 
+  /** Calls whose NEXT answer is to be lost (test aid, fake builds only): the server runs the call, the client sees a transport failure. */
+  private readonly lost: Array<{ readonly method: Call['method']; readonly path: RegExp }> = [];
+
+  /** The next call with this method whose path matches runs on the server, but its answer never reaches the caller (a dropped connection). Used once. */
+  loseNextAnswer(method: Call['method'], path: RegExp): void {
+    this.lost.push({ method, path });
+  }
+
   async call<T>(c: Call): Promise<Result<T>> {
     const q = Object.entries(c.query ?? {}).filter((e): e is [string, string] => e[1] !== undefined);
     const url = `${ORIGIN}${BASE}${c.path}${q.length > 0 ? `?${new URLSearchParams(q).toString()}` : ''}`;
@@ -34,6 +42,11 @@ export class FakeTransport {
     try {
       const res = await this.backend.fetch(new Request(url, { method: c.method, headers, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) }));
       const json = (await res.json()) as unknown;
+      const at = this.lost.findIndex((l) => l.method === c.method && l.path.test(c.path));
+      if (at >= 0) {
+        this.lost.splice(at, 1);
+        return { ok: false, error: { code: 'invalid' } };
+      }
       if (res.ok) return { ok: true, value: json as T };
       const code = (json as { code?: unknown } | null)?.code;
       return { ok: false, error: { code: CODES.includes(code as ApiErrorCode) ? (code as ApiErrorCode) : 'invalid' } };

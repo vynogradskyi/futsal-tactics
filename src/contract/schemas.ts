@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { config } from '@/core/config';
+import { REQUEST_ID_RE } from '@/core/teams/ids';
 import type {
   AuditRecord,
   Invitation,
@@ -136,12 +137,18 @@ export const auditRecord = z.strictObject({
 
 export const tacticVisibility = z.enum(['private', 'team']);
 
+/** Optional idempotency key of one create action (STORY-141): one key, one created object per user. An absent key behaves as before. */
+export const requestId = z.string().regex(REQUEST_ID_RE);
+
 export const tacticInput = z.strictObject({
   title: z.string().max(60),
   tags: z.array(z.string().min(1).max(24)).max(8),
   visibility: tacticVisibility,
   content: tacticContent,
 });
+
+/** The body of `tactics.save` only; `tactics.update` keeps `tacticInput` (no key there). */
+export const tacticSaveInput = tacticInput.extend({ requestId: requestId.optional() });
 
 /** The first position of a tactic, for a list card (a projection of the content; see `TacticPreview`). */
 export const tacticPreview = z.strictObject({

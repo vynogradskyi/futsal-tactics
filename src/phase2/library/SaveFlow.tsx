@@ -3,13 +3,14 @@ import { Link, useLocation } from 'wouter';
 import type { ApiErrorCode, Session, TacticVisibility } from '@/core/ports';
 import type { SessionState } from '@/core/session';
 import { recFingerprint } from '@/core/recording';
-import { cleanLine, isPlainText, toTacticContent } from '@/core/teams';
+import { cleanLine, createRequestKey, isPlainText, toTacticContent } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { savedMarker } from '@/adapters/savedMarker';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp, type Phase2Key } from '@/i18n/phase2';
 import { useActiveTeam } from '../data';
+import { webRand } from '../requestKey';
 import { useAccount, useServices } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
@@ -158,6 +159,13 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Phase2Key | null>(null);
   const inFlight = useRef(false);
+  // One idempotency key per Save action (STORY-141): kept across retries of the SAME content (also after a lost answer), a new one when
+  // the name, team, visibility or board changed, forgotten after success and on cancel.
+  const [reqKey] = useState(() => createRequestKey(webRand));
+  const close = (): void => {
+    reqKey.clear();
+    onClose();
+  };
 
   const nothing = mapped === null;
   useEffect(() => {
@@ -200,15 +208,16 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const r = await tactics.saveTactic(teamId, { title, tags: [], visibility, content: mapped.content });
+    const r = await tactics.saveTactic(teamId, { title, tags: [], visibility, content: mapped.content }, reqKey.forContent(JSON.stringify([teamId, title, visibility, mapped.content])));
     inFlight.current = false;
     setBusy(false);
     if (!r.ok) return void setError(ERR[r.error.code] ?? 'save.err.generic');
+    reqKey.clear();
     onSaved({ id: r.value.id, teamName: team.name }, recFingerprint(board.rec!));
   };
 
   return (
-    <Modal titleId={ids.title} onClose={busy ? () => undefined : onClose} testId="save-dialog">
+    <Modal titleId={ids.title} onClose={busy ? () => undefined : close} testId="save-dialog">
       <h2 id={ids.title}>{tp('save.title')}</h2>
       <form
         className="p2-form"
@@ -261,7 +270,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
 
         <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error) : ''}</p>
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose} disabled={busy} data-testid="save-cancel">{tp('dialog.cancel')}</button>
+          <button type="button" className="btn" onClick={close} disabled={busy} data-testid="save-cancel">{tp('dialog.cancel')}</button>
           <button type="submit" className="btn primary" disabled={busy} aria-busy={busy} data-testid="save-submit">{busy ? tp('dialog.working') : tp('save.submit')}</button>
         </div>
       </form>

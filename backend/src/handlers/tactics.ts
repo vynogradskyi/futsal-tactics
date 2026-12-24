@@ -8,8 +8,9 @@ import type { TacticDoc } from '../model';
 import { toDoc } from '../model';
 import { pageAll } from '../paging';
 import { paths } from '../paths';
+import { idemKeyOf, lookupIdem, pruneIdem, writeIdem } from '../idempotency';
 import { isPlainText } from '../sanitize';
-import type { Reader } from '../store/Store';
+import type { Json, Reader } from '../store/Store';
 import { coreActor, denyContent, isFormerMember, readTeamFacts, teamContext } from './access';
 import type { TeamFacts } from './access';
 
@@ -29,17 +30,33 @@ async function readTactic(r: Reader, teamId: string, id: string): Promise<Tactic
 /**
  * POST /teams/:teamId/tactics. Members of an open team only; the Admin has no right here (admin blindness: `not_found`).
  * The content is validated by the contract (router) and again by `validateTactic` (strict: no `from`, `after`, names or images, N42).
+ *
+ * Optional `requestId` (STORY-141, `idempotency.ts`): the same key with the same input returns the tactic the first call made (decided
+ * after the access checks and BEFORE the quota; nothing is created or counted twice); a different input under the same key is `invalid`.
+ * The record is written in this transaction. Without a key the call behaves as before.
  */
 export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
   const teamId = req.params['teamId']!;
-  const v = validateTactic(req.body);
+  const { requestId, ...body } = req.body as { requestId?: string };
+  const v = validateTactic(body);
   if (!v.ok || !plainContent(v.value)) return err('invalid');
   const input = v.value;
   const id = newEntityId('tac', ctx.rand);
-  return ctx.store.runTransaction(async (tx) => {
+  const key = requestId === undefined ? null : await idemKeyOf(ctx, 'tactics.save', teamId, requestId, input as unknown as Json);
+  let created = false;
+  const result = await ctx.store.runTransaction(async (tx) => {
+    created = false;
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
     if (!can(coreActor(ctx.actor), 'tactic.create', teamContext(f))) return err('not_found');
+    if (key !== null) {
+      const seen = await lookupIdem(tx, key, ctx.clock.now());
+      if (seen.kind === 'conflict') return err('invalid');
+      if (seen.kind === 'replay') {
+        const first = await readTactic(tx, teamId, seen.resultId);
+        return first === null ? err('not_found') : ok(toTactic(first));
+      }
+    }
     // The quota checks read ONE counters document (STORY-140), not a range of the tactics collection: no range lock inside the save,
     // and other people's drafts are never read. A team that predates counters is recounted once, here, and the document is written
     // with the tactic. The team cap counts SHARED tactics only (other people's drafts must not show through a quota error); drafts
@@ -51,8 +68,12 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
     const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content, commentCount: 0 };
     await tx.set(paths.tactic(teamId, id), toDoc(doc));
     await writeCounters(tx, teamId, adjust(c, { shared: input.visibility === 'team' ? 1 : 0, own: { uid: ctx.uid, by: 1 } }));
+    if (key !== null) await writeIdem(tx, ctx, key, id);
+    created = true;
     return ok(toTactic(doc));
   });
+  if (created && key !== null) await pruneIdem(ctx, ctx.uid);
+  return result;
 }
 
 /** PATCH: the author only (rename, tags, visibility, step titles and descriptions, layout). `expectedVersion` guards a newer save; a mismatch is `invalid`. */

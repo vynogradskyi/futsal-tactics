@@ -154,6 +154,8 @@ function resources(): Res[] {
   out.push({ name: 'users: own mirror get', run: (db, me) => readDoc(db, `${ROOT}/users/${me.uid ?? 'nobody'}`), expected: (me) => gateOf(me).open });
   out.push(CLOSED("users: another account's mirror get", (db, me) => readDoc(db, `${ROOT}/users/${me.uid === w.coach2 ? w.coach1 : w.coach2}`)));
   out.push(CLOSED('users list', (db) => readList(db, `${ROOT}/users`)));
+  out.push(CLOSED("users: own idempotency records list (STORY-141)", (db, me) => readList(db, `${ROOT}/users/${me.uid ?? 'nobody'}/idem`)));
+  out.push(CLOSED('collection group "idem" (STORY-141)', (db) => readGroup(db, 'idem')));
   // closed collections and unlisted paths
   out.push(CLOSED('profiles: own profile get', (db, me) => readDoc(db, `${ROOT}/profiles/${me.uid ?? 'nobody'}`)));
   out.push(CLOSED('profiles list', (db) => readList(db, `${ROOT}/profiles`)));

@@ -91,3 +91,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 ops: futsal-api rev 00002 (flag on, test bot); client deploy held, widget needs eval under CSP
 2026-12-24 release: real client live (login via test bot), version 6cf241f19b1b, Hosting only
 2026-12-24 feat: scale fixes, paging, counters, pruning, team delete batches and deadline (STORY-140)
+2026-12-24 feat: idempotency key on Save and createTeam, requestId, 24 h record (STORY-141)

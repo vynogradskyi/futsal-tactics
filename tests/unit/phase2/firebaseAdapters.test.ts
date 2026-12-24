@@ -242,6 +242,20 @@ describe('transport: built from the route table', () => {
     expect(c.init.credentials).toBe('omit');
   });
 
+  it('the idempotency key travels in the body of Save and createTeam only when given (STORY-141); an old call has no key', async () => {
+    const s = await signedIn();
+    answers.push(() => json({ ...TACTIC, id: 'tac_new', teamId: TEAM, authorUid: ME }));
+    const input = { title: 'T', tags: [], visibility: 'team' as const, content: tacticContent };
+    await s.tactics.saveTactic(TEAM, input, 'req_synthetic_key_0001');
+    expect(JSON.parse(String(last(calls)!.init.body))).toEqual({ ...input, requestId: 'req_synthetic_key_0001' });
+    answers.push(() => json({ id: 'team_x', name: 'X', status: 'active', memberCount: 0, teamAdmins: [], createdAt: 1 }));
+    await s.teams.createTeam('X', 'req_synthetic_key_0002');
+    expect(JSON.parse(String(last(calls)!.init.body))).toEqual({ name: 'X', requestId: 'req_synthetic_key_0002' });
+    answers.push(() => json({ id: 'team_y', name: 'Y', status: 'active', memberCount: 0, teamAdmins: [], createdAt: 1 }));
+    await s.teams.createTeam('Y');
+    expect(JSON.parse(String(last(calls)!.init.body))).toEqual({ name: 'Y' });
+  });
+
   it('encodes path parameters and maps every write to its route', async () => {
     const s = await signedIn();
     answers.push(() => json({}), () => json({}), () => json({}));

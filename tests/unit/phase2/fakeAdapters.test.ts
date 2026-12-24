@@ -128,6 +128,26 @@ describe('watch subscriptions are filtered like the rules and follow every write
     expect(text).not.toMatch(/telegram|username|t\.me/i);
   });
 
+  it('a lost answer and a retry with the same key make one tactic and one team; without a key it makes two (STORY-141)', async () => {
+    const w = await world();
+    const coach = await w.as('coachA');
+    const teamId = coach.session.teamIds[0]!;
+    const input = { title: 'Corner play', tags: [], visibility: 'team' as const, content: structuredClone(tacticContent) };
+    const key = 'req_synthetic_key_0001';
+    const one = await coach.c.tactics.saveTactic(teamId, input, key);
+    const two = await coach.c.tactics.saveTactic(teamId, input, key);
+    expect(one.ok && two.ok && one.value.id === two.value.id).toBe(true);
+    const loose = await coach.c.tactics.saveTactic(teamId, input);
+    expect(loose.ok && one.ok && loose.value.id !== one.value.id).toBe(true);
+    expect(await coach.c.tactics.saveTactic(teamId, { ...input, title: 'Other' }, key)).toEqual({ ok: false, error: { code: 'invalid' } });
+
+    const admin = await w.as('admin');
+    const t1 = await admin.c.teams.createTeam('Synthetic Kites', 'req_synthetic_key_0002');
+    const t2 = await admin.c.teams.createTeam('Synthetic Kites', 'req_synthetic_key_0002');
+    expect(t1.ok && t2.ok && t1.value.id === t2.value.id).toBe(true);
+    expect(await admin.c.teams.createTeam('Synthetic Kites')).toEqual({ ok: false, error: { code: 'invalid' } });
+  });
+
   it('re-notifies on every write: a shared tactic reaches the other member, a draft does not', async () => {
     const w = await world();
     const coach = await w.as('coachA');

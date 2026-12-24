@@ -10,6 +10,12 @@ export const paths = {
   telegramIndex: (telegramId: number | string) => `${ROOT}/telegramIndex/${telegramId}`,
   profile: (uid: string) => `${ROOT}/profiles/${uid}`,
   user: (uid: string) => `${ROOT}/users/${uid}`,
+  /**
+   * Idempotency records of one user (STORY-141): `users/{uid}/idem/{hash(scope:teamId:requestId)}`. Server-written only: `users/{uid}` has a
+   * rule, its subcollections have none, so the deny-all applies. Account deletion (STORY-043) removes them with the user subtree.
+   */
+  idemAll: (uid: string) => `${ROOT}/users/${uid}/idem`,
+  idem: (uid: string, keyHash: string) => `${ROOT}/users/${uid}/idem/${keyHash}`,
   teams: `${ROOT}/teams`,
   team: (teamId: string) => `${ROOT}/teams/${teamId}`,
   /** Closed bookkeeping of a team (counters, STORY-140): no client rule matches it, so the deny-all applies, the Admin included. */
@@ -30,6 +36,6 @@ export const paths = {
 } as const;
 
 /** Path fragments of the closed collections (no client access, ever). */
-export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/', '/teamNames/', '/meta/'] as const;
+export const CLOSED_FRAGMENTS = ['/telegramIndex/', '/profiles/', '/audit/', '/inviteIndex/', '/invites/', '/teamNames/', '/meta/', '/idem/'] as const;
 /** The only paths that may hold the numeric Telegram id. */
 export const TELEGRAM_ID_FRAGMENTS = ['/telegramIndex/', '/profiles/'] as const;

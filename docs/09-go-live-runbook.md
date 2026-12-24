@@ -27,7 +27,7 @@ Placeholders: `P` = `vynogradskyi-platform`, `REGION` = `europe-west1`, `SITE_HO
 | OQ-D3 (backups or point-in-time recovery) | devops checks it read-only, in parallel | any real (non-test) data |
 | OQ-9 (legal check, photos) | open | phase 4 (photos) |
 | OQ-11 (product name) | open | a public bot name; the test bot uses a working name |
-| Idempotency key on Save and createTeam (`docs/08` 17.9 item 10) | open, owner decision | real users |
+| Idempotency key on Save and createTeam (`docs/08` 17.9 item 10, STORY-141) | built in code 24.12.2026 (optional `requestId`, 24 h window, owner default of ruling 6); the owner still confirms the 24 hours. **Deploy order below.** | real users |
 
 ## 1. Prepare the project [devops, owner approves each **[Costs]** item]
 
@@ -137,6 +137,8 @@ VITE_TELEGRAM_BOT_ID=<numeric bot id: the part of the bot token before the colon
 
 Then `npm run build:real`. The guest build (`VITE_PHASE2` off) stays the production hosting build.
 
+**Release order for the idempotency key (STORY-141): the SERVER first, the client after.** The new client sends an optional body field `requestId` on `POST /teams` and `POST /teams/:teamId/tactics`; a server that does not know it refuses the request as `invalid` (strict request schemas), so every Save and every team creation from the new client would fail against an old `futsal-api`. The other way round is safe: the already deployed client sends no key, and the new server treats a call without a key exactly as before. So: (1) deploy the new `futsal-api` revision (the new server code is `backend/src` of the commit; no new index, no Rules change, no migration; the idempotency records live under `users/{uid}/idem`, closed by the existing deny-all); (2) check that Save and createTeam still work with the live client (no key); (3) only then build and deploy the new client. A rollback of the server while the new client is live breaks Save and createTeam until the client is rolled back too: roll back in the reverse order (client first, then server).
+
 ### 7.3 Hosting for the test site **[Costs]** (small) [devops]
 
 1. A **separate Hosting site or a preview channel** of `P` whose host is `SITE_HOST` (never the existing sites' live channels). The BotFather domain (step 2) must be exactly this host.
@@ -170,7 +172,7 @@ Record every result, with what was not checked, in the devops notes `docs/10-sta
 
 ## 9. Real users (not part of this round)
 
-Only after the test round passes and the owner writes "go" separately: PP-5 decided; OQ-D3 answered (backup or point-in-time recovery); idempotency-key decision made (`docs/08` 17.9 item 10); a second, production bot with its own secret; the production site host and CORS origin; the production Hosting build; the test accounts and teams removed. Photos and stickers (phase 4) additionally need OQ-9 and a Storage design.
+Only after the test round passes and the owner writes "go" separately: PP-5 decided; OQ-D3 answered (backup or point-in-time recovery); idempotency key confirmed (built, STORY-141; the server revision is deployed BEFORE the client that sends the key, see section 7.2); a second, production bot with its own secret; the production site host and CORS origin; the production Hosting build; the test accounts and teams removed. Photos and stickers (phase 4) additionally need OQ-9 and a Storage design.
 
 ## 10. Costs summary (nothing here is switched on)
 

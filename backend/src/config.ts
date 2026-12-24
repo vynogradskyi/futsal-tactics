@@ -24,6 +24,8 @@ export interface ServerConfig {
     /** The audit pruning pass runs at most this often per server instance. */
     readonly auditEveryMs: number;
   };
+  /** Assumed (ruling 6, owner to confirm): idempotency records. A key is honoured for `windowMs`; after a keyed write at most `pruneBatch` expired records of that user are deleted. */
+  readonly idempotency: { readonly windowMs: number; readonly pruneBatch: number };
   /** Assumed: bearer lifetime of the fake session token. The real token is the platform's (PP-1). */
   readonly fakeTokenTtlMs: number;
 }
@@ -49,5 +51,6 @@ export const defaultServerConfig: ServerConfig = {
   batchSize: 400,
   deadlineMs: 45_000,
   retention: { invitationsMs: 30 * DAY, auditMs: 365 * DAY, auditEveryMs: 60 * MINUTE },
+  idempotency: { windowMs: DAY, pruneBatch: 20 },
   fakeTokenTtlMs: 60 * MINUTE,
 };

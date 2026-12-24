@@ -1,10 +1,11 @@
 import { useId, useRef, useState } from 'react';
 import type { Member, Session, Team } from '@/core/ports';
 import { teamsConfig } from '@/core/teams/config';
-import { cleanLine, validateTeamName } from '@/core/teams';
+import { cleanLine, createRequestKey, validateTeamName } from '@/core/teams';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
+import { webRand } from '../requestKey';
 import { useServices, useWatch } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
@@ -82,6 +83,8 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // One idempotency key per create action (STORY-141): the same for retries of the same name, new for another name, forgotten on success.
+  const [reqKey] = useState(() => createRequestKey(webRand));
   const valid = validateTeamName(name).ok;
   return (
     <form
@@ -97,10 +100,11 @@ function CreateTeam({ online, onDone }: { readonly online: boolean; readonly onD
         inFlight.current = true;
         setBusy(true);
         setError('');
-        void teams.createTeam(v.value).then((r) => {
+        void teams.createTeam(v.value, reqKey.forContent(v.value)).then((r) => {
           inFlight.current = false;
           setBusy(false);
           if (r.ok) {
+            reqKey.clear();
             setName('');
             onDone(tp('admin.create.done', { name: r.value.name }));
           } else setError(r.error.code === 'invalid' ? tp('admin.create.duplicate') : tp(errorKey(r.error.code)));

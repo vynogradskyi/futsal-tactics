@@ -131,7 +131,7 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
     watchTeams: (d, e) => watch(() => http.call<Team[]>({ method: 'GET', path: '/teams' }), d, e),
     watchMembers: (id, d, e) => watch(() => http.call<Member[]>({ method: 'GET', path: `${q(id)}/members` }), d, e),
     watchInvitations: (id, d, e) => watch(() => http.call<Invitation[]>({ method: 'GET', path: `${q(id)}/invitations` }), d, e),
-    createTeam: (name) => http.call<Team>({ method: 'POST', path: '/teams', body: { name } }),
+    createTeam: (name, requestId) => http.call<Team>({ method: 'POST', path: '/teams', body: { name, ...(requestId !== undefined ? { requestId } : {}) } }),
     renameTeam: (id, name) => http.call<Team>({ method: 'PATCH', path: q(id), body: { name } }),
     deleteTeam: async (id, confirmName) => settle(await http.call<unknown>({ method: 'DELETE', path: q(id), body: { confirmName } }), refresh),
     createInvitation: (id, input) => http.call<InvitationCreated>({ method: 'POST', path: `${q(id)}/invitations`, body: input }),
@@ -148,7 +148,7 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
     watchTactics: (id, f, d, e) =>
       watch(() => http.call<TacticSummary[]>({ method: 'GET', path: `${q(id)}/tactics`, query: { visibility: f.visibility, tag: f.tag } }), d, e),
     getTactic: (id, tid) => http.call<Tactic>({ method: 'GET', path: `${q(id)}/tactics/${encodeURIComponent(tid)}` }),
-    saveTactic: (id, input) => http.call<Tactic>({ method: 'POST', path: `${q(id)}/tactics`, body: input }),
+    saveTactic: (id, input, requestId) => http.call<Tactic>({ method: 'POST', path: `${q(id)}/tactics`, body: requestId !== undefined ? { ...input, requestId } : input }),
     updateTactic: (id, tid, input, expectedVersion) => http.call<Tactic>({ method: 'PATCH', path: `${q(id)}/tactics/${encodeURIComponent(tid)}`, body: { input, expectedVersion } }),
     deleteTactic: async (id, tid) => settle(await http.call<unknown>({ method: 'DELETE', path: `${q(id)}/tactics/${encodeURIComponent(tid)}` })),
   };
@@ -174,6 +174,14 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
       return r.ok ? ok(`/join#${r.value.token}`) : r;
     },
   };
+
+  // Test aid for the end-to-end suite (STORY-141): lets a test lose the answer of the next save or team creation. Fake builds only (this file
+  // is part of the fake chunk, never of the off or real build); nothing here runs unless a test calls it.
+  if (typeof window !== 'undefined') {
+    (window as unknown as { __futsalFake?: unknown }).__futsalFake = {
+      loseNextAnswer: (what: 'tactics.save' | 'teams.create'): void => http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
+    };
+  }
 
   return { auth, teams, tactics, comments, dev };
 }

@@ -21,6 +21,7 @@ export interface Route {
 
 const empty = z.strictObject({});
 const teamName = z.strictObject({ name: z.string().min(1).max(60) });
+const teamCreate = z.strictObject({ name: z.string().min(1).max(60), requestId: s.requestId.optional() });
 const token = z.strictObject({ token: z.string().min(16).max(128) });
 
 export const routes = [
@@ -29,7 +30,7 @@ export const routes = [
   { id: 'invitations.accept', method: 'POST', path: '/invitations/accept', auth: 'user', req: token, res: z.strictObject({ teamId: z.string() }), errors: ['invitation_unavailable', 'quota', 'rate_limited'] },
   { id: 'session.get', method: 'GET', path: '/session', auth: 'user', req: empty, res: s.session, errors: ['forbidden'] },
   { id: 'profile.update', method: 'PATCH', path: '/profile', auth: 'user', req: z.strictObject({ displayName: z.string().min(1).max(64).optional(), language: s.profile.shape.language }), res: s.profile, errors: ['forbidden', 'invalid', 'rate_limited'] },
-  { id: 'teams.create', method: 'POST', path: '/teams', auth: 'user', req: teamName, res: s.team, errors: ['forbidden', 'quota', 'invalid'] },
+  { id: 'teams.create', method: 'POST', path: '/teams', auth: 'user', req: teamCreate, res: s.team, errors: ['forbidden', 'quota', 'invalid'] },
   { id: 'teams.rename', method: 'PATCH', path: '/teams/:teamId', auth: 'user', req: teamName, res: s.team, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'teams.delete', method: 'DELETE', path: '/teams/:teamId', auth: 'user', req: z.strictObject({ confirmName: z.string() }), res: empty, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'invitations.create', method: 'POST', path: '/teams/:teamId/invitations', auth: 'user', req: z.strictObject({ role: s.teamRole, label: z.string().max(30).optional() }), res: s.invitationCreated, errors: ['forbidden', 'not_found', 'quota', 'invalid'] },
@@ -40,7 +41,7 @@ export const routes = [
   { id: 'members.remove', method: 'DELETE', path: '/teams/:teamId/members/:uid', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'members.leave', method: 'POST', path: '/teams/:teamId/leave', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'audit.list', method: 'GET', path: '/teams/:teamId/audit', auth: 'user', req: empty, res: z.array(s.auditRecord), errors: ['forbidden', 'not_found'] },
-  { id: 'tactics.save', method: 'POST', path: '/teams/:teamId/tactics', auth: 'user', req: s.tacticInput, res: s.tactic, errors: ['forbidden', 'not_found', 'quota', 'invalid', 'revoked'] },
+  { id: 'tactics.save', method: 'POST', path: '/teams/:teamId/tactics', auth: 'user', req: s.tacticSaveInput, res: s.tactic, errors: ['forbidden', 'not_found', 'quota', 'invalid', 'revoked'] },
   { id: 'tactics.update', method: 'PATCH', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: z.strictObject({ input: s.tacticInput, expectedVersion: z.number().int().positive() }), res: s.tactic, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'tactics.delete', method: 'DELETE', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
   { id: 'comments.add', method: 'POST', path: '/teams/:teamId/tactics/:tacticId/comments', auth: 'user', req: z.strictObject({ body: z.string().min(1).max(500) }), res: s.comment, errors: ['forbidden', 'not_found', 'quota', 'invalid', 'rate_limited'] },

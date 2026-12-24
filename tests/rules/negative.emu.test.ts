@@ -3,6 +3,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, up
 import type { Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ROOT, VALID, allowed, clientFor, readCount, readDoc, readGroup, readList } from './harness';
+import { tacticInput } from '../support/api';
 import { OUTSIDER, buildWorld, closeWorld, rulesEnv } from './world';
 import type { World } from './world';
 
@@ -358,5 +359,33 @@ describe('STORY-140: the per-team counters document is closed to everybody (the 
       expect(await allowed(deleteDoc(doc(db, path()))), `delete as ${who}`).toBe(false);
     }
     expect(await w.store.get(`${ROOT}/teams/${w.t1}/meta/counters`)).toMatchObject({ v: 1 });
+  });
+});
+
+describe('STORY-141: the idempotency records of a user are closed to everybody, the owner of the account included', () => {
+  it('the record exists (the handlers wrote it) and nobody reads, lists, groups or writes it: its owner, the Admin, a team admin, another player, an outsider, a guest', async () => {
+    const key = 'req_synthetic_rules_0001';
+    const saved = await w.api.call<{ id: string }>(w.p1, 'tactics.save', { params: { teamId: w.t1 }, body: { ...tacticInput('Idem rules', 'private'), requestId: key } });
+    expect(saved.ok).toBe(true);
+    const recs = await w.store.query(`${ROOT}/users/${w.p1}/idem`);
+    expect(recs).toHaveLength(1);
+    const path = recs[0]!.path;
+    for (const who of [w.p1, w.admin, w.coach1, w.p2, OUTSIDER, null]) {
+      const db = as(who);
+      expect(await allowed(readDoc(db, path)), `get as ${who}`).toBe(false);
+      expect(await allowed(readList(db, `${ROOT}/users/${w.p1}/idem`)), `list as ${who}`).toBe(false);
+      expect(await allowed(readCount(db, `${ROOT}/users/${w.p1}/idem`)), `count as ${who}`).toBe(false);
+      expect(await allowed(readGroup(db, 'idem')), `group as ${who}`).toBe(false);
+      expect(await allowed(setDoc(doc(db, path), { scope: 'tactics.save', bodyHash: 'x', resultId: 'tac_x', createdAt: 1, expiresAt: 2 })), `set as ${who}`).toBe(false);
+      expect(await allowed(setDoc(doc(db, `${ROOT}/users/${w.p1}/idem/forged`), { scope: 'tactics.save' })), `create as ${who}`).toBe(false);
+      expect(await allowed(updateDoc(doc(db, path), { expiresAt: 3 })), `update as ${who}`).toBe(false);
+      expect(await allowed(deleteDoc(doc(db, path))), `delete as ${who}`).toBe(false);
+    }
+    expect(await w.store.query(`${ROOT}/users/${w.p1}/idem`)).toHaveLength(1);
+    // the owner still reads his own mirror document (the rule of the parent is unchanged)
+    expect(await allowed(readDoc(as(w.p1), `${ROOT}/users/${w.p1}`))).toBe(true);
+    // clean up what this test made, so the other tests of the world see what they expect
+    await w.api.call(w.p1, 'tactics.delete', { params: { teamId: w.t1, tacticId: (saved as { value: { id: string } }).value.id } });
+    await w.store.delete(path);
   });
 });

@@ -7,8 +7,8 @@ export interface TeamsApi {
   watchMembers(teamId: TeamId, onData: OnData<readonly Member[]>, onError: OnError): Unsubscribe;
   watchInvitations(teamId: TeamId, onData: OnData<readonly Invitation[]>, onError: OnError): Unsubscribe;
 
-  /** Admin only. */
-  createTeam(name: string): Promise<Result<Team>>;
+  /** Admin only. `requestId`: optional idempotency key of one create action (same meaning as in `TacticsRepo.saveTactic`; STORY-141). */
+  createTeam(name: string, requestId?: string): Promise<Result<Team>>;
   renameTeam(teamId: TeamId, name: string): Promise<Result<Team>>;
   /** Admin only; hard and irreversible. `confirmName` must equal the team name. */
   deleteTeam(teamId: TeamId, confirmName: string): Promise<Result<void>>;
