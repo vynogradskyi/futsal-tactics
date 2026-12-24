@@ -106,3 +106,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 test: QA of phase 2 completion (STORY-062, 066, 043, 080, 081, 079, 042, 140, 141, 142): 119 new e2e, 4 Minor defects QA-P2C-1 to 4, no Blocker or Major
 2026-12-24 fix: Russian and Ukrainian wording after independent review, privacy notice v3 (STORY-142)
 2026-12-24 fix: QA findings of phase 2 completion (P2C-1 to 4, D8), 503 on team delete (STORY-062, 066)
+2026-12-24 docs: completion port record and runbook, status lines (STORY-097)

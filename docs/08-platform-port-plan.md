@@ -471,6 +471,46 @@ Hand-written only in the platform: `api/src/futsal/platform/{routes,config,runti
 
 Not exercised by any test: a real Telegram login (widget, bot, `/setdomain`), a real Firebase project (Rules billing, indexes, IAM `signBlob`, Secret Manager), Cloud Run, CORS from a real browser, the production Firestore service's behaviour of open listeners. Those are the test checks of `docs/09`.
 
+### 18.6 Completion port (24.12.2026)
+
+The phase 2 completion work (STORY-043, 062, 066, 079, 080, 081, 140, 141, 142) was ported into the platform repository on its own branch. Local only: **nothing is merged, deployed or switched on, and no revision, IAM or Cloud Run setting was changed.**
+
+| Item | Value |
+|---|---|
+| Platform branch | `feat/futsal-completion` |
+| Base | `release/futsal-go-live` at `538b2a4` |
+| Head | `f145348` |
+| Ported at source commit | `5e8904641e33` of this repository (`feat/phase-2-completion`) |
+| Rules, indexes, `storage.rules` | unchanged; the rules-diff guard is green |
+
+Hand-written in the platform (not produced by the port tool): the `eraseAuthUser` hook (Admin SDK `deleteUser`; "user not found" counts as success; any other failure is the logged event `erase_auth_user_failed` and never undoes the data deletion), the command `futsal:auth-sweep` (dry run by default, `--apply` to delete, prints counts only, no ids), the route-table, CORS and status tests, and `docs/futsal.md`.
+
+Local emulator results on `demo-platform` (synthetic data; the baselines of 18.4 are older):
+
+| Suite | Result |
+|---|---|
+| platform `check` | 251 passed, 2 skipped |
+| `api:test` | 958 passed, 2 skipped |
+| `test:rules` | 109 |
+| `test:futsal` | 208 store and API, 42 Rules |
+| `test:futsal-auth` | 2 |
+| `test:futsal-admin` | 8 |
+
+Re-port: `node tools/port-to-platform.mjs --check --out /tmp/platform-completion` writes nothing and lists what differs from a fresh port. Drift since the ported commit (`git diff --stat 5e89046..HEAD -- backend src/contract src/core/teams src/core/ports`): one file, `src/core/teams/validate.ts` (the tag refusal reason `size`, QA-P2C-2; the port tool `--check` also lists the generated `PORTED_FROM.md`). `backend/`, `src/contract` and `src/core/ports` did not change. Whether a re-port is needed is the owner's call: without it the platform copy refuses the same tags with the reason `long`, which the server never shows (only the client message differs, and the client is built from this repository), so a re-port is optional and has no effect on what is stored or refused.
+
+**Deploy order (every step needs the owner's separate go; none is done):**
+
+1. Server before client. An old server rejects the `requestId` field and does not have the new routes, so the new client cannot run against it.
+2. Deploy `futsal-api` with `--no-traffic`, then move 100 percent of the traffic at once. Keep the previous revision at 0 percent before the first Save: the counters are written by the new code and an old revision still serving would miscount them.
+3. Check that the Cloud Run request timeout of `futsal-api` is at least 60 seconds (a team delete and an account delete run in rounds and are resumable; devops).
+4. Grant the futsal service account the permission to delete Auth users: for example `roles/firebaseauth.admin`, or a custom role with `firebaseauth.users.delete` and `firebaseauth.users.get` (an IAM decision of the owner and devops).
+5. With the new server live, check Save and createTeam with the LIVE client, then deploy the new client. The `/privacy` rewrite of `firebase.json` needs a Hosting deploy.
+6. Rollback in the reverse order: client first, then the server revision.
+
+After any `erase_auth_user_failed` log line run `futsal:auth-sweep` (dry run first, then `--apply`).
+
+**Needs the owner:** every deploy and every revision switch; the IAM grant; the Cloud Run request timeout (devops); the 24-hour idempotency window; the 30-day retention of finished invitations and the 365-day retention of audit records; what the old client does on the new answer `revoked` (it keeps the session and shows failing pages until a reload, see `docs/09` 7.2).
+
 ### 18.5 Risks and open points
 
 - **Scale limits** (reviewer findings; fixed in code on 24.12.2026, STORY-140, local and emulator only; to reach the platform copy it must be ported again and deployed, each deploy still needs the owner's go): (1) the quota checks of a save read one counters document `apps/futsal/teams/{teamId}/meta/counters` (`shared`, `own_<uid>`) and `commentCount` on the tactic instead of a range inside the transaction; the path is closed by the deny-all of the Rules (no client, Admin included; negative test); a team without the document is recounted once inside the transaction (no migration job, nothing to run before the deploy); (2) invitations ended for more than 30 days and audit records older than 365 days are pruned lazily and best effort (audit at most once an hour per instance; no scheduler; the numbers are `ServerConfig.retention`); (3) whole-collection reads are paged by document id (`startAfterId`, no index); (4) the team delete works in batches of at most 400 writes, deletes `meta`, and stops after `ServerConfig.deadlineMs` (45 s) with a retryable 503 `unavailable` + `Retry-After: 1`: the Cloud Run request timeout of the platform service must be at least that long, and the client shows its generic error, a repeat of `DELETE /teams/:id` finishes. The idempotency record pruning (24 h) is built in STORY-141 (`backend/src/idempotency.ts`). Still open: a hot counters document is written by every save of that team (Firestore sustains about one write a second on one document; a team saves far less often, but a bulk import tool would need a different path).
