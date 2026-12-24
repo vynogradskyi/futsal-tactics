@@ -13,7 +13,7 @@ export interface ServerConfig {
   readonly rateLimits: { readonly default: RateLimit; readonly byRoute: Readonly<Record<string, RateLimit>> };
   /** Assumed: documents handled per batch of the delete cascade, the anonymising pass and pruning. At most 400, so a batch of plain deletes stays far below the 500-write limit of one transaction (docs/04 6.6). */
   readonly batchSize: number;
-  /** Assumed: how long one call of a long operation (the team delete cascade) may run before it stops with a retryable `unavailable` (503); a repeated call continues. Cloud Run's request timeout is longer. */
+  /** Assumed: how long one call of a long operation (the team delete cascade) may run before it stops with a retryable `unavailable` (503); a repeated call continues. Must stay well below the 60 s at which a Hosting rewrite cuts the request, and below the Cloud Run request timeout (at least 60 s, see docs/09). Checked per chunk of writes. */
   readonly deadlineMs: number;
   /** Assumed: how long finished data is kept (STORY-140; the audit age is the owner-to-confirm 12 months of docs/08 and sdlc/rules.md). Pruning is lazy and best effort. */
   readonly retention: {
@@ -23,6 +23,8 @@ export interface ServerConfig {
     readonly auditMs: number;
     /** The audit pruning pass runs at most this often per server instance. */
     readonly auditEveryMs: number;
+    /** After a pass that failed or that left more old records behind, the next may start this soon (a shorter delay than `auditEveryMs`). */
+    readonly auditRetryMs: number;
   };
   /** Assumed (ruling 6, owner to confirm): idempotency records. A key is honoured for `windowMs`; after a keyed write at most `pruneBatch` expired records of that user are deleted. */
   readonly idempotency: { readonly windowMs: number; readonly pruneBatch: number };
@@ -49,8 +51,8 @@ export const defaultServerConfig: ServerConfig = {
     },
   },
   batchSize: 400,
-  deadlineMs: 45_000,
-  retention: { invitationsMs: 30 * DAY, auditMs: 365 * DAY, auditEveryMs: 60 * MINUTE },
+  deadlineMs: 25_000,
+  retention: { invitationsMs: 30 * DAY, auditMs: 365 * DAY, auditEveryMs: 60 * MINUTE, auditRetryMs: MINUTE },
   idempotency: { windowMs: DAY, pruneBatch: 20 },
   fakeTokenTtlMs: 60 * MINUTE,
 };

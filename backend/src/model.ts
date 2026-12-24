@@ -66,6 +66,8 @@ export interface MemberDoc {
   readonly revokedAt: number | null;
   /** True from removal or leave until the anonymising pass has finished; a repeated call resumes it (N44). */
   readonly cleanupPending?: boolean;
+  /** While `cleanupPending`: the last tactic id (document id order) whose comments the anonymising pass has finished, so a repeat resumes after it instead of walking the whole team again. */
+  readonly cleanupCursor?: string;
 }
 
 /** A saved tactic. `authorUid` null = former member. Content holds layout and step actions only (N42). */
@@ -81,7 +83,7 @@ export interface TacticDoc {
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly content: TacticContent;
-  /** Comments on this tactic (STORY-140). Absent on a tactic saved before counters existed: the next comment recounts it once. Never sent to a client. */
+  /** Comments on this tactic (STORY-140). Absent on a tactic saved before counters existed: the next comment recounts it once. Stored on the tactic document, so team members who can read the tactic can read it through Rules (it is the number of comments they may read anyway); the client projection ignores it and the Admin cannot read tactics at all. Self-heals at the cap (`commentsAdd`). */
   readonly commentCount?: number;
 }
 

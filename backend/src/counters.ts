@@ -76,10 +76,35 @@ export function adjust(c: Counters, change: { readonly shared?: number; readonly
   return { v: 1, shared: Math.max(0, shared + (change.shared ?? 0)), ...next };
 }
 
-/** Without a person's own count (he left: his drafts are gone, his shared tactics are anonymous). Null when there is nothing to change. */
-export function withoutOwn(c: Counters, uid: string): Counters | null {
-  if (c[ownKey(uid)] === undefined) return null;
-  return Object.fromEntries(Object.entries(c).filter(([k]) => k !== ownKey(uid))) as unknown as Counters;
+/** A copy whose own count of `uid` is exactly `n` (the key is dropped at 0). Null when that is already the case. */
+export function withOwn(c: Counters, uid: string, n: number): Counters | null {
+  if ((c[ownKey(uid)] ?? 0) === n) return null;
+  const rest = Object.fromEntries(Object.entries(c).filter(([k]) => k !== ownKey(uid)));
+  return (n === 0 ? rest : { ...rest, [ownKey(uid)]: n }) as unknown as Counters;
+}
+
+/** The same numbers (key order does not matter). */
+export function sameCounters(a: Counters, b: Counters): boolean {
+  const ea = Object.entries(a).filter(([k]) => k !== 'v');
+  const eb = Object.entries(b).filter(([k]) => k !== 'v');
+  return ea.length === eb.length && ea.every(([k, v]) => (b as unknown as Record<string, unknown>)[k] === v);
+}
+
+/**
+ * The stored counters (or a recount when there are none) and whether they are `fresh`, i.e. just counted from the data.
+ * A deploy overlap or a rollback of the server (an older revision does not update the document) can leave stored numbers
+ * wrong; `settle` is the self-heal: a caller that is about to REFUSE (or to take the last free place) checks the stored
+ * numbers against the data once, inside the same transaction, and works with the corrected ones (`dirty`: write them back).
+ */
+export async function countersFor(tx: Transaction, teamId: string): Promise<{ readonly counters: Counters; readonly fresh: boolean }> {
+  const stored = await loadCounters(tx, teamId);
+  return stored === null ? { counters: await recount(tx, teamId), fresh: true } : { counters: stored, fresh: false };
+}
+
+export async function settle(tx: Transaction, teamId: string, got: { readonly counters: Counters; readonly fresh: boolean }, suspicious: (c: Counters) => boolean): Promise<{ readonly counters: Counters; readonly dirty: boolean }> {
+  if (got.fresh || !suspicious(got.counters)) return { counters: got.counters, dirty: false };
+  const real = await recount(tx, teamId);
+  return sameCounters(real, got.counters) ? { counters: got.counters, dirty: false } : { counters: real, dirty: true };
 }
 
 export async function writeCounters(tx: Transaction, teamId: string, c: Counters): Promise<void> {

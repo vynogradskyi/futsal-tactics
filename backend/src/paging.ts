@@ -6,6 +6,8 @@ export const PAGE_SIZE = 300;
 export interface PageOptions {
   readonly where?: QueryOptions['where'];
   readonly pageSize?: number;
+  /** Resume after this document id (exclusive). */
+  readonly startAfterId?: string;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface PageOptions {
  */
 export async function* pages(r: Reader, collection: string, opts: PageOptions = {}): AsyncGenerator<readonly QueryDoc[]> {
   const size = opts.pageSize ?? PAGE_SIZE;
-  let after: string | undefined;
+  let after: string | undefined = opts.startAfterId;
   for (;;) {
     const page = await r.query(collection, { ...(opts.where ? { where: opts.where } : {}), limit: size, ...(after !== undefined ? { startAfterId: after } : {}) });
     if (page.length === 0) return;

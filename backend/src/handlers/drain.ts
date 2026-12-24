@@ -58,9 +58,10 @@ export async function drain(
   }
 }
 
-/** Deletes plain documents in transactions of at most `size` deletes each (a blind delete needs no read; the write limit is 500 per transaction). */
-export async function deleteInBatches(store: Store, docPaths: readonly string[], size: number): Promise<void> {
+/** Deletes plain documents in transactions of at most `size` deletes each (the deadline is checked before every chunk) (a blind delete needs no read; the write limit is 500 per transaction). */
+export async function deleteInBatches(store: Store, docPaths: readonly string[], size: number, deadline: Deadline = NO_DEADLINE, what = 'delete'): Promise<void> {
   for (let i = 0; i < docPaths.length; i += size) {
+    deadline.check(what);
     const chunk = docPaths.slice(i, i + size);
     await store.runTransaction(async (tx) => {
       for (const p of chunk) await tx.delete(p);

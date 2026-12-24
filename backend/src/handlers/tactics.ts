@@ -1,7 +1,7 @@
 import { err, ok } from '@/core/ports';
 import type { Result, TacticVisibility } from '@/core/ports';
 import { can, newEntityId, normalizeTags, validateTactic, withinQuota } from '@/core/teams';
-import { adjust, ensureCounters, loadCounters, ownOf, sharedOf, writeCounters } from '../counters';
+import { adjust, countersFor, loadCounters, ownOf, settle, sharedOf, writeCounters } from '../counters';
 import type { Req, UserCtx } from '../ctx';
 import { toSummary, toTactic } from '../dto';
 import type { TacticDoc } from '../model';
@@ -61,9 +61,14 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
     // and other people's drafts are never read. A team that predates counters is recounted once, here, and the document is written
     // with the tactic. The team cap counts SHARED tactics only (other people's drafts must not show through a quota error); drafts
     // count against their author's own cap. A shared save meets the team cap; a draft does not.
-    const c = await ensureCounters(tx, teamId);
-    if (input.visibility === 'team' && !withinQuota('tacticsPerTeam', sharedOf(c))) return err('quota');
-    if (!withinQuota('tacticsPerAuthor', ownOf(c, ctx.uid))) return err('quota');
+    // Self-heal: stored numbers that would refuse (or fill the last place) are checked against the data first (a server rollback or a
+    // deploy overlap can leave them wrong); a correction is written back even when the save is then refused.
+    const shared = input.visibility === 'team';
+    const { counters: c, dirty } = await settle(tx, teamId, await countersFor(tx, teamId), (n) => (shared && !withinQuota('tacticsPerTeam', sharedOf(n) + 1)) || !withinQuota('tacticsPerAuthor', ownOf(n, ctx.uid) + 1));
+    if ((shared && !withinQuota('tacticsPerTeam', sharedOf(c))) || !withinQuota('tacticsPerAuthor', ownOf(c, ctx.uid))) {
+      if (dirty) await writeCounters(tx, teamId, c);
+      return err('quota');
+    }
     const now = ctx.clock.now();
     const doc: TacticDoc = { id, teamId, title: input.title, tags: input.tags, visibility: input.visibility, authorUid: ctx.uid, stepCount: input.content.steps.length, version: 1, createdAt: now, updatedAt: now, content: input.content, commentCount: 0 };
     await tx.set(paths.tactic(teamId, id), toDoc(doc));
@@ -95,8 +100,12 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     // Both read the counters before the first write. No counters yet: a flip to shared recounts once, a flip to private leaves it to the next recount.
     const toShared = cur!.visibility !== 'team' && input.visibility === 'team';
     const toPrivate = cur!.visibility === 'team' && input.visibility !== 'team';
-    const counters = toShared ? await ensureCounters(tx, teamId) : toPrivate ? await loadCounters(tx, teamId) : null;
-    if (toShared && !withinQuota('tacticsPerTeam', sharedOf(counters!))) return err('quota');
+    const got = toShared ? await settle(tx, teamId, await countersFor(tx, teamId), (n) => !withinQuota('tacticsPerTeam', sharedOf(n) + 1)) : null;
+    const counters = got !== null ? got.counters : toPrivate ? await loadCounters(tx, teamId) : null;
+    if (toShared && !withinQuota('tacticsPerTeam', sharedOf(counters!))) {
+      if (got!.dirty) await writeCounters(tx, teamId, counters!);
+      return err('quota');
+    }
     const doc: TacticDoc = { ...cur!, title: input.title, tags: input.tags, visibility: input.visibility, stepCount: input.content.steps.length, version: cur!.version + 1, updatedAt: ctx.clock.now(), content: input.content };
     await tx.set(paths.tactic(teamId, cur!.id), toDoc(doc));
     if (counters !== null) await writeCounters(tx, teamId, adjust(counters, { shared: toShared ? 1 : -1 }));

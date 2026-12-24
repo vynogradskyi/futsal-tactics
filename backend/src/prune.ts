@@ -34,27 +34,26 @@ export async function pruneInvites(ctx: Pick<Ctx, 'store' | 'clock' | 'config'>,
   }
 }
 
-/** When the audit pass last started, per store (one store per server instance): the throttle needs no shared state. */
-const lastAuditPass = new WeakMap<Store, number>();
-const AUDIT_ROUNDS = 5;
+/** When the next audit pass may start, per store (one store per server instance): the throttle needs no shared state. */
+const nextAuditPass = new WeakMap<Store, number>();
 
-/** Deletes audit records older than the retention, at most `AUDIT_ROUNDS` batches, and at most once per `auditEveryMs` per instance. */
+/**
+ * Deletes audit records older than the retention: ONE batch per call (the latency added to the triggering request stays one query
+ * and one transaction). The throttle is set after the attempt: a full hour after a pass that finished, a short retry delay
+ * (`auditRetryMs`) after a pass that failed or that filled a whole batch (more old records may be left). Best effort: never throws.
+ */
 export async function pruneAudit(ctx: Pick<Ctx, 'store' | 'clock' | 'config'>): Promise<number> {
   const now = ctx.clock.now();
-  const last = lastAuditPass.get(ctx.store);
-  if (last !== undefined && now - last < ctx.config.retention.auditEveryMs) return 0;
-  lastAuditPass.set(ctx.store, now);
-  let removed = 0;
+  const next = nextAuditPass.get(ctx.store);
+  if (next !== undefined && now < next) return 0;
+  const { auditEveryMs, auditRetryMs, auditMs } = ctx.config.retention;
   try {
-    for (let round = 0; round < AUDIT_ROUNDS; round++) {
-      const old = await ctx.store.query(paths.auditAll, { where: [{ field: 'at', op: '<', value: now - ctx.config.retention.auditMs }], limit: ctx.config.batchSize });
-      if (old.length === 0) break;
-      await deleteInBatches(ctx.store, old.map((d) => d.path), ctx.config.batchSize);
-      removed += old.length;
-      if (old.length < ctx.config.batchSize) break;
-    }
+    const old = await ctx.store.query(paths.auditAll, { where: [{ field: 'at', op: '<', value: now - auditMs }], limit: ctx.config.batchSize });
+    if (old.length > 0) await deleteInBatches(ctx.store, old.map((d) => d.path), ctx.config.batchSize);
+    nextAuditPass.set(ctx.store, now + (old.length < ctx.config.batchSize ? auditEveryMs : auditRetryMs));
+    return old.length;
   } catch {
-    // best effort: the next pass tries again
+    nextAuditPass.set(ctx.store, now + auditRetryMs); // best effort: the next pass tries again soon
+    return 0;
   }
-  return removed;
 }

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { paths } from '../../../backend/src/paths';
-import { addPlayer, bootstrapAdmin, buildTeam, makeApi, tacticInput } from '../../support/api';
+import { anonymiseFormerMember } from '../../../backend/src/handlers/members';
+import { RetryLater } from '../../../backend/src/handlers/drain';
+import { toDoc } from '../../../backend/src/model';
+import { assertCountersMatchData } from '../../support/counters';
+import { addPlayer, bootstrapAdmin, buildTeam, makeApi, relaxedConfig, tacticInput } from '../../support/api';
 import type { Api, StoreFactory } from '../../support/api';
 import { FlakyStore } from '../../support/flaky';
 import { T0 } from '../../support/world';
@@ -117,6 +121,105 @@ export function describeMembersApi(name: string, factory: StoreFactory): void {
         expect((await a.store.get(paths.member(teamId, sam)))!['cleanupPending']).toBe(false);
         // and once finished, a repeat is refused like any non-member
         expect(await a.call(sam, 'members.leave', { params: { teamId } })).toEqual(NOT_FOUND);
+      });
+
+      it('a pass that runs out of time does not turn a committed leave into a 503: the answer is ok, cleanupPending stays, a repeat finishes', async () => {
+        const a = await makeApi(factory, { config: { ...relaxedConfig, deadlineMs: 0 } });
+        open.push(a);
+        const { teamId, coach, sam } = await setup(a);
+        const draft = await saveAs(a, sam, teamId, 'draft', 'private');
+        const shared = await saveAs(a, sam, teamId, 'shared', 'team');
+        expect(await a.call(sam, 'members.leave', { params: { teamId } })).toEqual({ ok: true, value: {} });
+        expect(await a.call(sam, 'tactics.list', { params: { teamId } })).toEqual(NOT_FOUND); // access is cut
+        expect((await a.store.get(paths.member(teamId, sam)))!['cleanupPending']).toBe(true);
+        expect(await a.store.get(paths.tactic(teamId, draft))).not.toBeNull();
+        // the same through a removal by a team admin
+        const pat2 = await addPlayer(a, teamId, coach, 870_000_009, 'Pia');
+        expect(await a.call(coach, 'members.remove', { params: { teamId, uid: pat2 } })).toEqual({ ok: true, value: {} });
+        expect((await a.store.get(paths.member(teamId, pat2)))!['cleanupPending']).toBe(true);
+        // time enough now: the resume path finishes both
+        const ctx = { ...a.ctx(sam), config: relaxedConfig };
+        await anonymiseFormerMember(ctx, teamId, sam);
+        await anonymiseFormerMember(ctx, teamId, pat2);
+        expect(await a.store.get(paths.tactic(teamId, draft))).toBeNull();
+        expect((await a.store.get(paths.tactic(teamId, shared)))!['authorUid']).toBeNull();
+        expect((await a.store.get(paths.member(teamId, sam)))!['cleanupPending']).toBe(false);
+        expect((await a.store.get(paths.member(teamId, sam)))!['cleanupCursor']).toBeUndefined();
+        await assertCountersMatchData(a.store, teamId);
+      });
+
+      it('the comment walk resumes after a cursor: a repeat does not start from the first tactic of the team again', async () => {
+        const a = await make();
+        const { teamId, pat, sam } = await setup(a);
+        const N = 30;
+        const ids = Array.from({ length: N }, (_, i) => `tac_w${String(i).padStart(3, '0')}`);
+        for (const id of ids) {
+          await a.store.set(paths.tactic(teamId, id), toDoc({ id, teamId, title: id, tags: [], visibility: 'team', authorUid: pat, stepCount: 1, version: 1, createdAt: T0, updatedAt: T0, content: tacticInput().content }));
+          await a.store.set(paths.comment(teamId, id, `com_${id}`), { id: `com_${id}`, tacticId: id, authorUid: sam, body: 'hi', createdAt: T0 });
+        }
+        // revoke sam by hand (the state right after the revoking transaction), then run the pass with a clock that runs out half way
+        await a.store.update(paths.member(teamId, sam), { revokedAt: T0, displayName: '', cleanupPending: true });
+        let t = T0;
+        const ticking = { now: () => (t += 1) };
+        const slow = { ...a.ctx(sam), clock: ticking, config: { ...relaxedConfig, deadlineMs: 20 } };
+        await expect(anonymiseFormerMember(slow, teamId, sam)).rejects.toBeInstanceOf(RetryLater);
+        const cursor = (await a.store.get(paths.member(teamId, sam)))!['cleanupCursor'] as string;
+        expect(ids).toContain(cursor);
+        const doneBefore = ids.indexOf(cursor) + 1;
+        expect(doneBefore).toBeGreaterThan(0);
+        expect(doneBefore).toBeLessThan(N);
+        // the repeat queries the comments of the remaining tactics only
+        const seen: string[] = [];
+        const counting = new Proxy(a.store, {
+          get: (target, prop, recv) => {
+            if (prop === 'query') return (c: string, o?: unknown) => (seen.push(c), target.query(c, o as never));
+            const v = Reflect.get(target, prop, recv) as unknown;
+            return typeof v === 'function' ? (v as (...x: unknown[]) => unknown).bind(target) : v;
+          },
+        });
+        await anonymiseFormerMember({ ...a.ctx(sam), store: counting, config: relaxedConfig }, teamId, sam);
+        const walked = seen.filter((c) => /\/tactics\/tac_w\d+\/comments$/.test(c));
+        expect(new Set(walked).size).toBe(N - doneBefore); // (a tactic with comments is queried twice: until it is empty)
+        expect(walked.some((c) => c.includes(`/${cursor}/`))).toBe(false);
+        for (const id of ids) expect((await a.store.get(paths.comment(teamId, id, `com_${id}`)))!['authorUid']).toBeNull();
+        expect((await a.store.get(paths.member(teamId, sam)))!['cleanupPending']).toBe(false);
+      });
+
+      it('rejoining before the pass ends: his own count is set to what the data says, not dropped', async () => {
+        const a = await make();
+        const { teamId, coach, sam } = await setup(a);
+        await saveAs(a, sam, teamId, 'old draft', 'private');
+        await saveAs(a, sam, teamId, 'old shared', 'team');
+        // the revoking transaction of a leave committed, the pass has not run
+        await a.store.update(paths.member(teamId, sam), { revokedAt: T0, displayName: '', cleanupPending: true });
+        await a.store.update(paths.user(sam), { teamIds: [] });
+        const inner = a.store;
+        let rejoined = false;
+        const hooked = new Proxy(inner, {
+          get: (target, prop, recv) => {
+            if (prop === 'query') {
+              return async (c: string, o?: unknown) => {
+                const r = await target.query(c, o as never);
+                if (!rejoined && c.endsWith('/comments')) {
+                  rejoined = true; // sam is invited again and saves, while the old pass is still walking
+                  const inv = await a.call<{ token: string }>(coach, 'invitations.create', { params: { teamId }, body: { role: 'player' } });
+                  await a.call(sam, 'invitations.accept', { body: { token: (inv as { value: { token: string } }).value.token } });
+                  await saveAs(a, sam, teamId, 'new shared', 'team');
+                }
+                return r;
+              };
+            }
+            const v = Reflect.get(target, prop, recv) as unknown;
+            return typeof v === 'function' ? (v as (...x: unknown[]) => unknown).bind(target) : v;
+          },
+        });
+        await anonymiseFormerMember({ ...a.ctx(sam), store: hooked }, teamId, sam);
+        expect(rejoined).toBe(true);
+        const c = (await a.store.get(paths.teamCounters(teamId)))!;
+        expect(c[`own_${sam}`]).toBe(1); // the new tactic: the old key was NOT simply removed
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        // he is an active member again: the pass left his member document alone
+        expect((await a.store.get(paths.member(teamId, sam)))!['revokedAt']).toBeNull();
       });
 
       it('leave: a member leaves, a non-member is refused', async () => {

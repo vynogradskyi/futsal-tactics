@@ -2,14 +2,15 @@ import { err, ok } from '@/core/ports';
 import type { Result, TeamRole, UserId } from '@/core/ports';
 import { can, isSelfPromotion, wouldLeaveNoTeamAdmin } from '@/core/teams';
 import type { InvitationRecord, MemberFact } from '@/core/teams';
-import { loadCounters, withoutOwn, writeCounters } from '../counters';
+import { loadCounters, withOwn, writeCounters } from '../counters';
 import { writeAudit } from '../audit';
 import type { Ctx, Req, UserCtx } from '../ctx';
 import { toAudit, toMember } from '../dto';
+import { toDoc } from '../model';
 import type { MemberDoc, TeamDoc, UserDoc } from '../model';
 import { pageAll, pages } from '../paging';
 import { paths } from '../paths';
-import { deadlineOf, drain } from './drain';
+import { RetryLater, deadlineOf, drain } from './drain';
 import type { Reader, Transaction } from '../store/Store';
 import { coreActor, denyContent, denyStructure, membershipOf, readTeamFacts, teamContext } from './access';
 
@@ -59,24 +60,49 @@ export async function anonymiseFormerMember(ctx: Ctx, teamId: string, uid: UserI
       for (const d of shared) await tx.update(d.path, { authorUid: null });
     });
   });
-  // Comments sit under any tactic of the team: walk the tactics page by page, and drain the person's comments under each.
-  for await (const page of pages(store, paths.tactics(teamId))) {
-    for (const t of page) {
-      await drain(store, paths.comments(teamId, t.id), { where: [{ field: 'authorUid', op: '==', value: uid }], size, deadline, what: 'comments' }, async (mine) => {
-        await store.runTransaction(async (tx) => {
-          for (const c of mine) await tx.update(c.path, { authorUid: null });
+  // Comments sit under any tactic of the team (there is no collection-group query): walk the tactics in id order and drain the person's
+  // comments under each. The walk is resumable: the last finished tactic is kept on the member document (`cleanupCursor`), so a repeat
+  // after a deadline or a failure continues after it and never restarts from the first tactic.
+  const memberPath = paths.member(teamId, uid);
+  const start = ((await store.get(memberPath)) as MemberDoc | null)?.cleanupCursor;
+  let done = start;
+  let saved = start;
+  const saveCursor = async (): Promise<void> => {
+    if (done === undefined || done === saved) return;
+    const cursor = done;
+    await store.runTransaction(async (tx) => {
+      const m = (await tx.get(memberPath)) as MemberDoc | null;
+      if (m !== null && m.revokedAt !== null) await tx.update(memberPath, { cleanupCursor: cursor }); // not for a person who was invited again meanwhile
+    });
+    saved = cursor;
+  };
+  try {
+    for await (const page of pages(store, paths.tactics(teamId), start !== undefined ? { startAfterId: start } : {})) {
+      for (const t of page) {
+        await drain(store, paths.comments(teamId, t.id), { where: [{ field: 'authorUid', op: '==', value: uid }], size, deadline, what: 'comments' }, async (mine) => {
+          await store.runTransaction(async (tx) => {
+            for (const c of mine) await tx.update(c.path, { authorUid: null });
+          });
         });
-      });
+        done = t.id;
+      }
+      await saveCursor();
     }
+  } catch (e) {
+    await saveCursor().catch(() => undefined); // keep the progress made so far; the original failure is what the caller sees
+    throw e;
   }
-  // His drafts are gone and his shared tactics are anonymous: his own count goes (counters that do not exist yet need nothing).
+  // Finish in ONE transaction: his own count is set to what the data says now (a person who was invited again before this pass ended
+  // may already own tactics again, so the key is never just dropped; counters that do not exist yet need nothing), and the member
+  // document loses its pending flag and cursor.
   await store.runTransaction(async (tx) => {
+    const m = (await tx.get(memberPath)) as MemberDoc | null;
     const counters = await loadCounters(tx, teamId);
-    const without = counters === null ? null : withoutOwn(counters, uid);
-    if (without !== null) await writeCounters(tx, teamId, without);
+    const mine = counters === null ? 0 : (await pageAll(tx, paths.tactics(teamId), { where: [{ field: 'authorUid', op: '==', value: uid }] })).length;
+    const fixed = counters === null ? null : withOwn(counters, uid, mine);
+    if (fixed !== null) await writeCounters(tx, teamId, fixed);
+    if (m !== null && m.revokedAt !== null) await tx.set(memberPath, toDoc({ ...m, cleanupPending: false, cleanupCursor: undefined }));
   });
-  const m = (await store.get(paths.member(teamId, uid))) as MemberDoc | null;
-  if (m !== null && m.revokedAt !== null) await store.update(paths.member(teamId, uid), { cleanupPending: false });
 }
 
 type Outcome = { readonly kind: 'revoked' } | { readonly kind: 'resume' } | { readonly kind: 'refused'; readonly result: Result<never> };
@@ -102,7 +128,13 @@ async function removeOrLeave(ctx: UserCtx, teamId: string, targetUid: UserId, op
     return { kind: 'revoked' };
   });
   if (outcome.kind === 'refused') return outcome.result;
-  await anonymiseFormerMember(ctx, teamId, targetUid);
+  // The revocation is committed: a pass that runs out of time is not a failure of the leave or the removal. The answer is ok and
+  // `cleanupPending` stays true; a repeat of the call (the resume path above) continues after the saved cursor.
+  try {
+    await anonymiseFormerMember(ctx, teamId, targetUid);
+  } catch (e) {
+    if (!(e instanceof RetryLater)) throw e;
+  }
   return ok({});
 }
 

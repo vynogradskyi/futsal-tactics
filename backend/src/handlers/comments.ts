@@ -34,8 +34,21 @@ export async function commentsAdd(ctx: UserCtx, req: Req): Promise<Result<unknow
     const t = await readTacticDoc(tx, teamId, tacticId);
     if (!can(coreActor(ctx.actor), 'comment.create', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
     // The count lives on the tactic (STORY-140). A tactic saved before counters existed is recounted once, here (paged, keys only matter).
-    const count = typeof t!.commentCount === 'number' ? t!.commentCount : (await pageAll(tx, paths.comments(teamId, tacticId))).length;
-    if (!withinQuota('commentsPerTactic', count)) return err('quota');
+    // Self-heal: a stored count that would refuse (a delete of the tactic that stopped half way leaves the count above the real number)
+    // or fill the last place is checked against the comments themselves; a correction is written even when the add is then refused.
+    let count = typeof t!.commentCount === 'number' ? t!.commentCount : (await pageAll(tx, paths.comments(teamId, tacticId))).length;
+    let corrected = typeof t!.commentCount !== 'number';
+    if (!corrected && !withinQuota('commentsPerTactic', count + 1)) {
+      const real = (await pageAll(tx, paths.comments(teamId, tacticId))).length;
+      if (real !== count) {
+        count = real;
+        corrected = true;
+      }
+    }
+    if (!withinQuota('commentsPerTactic', count)) {
+      if (corrected) await tx.update(paths.tactic(teamId, tacticId), { commentCount: count });
+      return err('quota');
+    }
     const doc: CommentDoc = { id, tacticId, authorUid: ctx.uid, body: v.value, createdAt: ctx.clock.now() };
     await tx.set(paths.comment(teamId, tacticId, id), toDoc(doc));
     await tx.update(paths.tactic(teamId, tacticId), { commentCount: count + 1 });

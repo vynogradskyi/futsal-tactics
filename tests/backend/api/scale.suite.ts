@@ -3,7 +3,7 @@ import type { Clock } from '@/core/ports';
 import { teamsConfig } from '@/core/teams/config';
 import { defaultServerConfig } from '../../../backend/src/config';
 import { deleteTeamCascade } from '../../../backend/src/handlers/cascade';
-import { RetryLater, drain } from '../../../backend/src/handlers/drain';
+import { RetryLater, deleteInBatches, drain } from '../../../backend/src/handlers/drain';
 import { toDoc } from '../../../backend/src/model';
 import { pageAll } from '../../../backend/src/paging';
 import { paths } from '../../../backend/src/paths';
@@ -266,6 +266,136 @@ export function describeScaleApi(name: string, factory: StoreFactory): void {
 
     // ---------------------------------------------------------------- paging of whole-collection reads
 
+    // ---------------------------------------------------------------- self-heal (review of STORY-140)
+
+    describe('self-heal of counters', () => {
+      const teamCap = teamsConfig.maxTacticsPerTeam;
+      const half = teamCap / 2;
+      /** 200 shared tactics of two filler authors (100 each, the author cap), counters absent. */
+      async function fullTeam(a: Api, teamId: string): Promise<void> {
+        await seed(a, [
+          ...Array.from({ length: half }, (_, i) => tacticDoc(teamId, `tac_f1_${i}`, 'u_fill1', 'team')),
+          ...Array.from({ length: half }, (_, i) => tacticDoc(teamId, `tac_f2_${i}`, 'u_fill2', 'team')),
+        ]);
+        await forgetCounters(a.store, teamId);
+      }
+      const writeCountersDoc = (a: Api, teamId: string, c: Record<string, number>): Promise<void> => a.store.set(paths.teamCounters(teamId), { v: 1, ...c });
+
+      it('comments: a count left too high by an interrupted tactic delete heals at the cap, and adds work again', async () => {
+        const a = await make();
+        const { teamId, pat, sam } = await setup(a);
+        const cap = teamsConfig.maxCommentsPerTactic;
+        const t = await save(a, pat, teamId, 'Busy');
+        await seed(a, Array.from({ length: cap }, (_, i) => [paths.comment(teamId, t.id, `com_h${i}`), { id: `com_h${i}`, tacticId: t.id, authorUid: pat, body: 'x', createdAt: T0 + i }] as [string, DocData]));
+        await a.store.update(paths.tactic(teamId, t.id), { commentCount: cap });
+        // the interrupted delete of the tactic: its comments are gone, the tactic and its count are not
+        await a.store.recursiveDelete(paths.comments(teamId, t.id));
+        expect((await a.store.get(paths.tactic(teamId, t.id)))!['commentCount']).toBe(cap);
+        const add = (body: string) => a.call<{ id: string }>(sam, 'comments.add', { params: { teamId, tacticId: t.id }, body: { body } });
+        expect((await add('first after')).ok).toBe(true);
+        expect((await a.store.get(paths.tactic(teamId, t.id)))!['commentCount']).toBe(1);
+        // too high but only partly (50 left of a stored 200)
+        await a.store.recursiveDelete(paths.comments(teamId, t.id));
+        await seed(a, Array.from({ length: 50 }, (_, i) => [paths.comment(teamId, t.id, `com_p${i}`), { id: `com_p${i}`, tacticId: t.id, authorUid: pat, body: 'x', createdAt: T0 + i }] as [string, DocData]));
+        await a.store.update(paths.tactic(teamId, t.id), { commentCount: cap });
+        expect((await add('second after')).ok).toBe(true);
+        await assertCountersMatchData(a.store, teamId);
+        expect((await a.store.get(paths.tactic(teamId, t.id)))!['commentCount']).toBe(51);
+        // a count that is right and at the cap still refuses, and writes nothing
+        await seed(a, Array.from({ length: cap - 51 }, (_, i) => [paths.comment(teamId, t.id, `com_q${i}`), { id: `com_q${i}`, tacticId: t.id, authorUid: pat, body: 'x', createdAt: T0 + i }] as [string, DocData]));
+        await a.store.update(paths.tactic(teamId, t.id), { commentCount: cap });
+        expect(await add('over')).toEqual({ ok: false, error: { code: 'quota' } });
+        await assertCountersMatchData(a.store, teamId);
+      });
+
+      it('comments: two adds race for the last place (199 of 200): exactly one fits, the count matches', async () => {
+        const a = await make();
+        const { teamId, pat, sam } = await setup(a);
+        const cap = teamsConfig.maxCommentsPerTactic;
+        const t = await save(a, pat, teamId, 'Busy');
+        await seed(a, Array.from({ length: cap - 1 }, (_, i) => [paths.comment(teamId, t.id, `com_r${i}`), { id: `com_r${i}`, tacticId: t.id, authorUid: pat, body: 'x', createdAt: T0 + i }] as [string, DocData]));
+        await a.store.update(paths.tactic(teamId, t.id), { commentCount: cap - 1 });
+        const results = await Promise.allSettled([pat, sam].map((who, i) => a.call(who, 'comments.add', { params: { teamId, tacticId: t.id }, body: { body: `race ${i}` } })));
+        const verdicts = results.map((r) => (r.status === 'fulfilled' ? (r.value.ok ? 'ok' : r.value.error.code) : 'threw'));
+        expect(verdicts.sort()).toEqual(['ok', 'quota']);
+        expect((await a.store.query(paths.comments(teamId, t.id))).length).toBe(cap);
+        await assertCountersMatchData(a.store, teamId);
+      });
+
+      it('save: counters too high (a rollback or an overlap) heal when a save would be refused, and the save goes through', async () => {
+        const a = await make();
+        const { teamId, pat } = await setup(a);
+        await save(a, pat, teamId, 'first');
+        // stored: the team is full and pat is full; data: one tactic
+        await writeCountersDoc(a, teamId, { shared: teamCap, [`own_${pat}`]: teamsConfig.maxTacticsPerAuthor });
+        expect((await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('after', 'team') })).ok).toBe(true);
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        expect(await a.store.get(paths.teamCounters(teamId))).toEqual({ v: 1, shared: 2, [`own_${pat}`]: 2 });
+        // a draft: only the author's own count was too high
+        await writeCountersDoc(a, teamId, { shared: 2, [`own_${pat}`]: teamsConfig.maxTacticsPerAuthor });
+        expect((await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('draft', 'private') })).ok).toBe(true);
+        await assertCountersMatchData(a.store, teamId, { present: true });
+      });
+
+      it('save: counters too high while the team really is full: the save is refused AND the corrected numbers are stored', async () => {
+        const a = await make();
+        const { teamId, pat } = await setup(a);
+        await fullTeam(a, teamId);
+        await writeCountersDoc(a, teamId, { shared: teamCap + 7, own_u_fill1: half + 7, own_u_fill2: half });
+        expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('over', 'team') })).toEqual({ ok: false, error: { code: 'quota' } });
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        // a draft still fits (drafts do not meet the team cap)
+        expect((await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('draft', 'private') })).ok).toBe(true);
+        await assertCountersMatchData(a.store, teamId, { present: true });
+      });
+
+      it('save: counters too low while the team is full: the last place is checked against the data, refused, and the numbers are corrected', async () => {
+        const a = await make();
+        const { teamId, pat } = await setup(a);
+        await fullTeam(a, teamId);
+        await writeCountersDoc(a, teamId, { shared: teamCap - 1, own_u_fill1: half - 1, own_u_fill2: half });
+        expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('over', 'team') })).toEqual({ ok: false, error: { code: 'quota' } });
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        expect((await a.store.get(paths.teamCounters(teamId)))!['shared']).toBe(teamCap);
+        expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('over again', 'team') })).toEqual({ ok: false, error: { code: 'quota' } });
+        // the author cap heals the same way: pat has 100 drafts, the stored number says 98
+        await seed(a, Array.from({ length: teamsConfig.maxTacticsPerAuthor }, (_, i) => tacticDoc(teamId, `tac_pat${i}`, pat, 'private')));
+        await writeCountersDoc(a, teamId, { shared: teamCap, own_u_fill1: half, own_u_fill2: half, [`own_${pat}`]: teamsConfig.maxTacticsPerAuthor - 1 });
+        expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('draft over', 'private') })).toEqual({ ok: false, error: { code: 'quota' } });
+        await assertCountersMatchData(a.store, teamId, { present: true });
+      });
+
+      it('update: a draft shared into a full team heals the counters too (too high lets it in, too low refuses it)', async () => {
+        const a = await make();
+        const { teamId, pat } = await setup(a);
+        const draft = await save(a, pat, teamId, 'draft', 'private');
+        await writeCountersDoc(a, teamId, { shared: teamCap, [`own_${pat}`]: 1 }); // too high: the team has no shared tactic
+        expect((await a.call(pat, 'tactics.update', { params: { teamId, tacticId: draft.id }, body: { input: tacticInput('draft', 'team'), expectedVersion: 1 } })).ok).toBe(true);
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        // too low: the team is full, the stored number says one below
+        const b = await make();
+        const t2 = await setup(b);
+        const d2 = await save(b, t2.pat, t2.teamId, 'draft', 'private');
+        await fullTeam(b, t2.teamId);
+        await writeCountersDoc(b, t2.teamId, { shared: teamCap - 1, own_u_fill1: half, own_u_fill2: half, [`own_${t2.pat}`]: 1 });
+        expect(await b.call(t2.pat, 'tactics.update', { params: { teamId: t2.teamId, tacticId: d2.id }, body: { input: tacticInput('draft', 'team'), expectedVersion: 1 } })).toEqual({ ok: false, error: { code: 'quota' } });
+        await assertCountersMatchData(b.store, t2.teamId, { present: true });
+      });
+
+      it('two first saves on a legacy team race: both recount inside their transactions, both fit, the counters match the data', async () => {
+        const a = await make();
+        const { teamId, pat, sam } = await setup(a);
+        await seed(a, [...Array.from({ length: 60 }, (_, i) => tacticDoc(teamId, `tac_l1_${i}`, 'u_fill1', 'team')), ...Array.from({ length: 30 }, (_, i) => tacticDoc(teamId, `tac_l2_${i}`, pat, 'private'))]);
+        await forgetCounters(a.store, teamId);
+        const results = await Promise.allSettled([pat, sam].map((who, i) => a.call(who, 'tactics.save', { params: { teamId }, body: tacticInput(`first ${i}`, 'team') })));
+        const verdicts = results.map((r) => (r.status === 'fulfilled' ? (r.value.ok ? 'ok' : r.value.error.code) : 'threw'));
+        expect(verdicts).toEqual(['ok', 'ok']);
+        expect((await a.store.query(paths.tactics(teamId))).length).toBe(92);
+        await assertCountersMatchData(a.store, teamId, { present: true });
+        expect(await a.store.get(paths.teamCounters(teamId))).toMatchObject({ v: 1, shared: 62, [`own_${pat}`]: 31, [`own_${sam}`]: 1 });
+      });
+    });
+
     describe('paged reads', () => {
       it('pageAll reads in id order across pages, inside and outside a transaction; drain refuses a handler that makes no progress', async () => {
         const a = await make();
@@ -417,6 +547,58 @@ export function describeScaleApi(name: string, factory: StoreFactory): void {
         a.clock.set(a.clock.now() + 61 * 60_000);
         await a.call(coach, 'members.list', { params: { teamId } });
         expect(await ids()).not.toContain('aud_t_old4');
+      });
+    });
+
+    describe('pruning, latency (review of STORY-140)', () => {
+      it('the audit pass handles ONE batch per call; a full batch (more left) or a failure allows a retry after a minute, a finished pass an hour', async () => {
+        const a = await make();
+        const { teamId, coach } = await setup(a);
+        const batch = defaultServerConfig.batchSize;
+        a.clock.set(T0 + 2 * 3_600_000);
+        await seed(a, Array.from({ length: batch + 50 }, (_, i) => [paths.audit(`aud_o${i}`), { op: 'invite', teamId, byUid: coach, at: a.clock.now() - 400 * DAY }] as [string, DocData]));
+        const left = async (): Promise<number> => (await a.store.query(paths.auditAll)).filter((d) => d.id.startsWith('aud_o')).length;
+        await a.call(coach, 'members.list', { params: { teamId } });
+        expect(await left()).toBe(50); // one batch of 400, not five
+        await a.call(coach, 'members.list', { params: { teamId } });
+        expect(await left()).toBe(50); // inside the retry delay: no pass
+        a.clock.set(a.clock.now() + 61_000);
+        await a.call(coach, 'members.list', { params: { teamId } });
+        expect(await left()).toBe(0); // the retry delay, not an hour
+        // that pass was short of a full batch: now the hour applies
+        await seed(a, [[paths.audit('aud_o_late'), { op: 'invite', teamId, byUid: coach, at: a.clock.now() - 400 * DAY }]]);
+        a.clock.set(a.clock.now() + 5 * 60_000);
+        await a.call(coach, 'members.list', { params: { teamId } });
+        expect(await left()).toBe(1);
+      });
+
+      it('the throttle is not consumed by a failed attempt: the next call after the retry delay prunes', async () => {
+        let flaky: FlakyStore | undefined;
+        const a = await make(async () => {
+          const h = await factory();
+          flaky = new FlakyStore(h.store);
+          return { store: flaky, cleanup: h.cleanup };
+        });
+        const { teamId, coach } = await setup(a);
+        a.clock.set(T0 + 2 * 3_600_000);
+        await seed(a, [[paths.audit('aud_o_f'), { op: 'invite', teamId, byUid: coach, at: a.clock.now() - 400 * DAY }]]);
+        flaky!.failOn('runTransaction', 1);
+        expect((await a.call(coach, 'members.list', { params: { teamId } })).ok).toBe(true);
+        flaky!.heal();
+        expect(await a.store.get(paths.audit('aud_o_f'))).not.toBeNull();
+        a.clock.set(a.clock.now() + 61_000);
+        await a.call(coach, 'members.list', { params: { teamId } });
+        expect(await a.store.get(paths.audit('aud_o_f'))).toBeNull();
+      });
+
+      it('deleteInBatches checks the deadline before every chunk', async () => {
+        const a = await make();
+        const docs = Array.from({ length: 25 }, (_, i) => `apps/futsal/zz/doc${i}`);
+        await seed(a, docs.map((p) => [p, { x: 1 }] as [string, DocData]));
+        let checks = 0;
+        const deadline = { check: (what: string) => void (++checks > 2 && (() => { throw new RetryLater(what); })()) };
+        await expect(deleteInBatches(a.store, docs, 10, deadline, 'zz')).rejects.toBeInstanceOf(RetryLater);
+        expect((await a.store.query('apps/futsal/zz')).length).toBe(5); // two chunks of ten went, the third was not started
       });
     });
 

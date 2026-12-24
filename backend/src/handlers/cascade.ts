@@ -43,8 +43,8 @@ export async function deleteTeamCascade(ctx: Ctx, teamId: TeamId, byUid: UserId)
   // 2. invitations and the token index (the index entry of an unused invitation would otherwise outlive the team)
   await drain(store, paths.invites(teamId), { size: half, deadline, what: 'invitations' }, async (batch) => {
     const index = batch.map((d) => (d.data as unknown as InviteDoc).tokenHash).filter((h): h is string => typeof h === 'string').map((h) => paths.inviteIndex(h));
-    await deleteInBatches(store, index, size);
-    await deleteInBatches(store, batch.map((d) => d.path), size);
+    await deleteInBatches(store, index, size, deadline, 'invitations');
+    await deleteInBatches(store, batch.map((d) => d.path), size, deadline, 'invitations');
   });
 
   // 3. tactics, each with its comments (comments first, so a tactic is never removed while its comments could still be found through it)
@@ -53,7 +53,7 @@ export async function deleteTeamCascade(ctx: Ctx, teamId: TeamId, byUid: UserId)
       deadline.check('tactics');
       await Promise.all(batch.slice(i, i + PARALLEL).map((d) => store.recursiveDelete(paths.comments(teamId, d.id))));
     }
-    await deleteInBatches(store, batch.map((d) => d.path), size);
+    await deleteInBatches(store, batch.map((d) => d.path), size, deadline, 'tactics');
   });
 
   // 4. members: the mirror of each member and his member document go in one transaction (two writes each), so a half-done batch resumes cleanly
@@ -69,7 +69,7 @@ export async function deleteTeamCascade(ctx: Ctx, teamId: TeamId, byUid: UserId)
 
   // 5. earlier audit records of this team (opaque ids only, but they are team data)
   await drain(store, paths.auditAll, { where: [{ field: 'teamId', op: '==', value: teamId }], size, deadline, what: 'audit' }, async (batch) => {
-    await deleteInBatches(store, batch.map((d) => d.path), size);
+    await deleteInBatches(store, batch.map((d) => d.path), size, deadline, 'audit');
   });
 
   // 5b. the team's bookkeeping (counters, `meta`)
