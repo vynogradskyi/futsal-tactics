@@ -62,7 +62,11 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
         { ...base, title: '' },
         { ...base, title: 'x'.repeat(61) },
         { ...base, visibility: 'public' },
-        { ...base, tags: Array.from({ length: 9 }, (_, i) => `t${i}`) },
+        { ...base, tags: Array.from({ length: 6 }, (_, i) => `t${i}`) },
+        { ...base, tags: ['x'.repeat(21)] },
+        { ...base, tags: ['bad#tag'] },
+        { ...base, tags: [''] },
+        { ...base, tags: ['  '] },
         { ...base, content: { ...base.content, initial: { 's1-1': { x: 99999, y: 0 }, ball: { x: 0, y: 0 } } } },
         { ...base, title: 'Zero\u200Bwidth' },
         { ...base, title: 'Rtl\u202Etitle' },
@@ -71,6 +75,33 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
       ];
       for (const [i, body] of bad.entries()) expect(await a.call(pat, 'tactics.save', { params: { teamId }, body }), `case ${i}`).toEqual(INVALID);
       expect((await a.store.query(paths.tactics(teamId))).length).toBe(0);
+    });
+
+    it('STORY-062 tags: NFC, trimmed, collapsed, lower-cased, deduplicated, at most 5 of 1 to 20 code points; an invalid tag refuses the save and stores nothing; update checks them the same way', async () => {
+      const a = await make();
+      const { teamId, pat } = await setup(a);
+      const t = await save(a, pat, teamId, 'Tags', 'team', ['  Set   Piece ', 'CAF\u00c9', 'Cafe\u0301', 'Кутовий/3-2_a', 'x'.repeat(20)]);
+      expect(t.tags).toEqual(['set piece', 'café', 'кутовий/3-2_a', 'x'.repeat(20)]);
+      for (const tags of [['1', '2', '3', '4', '5', '6'], ['x'.repeat(21)], ['bad#'], [''], ['  '], ['a.b'], ['tab\there'], ['\u{1F600}'], ['fine', 'zero\u200Bwidth']]) {
+        expect(await a.call(pat, 'tactics.save', { params: { teamId }, body: tacticInput('Bad tags', 'team', tags) }), JSON.stringify(tags)).toEqual(INVALID);
+      }
+      expect((await a.store.query(paths.tactics(teamId))).length).toBe(1);
+      const upd = (tags: string[], expectedVersion: number) => a.call<T>(pat, 'tactics.update', { params: { teamId, tacticId: t.id }, body: { input: tacticInput('Tags', 'team', tags), expectedVersion } });
+      expect(await upd(['Corner', 'corner', ' Press '], 1)).toMatchObject({ ok: true, value: { tags: ['corner', 'press'], version: 2 } });
+      expect(await upd(['bad#'], 2)).toEqual(INVALID);
+      expect(await upd([], 2)).toMatchObject({ ok: true, value: { tags: [], version: 3 } });
+    });
+
+    it('STORY-062 tags: a tactic stored under older, looser rules keeps its tags when they are sent back unchanged, and is checked strictly once they change', async () => {
+      const a = await make();
+      const { teamId, pat } = await setup(a);
+      const t = await save(a, pat, teamId, 'Old', 'team');
+      const upd = (tags: string[], title: string, expectedVersion: number) => a.call<T>(pat, 'tactics.update', { params: { teamId, tacticId: t.id }, body: { input: tacticInput(title, 'team', tags), expectedVersion } });
+      // older rules allowed 8 tags of 24 characters of any kind; the contract now bounds the request at 5 tags, so the list kept as it is stays within that
+      await a.store.update(paths.tactic(teamId, t.id), { tags: ['Old Tag!', 'x'.repeat(24)] });
+      expect(await upd(['Old Tag!', 'x'.repeat(24)], 'Renamed', 1)).toMatchObject({ ok: true, value: { title: 'Renamed', tags: ['Old Tag!', 'x'.repeat(24)], version: 2 } });
+      expect(await upd(['Old Tag!'], 'Renamed', 2)).toEqual(INVALID); // changed: strict
+      expect(await upd(['old tag'], 'Renamed', 2)).toMatchObject({ ok: true, value: { tags: ['old tag'] } });
     });
 
     it('draft privacy: a draft is the author\'s alone, also against team admins, the Admin and other teams (N7)', async () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { config } from '@/core/config';
 import { teamsConfig } from '@/core/teams/config';
-import { USER_ID_RE, cleanLine, newEntityId, newUserId, normalizeTags, randomChars, validateComment, validateInvitationLabel, validateTactic, validateTacticContent, validateTeamName } from '@/core/teams';
+import { USER_ID_RE, cleanLine, newEntityId, newUserId, normalizeTags, parseTag, randomChars, validateComment, validateInvitationLabel, validateTactic, validateTacticContent, validateTags, validateTeamName } from '@/core/teams';
 import * as s from '@/contract/schemas';
 import * as f from '@/contract/fixtures';
 import { seededRand } from '../../support/rand';
@@ -151,5 +151,47 @@ describe('opaque ids', () => {
   });
   it('entity ids carry a prefix', () => {
     expect(newEntityId('team', seededRand(1))).toMatch(/^team_[a-z0-9]{20}$/);
+  });
+});
+
+describe('tags (PM ruling 5, STORY-062)', () => {
+  const ok = (v: unknown, keep?: readonly string[]) => validateTags(v, keep);
+  it('a tag is NFC, trimmed, collapsed and lower-cased; 1 to 20 code points of letters, digits, space, - _ /', () => {
+    expect(parseTag('  Set   Piece ')).toBe('set piece');
+    expect(parseTag('CORNER')).toBe('corner');
+    expect(parseTag('Caf\u0065\u0301')).toBe('caf\u00e9'); // decomposed input becomes NFC
+    expect(parseTag('Угловой')).toBe('угловой');
+    expect(parseTag('Кутовий/3-2_a')).toBe('кутовий/3-2_a');
+    expect(parseTag('x'.repeat(20))).toBe('x'.repeat(20));
+    expect(parseTag('x'.repeat(21))).toBeNull();
+    expect(parseTag('\u{1F600}'.repeat(2))).toBeNull(); // symbols are not letters
+    expect(parseTag('a'.repeat(19) + '\u{10400}')).not.toBeNull(); // 20 code points (40 UTF-16 units) still fit
+    for (const bad of ['', '   ', 'a#b', 'a.b', 'a,b', 'a\tb', 'a\nb', 'a\u200Bb', 'a\u202Eb', 'a\uD800', '<b>', 'a:b', 'a@b', 5, null, undefined]) expect(parseTag(bad), String(bad)).toBeNull();
+  });
+  it('NBSP and other white space between words is one space', () => {
+    expect(parseTag('set\u00A0\u00A0piece')).toBe('set piece');
+  });
+  it('at most 5 tags; duplicates are dropped silently (after normalising, first one wins); one invalid tag refuses the whole list', () => {
+    expect(ok([])).toEqual({ ok: true, value: [] });
+    expect(ok(['b', 'A', 'a', 'B ', 'c'])).toEqual({ ok: true, value: ['b', 'a', 'c'] });
+    expect(ok(['1', '2', '3', '4', '5'])).toMatchObject({ ok: true });
+    expect(ok(['1', '2', '3', '4', '5', '6']).ok).toBe(false);
+    expect(ok(['good', 'bad!']).ok).toBe(false);
+    expect(ok(['good', '']).ok).toBe(false);
+    expect(ok('corner').ok).toBe(false);
+    expect(ok(undefined).ok).toBe(false);
+  });
+  it('the stored tags, sent back unchanged, are accepted as they are (an older, looser tactic stays editable); a changed list is checked strictly', () => {
+    const legacy = ['Old Tag!', 'x'.repeat(24), 'a', 'b', 'c', 'd', 'e', 'f'];
+    expect(ok(legacy, legacy)).toEqual({ ok: true, value: legacy });
+    expect(ok(legacy.slice(1), legacy).ok).toBe(false); // changed: strict
+    expect(ok(['new'], legacy)).toEqual({ ok: true, value: ['new'] });
+    expect(ok(['Old Tag!'], ['Old Tag!'])).toEqual({ ok: true, value: ['Old Tag!'] });
+  });
+  it('validateTactic uses the same rules, with and without the stored tags', () => {
+    const base = { title: 'T', visibility: 'private', content: structuredClone(f.tacticContent) };
+    expect(validateTactic({ ...base, tags: ['  Corner ', 'corner'] })).toMatchObject({ ok: true, value: { tags: ['corner'] } });
+    expect(validateTactic({ ...base, tags: ['x!'] }).ok).toBe(false);
+    expect(validateTactic({ ...base, tags: ['x!'] }, { keepTags: ['x!'] })).toMatchObject({ ok: true, value: { tags: ['x!'] } });
   });
 });

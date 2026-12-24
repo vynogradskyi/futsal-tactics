@@ -10,6 +10,7 @@ import { NoAccessAdmin } from '../screens/NoAccessAdmin';
 import { authorName, fmtDate } from './format';
 import { usePrefs } from './prefs';
 import { Thumb } from './Thumb';
+import { TagChips } from '../ui/TagChips';
 import { VisibilityPill } from '../ui/VisibilityPill';
 
 type Scope = 'mine' | 'team';
@@ -59,16 +60,25 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
   const people = useWatch<readonly Member[]>(`members:${teamId}`, (d, e) => teams.watchMembers(teamId, d, e));
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
 
-  const rows = useMemo(() => {
+  // The tactics this person may see in this view (scope and status); the tag choices come from THESE only (never from a tactic the person cannot see).
+  const visible = useMemo(() => {
     const all = (list.data ?? []).filter((t) => (scope === 'team' ? t.visibility === 'team' : t.authorUid === session.uid));
-    const q = query.trim().toLowerCase();
     return [...all]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .filter((t) => scope === 'team' || filter === 'all' || (filter === 'draft' ? t.visibility === 'private' : t.visibility === 'team'))
+      .filter((t) => scope === 'team' || filter === 'all' || (filter === 'draft' ? t.visibility === 'private' : t.visibility === 'team'));
+  }, [list.data, scope, session.uid, filter]);
+  const tagChoices = useMemo(() => [...new Set(visible.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b)), [visible]);
+  // A chosen tag that no visible tactic carries any more (the status filter changed, a tactic was edited) filters nothing.
+  const activeTag = tag !== null && tagChoices.includes(tag) ? tag : null;
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return visible
+      .filter((t) => activeTag === null || t.tags.includes(activeTag))
       .filter((t) => q === '' || t.title.toLowerCase().includes(q) || t.tags.some((g) => g.includes(q)));
-  }, [list.data, scope, session.uid, filter, query]);
+  }, [visible, query, activeTag]);
   const none = (list.data ?? []).filter((t) => (scope === 'team' ? true : t.authorUid === session.uid)).length === 0;
 
   return (
@@ -109,6 +119,18 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
               </div>
             ) : null}
           </div>
+          {tagChoices.length > 0 ? (
+            <div className="p2-tagfilter" role="group" aria-label={tp('lib.tags.label')} data-testid="tag-filter">
+              <div className="p2-segment">
+                {tagChoices.map((g) => (
+                  <button key={g} type="button" className="btn" aria-pressed={activeTag === g} onClick={() => (setTag(activeTag === g ? null : g), setShown(PAGE))} data-testid="tag-filter-option">
+                    {g}
+                  </button>
+                ))}
+              </div>
+              <small className="p2-sub">{tp('lib.tags.hint')}</small>
+            </div>
+          ) : null}
           <p role="status" className="p2-sub" data-testid="library-count">{tp('lib.count', { count: rows.length })}</p>
           {rows.length === 0 ? (
             <p data-testid="library-nomatch">{tp('lib.empty.filter')}</p>
@@ -146,6 +168,7 @@ function Card({ summary, scope, theme, members }: {
         {` · ${tp(summary.preview.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}`}
       </span>
       {scope === 'team' ? <span className="p2-sub" data-testid="tile-author">{tp('lib.card.by', { name: authorName(summary.authorUid, members) })}</span> : null}
+      <TagChips tags={summary.tags} limit={2} testId="tile-tags" />
       <span className="p2-sub">{tp('lib.card.updated', { date: fmtDate(summary.updatedAt) })}</span>
     </Link>
   );

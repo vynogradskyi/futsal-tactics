@@ -1,6 +1,6 @@
 import { err, ok } from '@/core/ports';
 import type { Result, TacticVisibility } from '@/core/ports';
-import { can, newEntityId, normalizeTags, validateTactic, withinQuota } from '@/core/teams';
+import { can, newEntityId, normalizeTags, validateTactic, validateTags, withinQuota } from '@/core/teams';
 import { adjust, countersFor, loadCounters, ownOf, settle, sharedOf, writeCounters } from '../counters';
 import type { Req, UserCtx } from '../ctx';
 import { toSummary, toTactic } from '../dto';
@@ -85,9 +85,11 @@ export async function tacticsSave(ctx: UserCtx, req: Req): Promise<Result<unknow
 export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
   const teamId = req.params['teamId']!;
   const body = req.body as { input: unknown; expectedVersion: number };
-  const v = validateTactic(body.input);
+  // The tags are checked against the STORED list (a tactic saved under older rules keeps its tags when they are sent back unchanged), so
+  // here every other part is validated with the tags taken as given, and the tags are validated strictly inside the transaction.
+  const rawTags = (body.input as { tags?: unknown } | null)?.tags;
+  const v = validateTactic(body.input, { keepTags: Array.isArray(rawTags) ? (rawTags as readonly string[]) : [] });
   if (!v.ok || !plainContent(v.value)) return err('invalid');
-  const input = v.value;
   return ctx.store.runTransaction(async (tx) => {
     const f = await readTeamFacts(tx, teamId, ctx.uid);
     if (isFormerMember(f) && f.team!.status === 'active') return err('revoked');
@@ -96,6 +98,10 @@ export async function tacticsUpdate(ctx: UserCtx, req: Req): Promise<Result<unkn
     if (!can(coreActor(ctx.actor), 'tactic.read', rc)) return err('not_found');
     if (!can(coreActor(ctx.actor), 'tactic.update', rc)) return denyContent(f, true);
     if (cur!.version !== body.expectedVersion) return err('invalid');
+    const tagged = validateTags(rawTags, cur!.tags);
+    if (!tagged.ok) return err('invalid');
+    const input = { ...v.value, tags: tagged.value };
+    if (!plainContent(input)) return err('invalid');
     // A draft shared with the team now meets the team cap (shared tactics only, as in save); a shared one made private frees a place.
     // Both read the counters before the first write. No counters yet: a flip to shared recounts once, a flip to private leaves it to the next recount.
     const toShared = cur!.visibility !== 'team' && input.visibility === 'team';

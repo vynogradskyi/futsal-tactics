@@ -30,6 +30,8 @@ import { NotFound } from '../screens/pages';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { PageFrame } from '../ui/PageFrame';
+import { TagChips } from '../ui/TagChips';
+import { TagEditor } from '../ui/TagEditor';
 import { VisibilityPill } from '../ui/VisibilityPill';
 import { CommentsSection } from './Comments';
 import { authorName, fmtDate } from './format';
@@ -187,6 +189,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
         <span data-testid="tactic-author">{tp('tactic.meta.by', { name: author })}</span> · {tp('tactic.meta.updated', { date: fmtDate(tactic.updatedAt) })} ·{' '}
         {tp('lib.card.steps', { count: tactic.stepCount })} · {tp(content.courtType === 'half' ? 'lib.card.court.half' : 'lib.card.court.full')}
       </p>
+      <TagChips tags={tactic.tags} label={tp('tactic.tags')} testId="tactic-tags" />
       {former ? <p className="note" data-testid="tactic-former">{tp('tactic.former')}</p> : null}
 
       <div className="p2-stage" ref={areaRef} data-theme={theme} style={{ ...themeCssVars(THEMES[theme]), '--area-pad': `${areaPad}px` } as React.CSSProperties} role="region" aria-label={tp('tactic.stage')} data-testid="tactic-stage">
@@ -298,6 +301,9 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   const ids = { title: useId(), name: useId(), vis: useId() };
   const [name, setName] = useState(tactic.title);
   const [visibility, setVisibility] = useState(tactic.visibility);
+  const [tags, setTags] = useState<readonly string[]>(tactic.tags);
+  const [tagsPending, setTagsPending] = useState(false);
+  const tagInput = useRef<HTMLInputElement>(null);
   const [stepTitles, setStepTitles] = useState(() => tactic.content.steps.map((s) => s.title));
   const [stepDescs, setStepDescs] = useState(() => tactic.content.steps.map((s) => s.description));
   const [busy, setBusy] = useState(false);
@@ -324,21 +330,23 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
 
   // Escape, a press outside, Cancel: with changed text they ask first (AC-S061-6); with nothing changed they just close.
   const dirty =
-    name !== tactic.title || visibility !== tactic.visibility ||
+    name !== tactic.title || visibility !== tactic.visibility || tags.length !== tactic.tags.length || tags.some((g, i) => g !== tactic.tags[i]) ||
     stepTitles.some((v, i) => v !== (tactic.content.steps[i]?.title ?? '')) || stepDescs.some((v, i) => v !== (tactic.content.steps[i]?.description ?? ''));
   const requestClose = (): void => (dirty ? setAsking(true) : onClose());
 
   const submit = async (): Promise<void> => {
     if (!valid || !plain || inFlight.current) return;
+    if (tagsPending) return void tagInput.current?.focus(); // unfinished text in the tag field: its message is shown
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const input = { title, tags: tactic.tags, visibility, content };
-    const checked = validateTactic(input);
+    const input = { title, tags: [...tags], visibility, content };
+    // The stored tags (maybe from older, looser rules) are accepted as they are when the person did not change them.
+    const checked = validateTactic(input, { keepTags: tactic.tags });
     const r = checked.ok ? await tactics.updateTactic(team.id, tactic.id, checked.value, tactic.version) : null;
     inFlight.current = false;
     setBusy(false);
-    if (!r) return void setError('err.generic');
+    if (!r) return void setError(checked.ok ? 'err.generic' : checked.issues.includes('tags') ? 'edit.tags.legacy' : 'err.generic');
     // The text was checked above, so what is left of `invalid` is a newer version stored by someone else.
     if (!r.ok) return void setError(r.error.code === 'invalid' ? 'edit.conflict' : errorKey(r.error.code));
     onSaved();
@@ -364,6 +372,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
             <span><strong>{tp('save.vis.team')}</strong><small>{tp('save.vis.team.desc', { team: team.name })}</small></span>
           </label>
         </fieldset>
+        <TagEditor tags={tags} onChange={setTags} onPending={setTagsPending} inputRef={tagInput} testId="edit-tags" />
         {tactic.visibility === 'team' && visibility === 'private' ? <p className="note" role="status" data-testid="edit-to-draft">{tp('edit.toDraft')}</p> : null}
         <h3>{tp('edit.steps')}</h3>
         {tactic.content.steps.map((_, i) => (

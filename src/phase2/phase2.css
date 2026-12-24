@@ -167,3 +167,15 @@
   .settings.p2-dialog { left: 0; right: 0; top: auto; bottom: var(--kb, 0px); transform: none; width: auto; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--kb, 0px) - 8px); border-radius: 14px 14px 0 0; padding: 16px calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); box-sizing: border-box; overscroll-behavior: contain; }
   .p2-dialog .row-end { position: sticky; bottom: calc(-16px - var(--safe-bottom)); margin: 12px calc(-16px - var(--safe-right)) calc(-16px - var(--safe-bottom)) calc(-16px - var(--safe-left)); padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(16px + var(--safe-left)); background: var(--surface); border-top: 1px solid #d9dde3; }
 }
+
+/* Tags (STORY-062): editable chips with a 44 px remove button, read-only chips on cards and the detail, the single-select filter. */
+.p2-tagchips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.p2-tagchip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: #e7efff; color: var(--accent); font-weight: 600; font-size: 0.85rem; overflow-wrap: anywhere; }
+.p2-tags .p2-tagchip { min-height: 44px; padding: 0 0 0 12px; font-size: 0.95rem; }
+.p2-tagchips-ro .p2-tagchip { min-height: 24px; padding: 0 8px; }
+.p2-tag-x { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 1.2rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.p2-tag-x:focus-visible { outline: none; box-shadow: var(--focus); }
+.p2-tagmore { background: #eef0f3; color: var(--ink); }
+.p2-tagfilter { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.p2-tagfilter .btn { min-height: 44px; }
+.p2-field small.p2-warn { color: #8a4b00; }

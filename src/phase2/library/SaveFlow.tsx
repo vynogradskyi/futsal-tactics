@@ -14,6 +14,7 @@ import { webRand } from '../requestKey';
 import { useAccount, useServices } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
+import { TagEditor } from '../ui/TagEditor';
 import { fmtDate } from './format';
 import { usePrefs } from './prefs';
 import { Thumb } from './Thumb';
@@ -156,6 +157,9 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   const [touched, setTouched] = useState(false);
   const [teamSel, setTeamSel] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<TacticVisibility>('private');
+  const [tags, setTags] = useState<readonly string[]>([]);
+  const [tagsPending, setTagsPending] = useState(false);
+  const tagInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Phase2Key | null>(null);
   const inFlight = useRef(false);
@@ -204,11 +208,13 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   const submit = async (): Promise<void> => {
     setTouched(true);
     if (!valid || inFlight.current) return; // a second press while one is on its way creates nothing
+    // Text left in the tag field that is not a valid tag: its message is already shown; nothing is saved without it being dealt with.
+    if (tagsPending) return void tagInput.current?.focus();
     if (!online) return void setError('save.err.offline');
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const r = await tactics.saveTactic(teamId, { title, tags: [], visibility, content: mapped.content }, reqKey.forContent(JSON.stringify([teamId, title, visibility, mapped.content])));
+    const r = await tactics.saveTactic(teamId, { title, tags: [...tags], visibility, content: mapped.content }, reqKey.forContent(JSON.stringify([teamId, title, tags, visibility, mapped.content])));
     inFlight.current = false;
     setBusy(false);
     if (!r.ok) {
@@ -242,6 +248,8 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
           <small data-testid="save-name-counter">{tp('save.name.counter', { used: name.length, max: teamsConfig.tacticTitleMax })}</small>
           <small id={ids.err} role={showName ? 'alert' : undefined} data-testid="save-name-error">{showName ? tp(plain ? 'save.name.required' : 'save.name.chars') : ''}</small>
         </div>
+
+        <TagEditor tags={tags} onChange={setTags} onPending={setTagsPending} inputRef={tagInput} testId="save-tags" />
 
         <div className="p2-field">
           <label htmlFor={ids.team}>{tp('save.team')}</label>

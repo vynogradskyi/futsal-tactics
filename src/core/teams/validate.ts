@@ -1,6 +1,7 @@
 import { config } from '@/core/config';
 import { teamsConfig } from './config';
 import type { TacticInput } from '@/core/ports';
+import { codePoints, sanitizeLine } from './sanitize';
 
 /**
  * Server-side validation helpers (STORY-093). Pure and dependency-free (core has no zod): the same rules as the contract's
@@ -48,8 +49,41 @@ export function validateInvitationLabel(label: unknown): Validated<string | unde
   return v.length <= teamsConfig.invitationLabelMax ? { ok: true, value: v === '' ? undefined : v } : { ok: false, issues: ['label'] };
 }
 
-/** Tags are trimmed, lower-cased and de-duplicated (OQ-24: case-insensitive, trimmed). */
-export const normalizeTags = (tags: readonly string[]): string[] => [...new Set(tags.map((t) => cleanLine(t).toLowerCase()).filter((t) => t !== ''))];
+/** Tags are NFC, trimmed, lower-cased and de-duplicated (OQ-24: case-insensitive, trimmed). Lenient: used for FILTERING stored data, never for validating input (see `parseTag`). */
+export const normalizeTags = (tags: readonly string[]): string[] => [...new Set(tags.map((t) => cleanLine(t).normalize('NFC').toLowerCase()).filter((t) => t !== ''))];
+
+/** Letters, digits, space, `-`, `_` and `/` (PM ruling 5, STORY-062). */
+export const TAG_CHARS_RE = /^[\p{L}\p{N} _/-]+$/u;
+
+/**
+ * One tag of a NEW input (PM ruling 5): NFC, trimmed, inner whitespace collapsed to one space, lower-cased; then 1 to 20 code points of
+ * letters, digits, space, `-`, `_`, `/`. Returns the normalised tag, or null when the input is not a valid tag (it is refused, never
+ * cleaned: an invisible or bidi character, a symbol, an empty text).
+ */
+export function parseTag(raw: unknown): string | null {
+  const s = sanitizeLine(raw);
+  if (s === null) return null;
+  const t = s.toLowerCase().normalize('NFC');
+  const n = codePoints(t);
+  return n >= 1 && n <= teamsConfig.tagMax && TAG_CHARS_RE.test(t) ? t : null;
+}
+
+/**
+ * The tags of a tactic to store: an array of at most 5 texts, each a valid tag after `parseTag`; duplicates (after normalising) are dropped
+ * silently, the first spelling's position is kept. `keep` is the list ALREADY STORED on the tactic being updated: when the input is exactly
+ * that list, it is accepted as it is, so a tactic saved under older (looser) rules can still be edited without touching its tags.
+ */
+export function validateTags(raw: unknown, keep?: readonly string[]): Validated<string[]> {
+  if (keep !== undefined && Array.isArray(raw) && raw.length === keep.length && raw.every((t, i) => t === keep[i])) return { ok: true, value: [...keep] };
+  if (!Array.isArray(raw) || raw.length > teamsConfig.tagsMax) return { ok: false, issues: ['tags'] };
+  const out: string[] = [];
+  for (const t of raw) {
+    const p = parseTag(t);
+    if (p === null) return { ok: false, issues: ['tags'] };
+    if (!out.includes(p)) out.push(p);
+  }
+  return { ok: true, value: out };
+}
 
 const SPOT_KEYS = ['x', 'y', 'hold'];
 
@@ -139,16 +173,15 @@ export function validateTacticContent(c: unknown): readonly string[] {
 }
 
 /** A tactic to save: name (1 to 60, required), tags, visibility and the content. Returns the normalised input (trimmed name, clean tags). */
-export function validateTactic(input: unknown): Validated<TacticInput> {
+export function validateTactic(input: unknown, opts: { readonly keepTags?: readonly string[] } = {}): Validated<TacticInput> {
   if (!isRec(input)) return { ok: false, issues: ['input: not an object'] };
   const issues: string[] = [];
   onlyKeys(input, ['title', 'tags', 'visibility', 'content'], 'input', issues);
   const title = typeof input['title'] === 'string' ? cleanLine(input['title']) : '';
   if (title.length < 1 || title.length > teamsConfig.tacticTitleMax) issues.push('title');
-  const rawTags = input['tags'];
-  let tags: string[] = [];
-  if (!Array.isArray(rawTags) || rawTags.length > teamsConfig.tagsMax || rawTags.some((t) => !isStr(t, 1, teamsConfig.tagMax))) issues.push('tags');
-  else tags = normalizeTags(rawTags as string[]);
+  const checkedTags = validateTags(input['tags'], opts.keepTags);
+  const tags = checkedTags.ok ? checkedTags.value : [];
+  if (!checkedTags.ok) issues.push('tags');
   if (input['visibility'] !== 'private' && input['visibility'] !== 'team') issues.push('visibility');
   issues.push(...validateTacticContent(input['content']));
   if (issues.length > 0) return { ok: false, issues };

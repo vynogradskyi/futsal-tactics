@@ -553,12 +553,12 @@
           "maxLength": 60
         },
         "tags": {
-          "maxItems": 8,
+          "maxItems": 5,
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 24
+            "maxLength": 40
           }
         },
         "visibility": {
@@ -1887,12 +1887,12 @@
             "maxLength": 60
           },
           "tags": {
-            "maxItems": 8,
+            "maxItems": 5,
             "type": "array",
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 24
+              "maxLength": 40
             }
           },
           "visibility": {
@@ -2176,12 +2176,12 @@
                 "maxLength": 60
               },
               "tags": {
-                "maxItems": 8,
+                "maxItems": 5,
                 "type": "array",
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 24
+                  "maxLength": 40
                 }
               },
               "visibility": {

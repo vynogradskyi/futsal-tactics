@@ -36,11 +36,12 @@ export const teamsConfig = {
   maxMembersPerTeam: 60,
   /** Assumed: pending invitations of one team at a time. */
   maxPendingInvitationsPerTeam: 30,
-  /** Documented (OQ-12): tactic name, comment. Tags are the contract's (8 tags of 1 to 24 characters). */
+  /** Documented (OQ-12): tactic name, comment. Tags (PM ruling 5, STORY-062): at most 5, each 1 to 20 code points. */
   tacticTitleMax: 60,
   commentMax: 500,
-  tagsMax: 8,
-  tagMax: 24,
+  tagsMax: 5,
+  /** Code points, counted after normalising (NFC, trimmed, collapsed, lower-cased). */
+  tagMax: 20,
   /** Assumed: at most this many pieces in one saved tactic (11 board pieces; the contract leaves spare room). */
   maxPieces: 32,
 } as const;

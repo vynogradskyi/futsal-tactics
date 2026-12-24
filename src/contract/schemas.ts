@@ -142,7 +142,9 @@ export const requestId = z.string().regex(REQUEST_ID_RE);
 
 export const tacticInput = z.strictObject({
   title: z.string().max(60),
-  tags: z.array(z.string().min(1).max(24)).max(8),
+  // At most 5 tags (PM ruling 5). The exact rule (1 to 20 code points of letters, digits, space, - _ /, after normalising) is the server's
+  // `validateTags`; the contract keeps a bound in UTF-16 units that no valid tag exceeds.
+  tags: z.array(z.string().min(1).max(40)).max(5),
   visibility: tacticVisibility,
   content: tacticContent,
 });
