@@ -181,6 +181,8 @@ export const comment = z.strictObject({
   authorUid: userId.nullable(),
   body: z.string().min(1).max(500),
   createdAt: millis,
+  version: z.number().int().positive(),
+  editedAt: millis.optional(),
 });
 
 export const session = z.strictObject({

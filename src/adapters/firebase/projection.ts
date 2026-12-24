@@ -47,7 +47,7 @@ export function projectTactic(id: string, d: Raw): Tactic | null {
 }
 
 export function projectComment(id: string, d: Raw): TacticComment | null {
-  const r = s.comment.safeParse({ id, tacticId: d['tacticId'], authorUid: d['authorUid'] ?? null, body: d['body'], createdAt: d['createdAt'] });
+  const r = s.comment.safeParse({ id, tacticId: d['tacticId'], authorUid: d['authorUid'] ?? null, body: d['body'], createdAt: d['createdAt'], version: d['version'] ?? 1, ...(d['editedAt'] !== undefined ? { editedAt: d['editedAt'] } : {}) });
   return r.success ? (r.data as TacticComment) : null;
 }
 

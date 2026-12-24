@@ -149,6 +149,18 @@ describe('can(): comments (N41)', () => {
     expect(can(admin, 'comment.delete', ctx(undefined, base))).toBe(false);
     expect(can(player, 'comment.delete', ctx(revoked, base))).toBe(false);
   });
+  it('STORY-066 edit: the comment author ONLY; never a team admin, the tactic author, another player, the Admin, a revoked member, a comment without an author, or a draft', () => {
+    const base = { tactic: { authorUid: other.uid, visibility: 'team' as const }, comment: c };
+    expect(can(player, 'comment.update', ctx(asPlayer, base))).toBe(true);
+    expect(can(coach, 'comment.update', ctx(asAdmin, base))).toBe(false); // a team admin may delete, never edit
+    expect(can(other, 'comment.update', ctx(asPlayer, base))).toBe(false);
+    expect(can({ ...other, uid: U('third') }, 'comment.update', ctx(asPlayer, base))).toBe(false);
+    expect(can(admin, 'comment.update', ctx(undefined, base))).toBe(false);
+    expect(can(player, 'comment.update', ctx(revoked, base))).toBe(false);
+    expect(can(player, 'comment.update', ctx(asPlayer, { ...base, comment: { authorUid: null } }))).toBe(false); // a former member's comment
+    expect(can(player, 'comment.update', ctx(asPlayer, { ...base, tactic: { authorUid: other.uid, visibility: 'private' as const } }))).toBe(false);
+    expect(can(player, 'comment.update', ctx(asPlayer, { tactic: base.tactic }))).toBe(false); // no comment given
+  });
 });
 
 describe('can(): roster and photos', () => {

@@ -10,7 +10,7 @@ const FORBIDDEN = { ok: false, error: { code: 'forbidden' } };
 const NOT_FOUND = { ok: false, error: { code: 'not_found' } };
 const INVALID = { ok: false, error: { code: 'invalid' } };
 type Uid = `u_${string}`;
-type C = { id: string; authorUid: string | null; body: string; createdAt: number };
+type C = { id: string; authorUid: string | null; body: string; createdAt: number; version: number; editedAt?: number };
 
 /** Comment endpoints (STORY-064, 065; N41, rate limit). */
 export function describeCommentsApi(name: string, factory: StoreFactory): void {
@@ -81,6 +81,84 @@ export function describeCommentsApi(name: string, factory: StoreFactory): void {
       expect(await del(pat, byPat3)).toEqual(NOT_FOUND); // a removed member
       expect(await del(coach, byPat3)).toEqual({ ok: true, value: {} }); // the comment is anonymous now; a team admin deletes it
       expect(await del(coach, 'com_missing')).toEqual(NOT_FOUND);
+    });
+
+    it('STORY-066 edit: the author only, 1 to 500 characters, same sanitising; version and editedAt move; the thread keeps its order and the tactic is untouched', async () => {
+      const a = await make();
+      const { admin, teamId, coach, author, pat, other, tactic } = await setup(a);
+      const first = (await add(a, pat, teamId, tactic, 'First')) as { value: C & { version: number } };
+      expect(first.value).toMatchObject({ version: 1 });
+      expect('editedAt' in first.value).toBe(false);
+      const before = await a.store.get(paths.tactic(teamId, tactic));
+      const edit = (who: Uid, id: string, body: string, expectedVersion = 1) => a.call<C & { version: number; editedAt?: number }>(who, 'comments.update', { params: { teamId, tacticId: tactic, commentId: id }, body: { body, expectedVersion } });
+      a.clock.set(T0 + 5000);
+      const done = await edit(pat, first.value.id, '  Better  \r\nline two ');
+      expect(done).toMatchObject({ ok: true, value: { id: first.value.id, authorUid: pat, body: 'Better  \nline two', createdAt: T0, version: 2, editedAt: T0 + 5000 } });
+      expect(await a.store.get(paths.tactic(teamId, tactic))).toEqual(before); // the tactic (and its comment count) is not touched
+      const list = await a.call<Array<C & { version: number; editedAt?: number }>>(coach, 'comments.list', { params: { teamId, tacticId: tactic } });
+      expect(list.ok && list.value).toHaveLength(1);
+      expect(list.ok && list.value[0]).toMatchObject({ body: 'Better  \nline two', version: 2, editedAt: T0 + 5000 });
+      // who may NOT: a team admin, the tactic's author, another player, the Admin, another team's admin
+      const second = (await add(a, pat, teamId, tactic, 'Second')) as { value: C };
+      const bystander = await addPlayer(a, teamId, coach, 890_000_010, 'Bob');
+      for (const who of [coach, author, bystander]) expect(await edit(who, second.value.id, 'hijack'), who).toEqual(FORBIDDEN);
+      for (const who of [admin, other.coach]) expect(await edit(who, second.value.id, 'hijack'), who).toEqual(NOT_FOUND);
+      expect(await edit(pat, 'com_missing', 'x')).toEqual(NOT_FOUND);
+      // text: empty, blank, 501, invisible, direction marks, control characters, unknown fields
+      for (const body of ['', '   ', 'x'.repeat(501), 'Zero\u200Bwidth', 'Rtl\u202Eevil', 'Bell\u0007', 'Tab\tchar', 'Lone\uD800']) expect(await edit(pat, second.value.id, body), JSON.stringify(body)).toEqual(INVALID);
+      expect((await edit(pat, second.value.id, 'x'.repeat(500))).ok).toBe(true);
+      expect(await a.call(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: second.value.id }, body: { body: 'a', expectedVersion: 3, extra: 1 } })).toEqual(INVALID);
+      expect(await a.call(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: second.value.id }, body: { body: 'a' } })).toEqual(INVALID);
+      expect(await a.call(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: second.value.id }, body: { body: 'a', expectedVersion: 0 } })).toEqual(INVALID);
+    });
+
+    it('STORY-066 edit: expectedVersion conflict is invalid and changes nothing; the same text again is not an edit; a comment stored before editing counts as version 1', async () => {
+      const a = await make();
+      const { teamId, pat, tactic } = await setup(a);
+      const c = (await add(a, pat, teamId, tactic, 'One')) as { value: C };
+      const edit = (body: string, expectedVersion: number) => a.call<C & { version: number; editedAt?: number }>(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: c.value.id }, body: { body, expectedVersion } });
+      expect((await edit('Two', 1)).ok).toBe(true); // now version 2
+      expect(await edit('Three', 1)).toEqual(INVALID); // stale
+      expect(await edit('Three', 3)).toEqual(INVALID); // from the future
+      expect(await a.store.get(paths.comment(teamId, tactic, c.value.id))).toMatchObject({ body: 'Two', version: 2 });
+      a.clock.set(T0 + 9000);
+      const same = await edit('Two', 2);
+      expect(same).toMatchObject({ ok: true, value: { version: 2 } }); // nothing changed, no new version
+      expect(await a.store.get(paths.comment(teamId, tactic, c.value.id))).toMatchObject({ editedAt: T0 });
+      // a comment written by the server before this change has neither version nor editedAt
+      await a.store.set(paths.comment(teamId, tactic, 'com_old'), { id: 'com_old', tacticId: tactic, authorUid: pat, body: 'Old', createdAt: T0 - 1 });
+      const list = await a.call<Array<C & { version: number }>>(pat, 'comments.list', { params: { teamId, tacticId: tactic } });
+      expect(list.ok && list.value.find((x) => x.id === 'com_old')).toEqual({ id: 'com_old', tacticId: tactic, authorUid: pat, body: 'Old', createdAt: T0 - 1, version: 1 });
+      const old = await a.call<C & { version: number }>(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: 'com_old' }, body: { body: 'Old, fixed', expectedVersion: 1 } });
+      expect(old).toMatchObject({ ok: true, value: { version: 2, body: 'Old, fixed' } });
+    });
+
+    it('STORY-066 edit: never a former member (removed, or after the anonymising pass), never in a draft, never in a deleted tactic; two parallel edits at one version: one wins', async () => {
+      const a = await make();
+      const { teamId, coach, author, pat, tactic, draft } = await setup(a);
+      const c = (await add(a, pat, teamId, tactic, 'Mine')) as { value: C };
+      const edit = (who: Uid, id: string, expectedVersion = 1) => a.call(who, 'comments.update', { params: { teamId, tacticId: tactic, commentId: id }, body: { body: 'Edited', expectedVersion } });
+      const [r1, r2] = await Promise.all([edit(pat, c.value.id), a.call(pat, 'comments.update', { params: { teamId, tacticId: tactic, commentId: c.value.id }, body: { body: 'Other edit', expectedVersion: 1 } })]);
+      expect([r1.ok, r2.ok].filter(Boolean)).toHaveLength(1);
+      expect(await a.store.get(paths.comment(teamId, tactic, c.value.id))).toMatchObject({ version: 2 });
+      const c2 = (await add(a, pat, teamId, tactic, 'Soon gone')) as { value: C };
+      await a.call(coach, 'members.remove', { params: { teamId, uid: pat } });
+      expect(await edit(pat, c2.value.id)).toEqual(NOT_FOUND); // a removed member
+      expect((await a.store.get(paths.comment(teamId, tactic, c2.value.id)))!['authorUid']).toBeNull(); // anonymised: no author left
+      expect(await edit(coach, c2.value.id)).toEqual(FORBIDDEN); // nobody edits a former member's comment, not even a team admin
+      expect(await edit(author, c2.value.id)).toEqual(FORBIDDEN);
+      await a.call(author, 'tactics.update', { params: { teamId, tacticId: tactic }, body: { input: tacticInput('Plan', 'private'), expectedVersion: 1 } });
+      expect(await edit(author, c.value.id, 2)).toEqual(FORBIDDEN); // the tactic is a draft again: no thread for anybody
+      expect(await a.call(author, 'comments.update', { params: { teamId, tacticId: draft, commentId: 'com_x' }, body: { body: 'x', expectedVersion: 1 } })).toEqual(FORBIDDEN);
+    });
+
+    it('STORY-066 edit: rate limit of its own (30 a minute per user)', async () => {
+      const b = await make({ config: defaultServerConfig });
+      const w = await setup(b);
+      const c = (await add(b, w.pat, w.teamId, w.tactic, 'Edit me')) as { value: C };
+      const limit = defaultServerConfig.rateLimits.byRoute['comments.update']!.limit;
+      for (let i = 0; i < limit; i++) expect((await b.call(w.pat, 'comments.update', { params: { teamId: w.teamId, tacticId: w.tactic, commentId: c.value.id }, body: { body: `v${i}`, expectedVersion: i + 1 } })).ok, String(i)).toBe(true);
+      expect(await b.call(w.pat, 'comments.update', { params: { teamId: w.teamId, tacticId: w.tactic, commentId: c.value.id }, body: { body: 'too fast', expectedVersion: limit + 1 } })).toEqual({ ok: false, error: { code: 'rate_limited' } });
     });
 
     it('deleting a comment never touches the tactic; deleting the tactic removes its comments', async () => {

@@ -44,6 +44,7 @@ export const defaultServerConfig: ServerConfig = {
       'invitations.accept': { limit: 5, windowMs: MINUTE },
       'invitations.create': { limit: 20, windowMs: MINUTE },
       'comments.add': { limit: 20, windowMs: MINUTE },
+      'comments.update': { limit: 30, windowMs: MINUTE },
       'tactics.save': { limit: 30, windowMs: MINUTE },
       'tactics.update': { limit: 60, windowMs: MINUTE },
       'teams.create': { limit: 10, windowMs: MINUTE },

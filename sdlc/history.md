@@ -95,3 +95,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 fix: STORY-140 review findings (self-heal counters, resumable anonymise, deadline 25 s)
 2026-12-24 fix: STORY-141 review findings (test-aid guard, key cleared on not_found, prune tests)
 2026-12-24 feat: tags in Save and Edit dialogs, chips, tag filter, validation (STORY-062)
+2026-12-24 feat: edit own comment, version and edited mark, comments.update route (STORY-066)

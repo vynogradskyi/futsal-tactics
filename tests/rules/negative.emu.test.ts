@@ -189,6 +189,18 @@ describe('N8, N12, N41: every client write is denied (API only, PP-3 open)', () 
     expect(await w.store.get(path)).not.toBeNull();
   });
 
+  it('STORY-066 a comment is edited through the API only: no client (author, team admin, player, Admin) may change its body, version or editedAt; the Rules did not change', async () => {
+    const path = `${T(w.t1)}/tactics/${w.tactics.s1}/comments/${w.comments.onS1}`;
+    const before = await w.store.get(path);
+    for (const uid of [w.p1, w.p2, w.coach1, w.coach2, w.admin, w.former1]) {
+      const ref = doc(as(uid), path);
+      expect(await allowed(updateDoc(ref, { body: 'edited by a client' })), uid).toBe(false);
+      expect(await allowed(updateDoc(ref, { version: 9, editedAt: 1 })), uid).toBe(false);
+      expect(await allowed(setDoc(ref, { ...before, body: 'forged', editedAt: 1 })), uid).toBe(false);
+    }
+    expect(await w.store.get(path)).toEqual(before);
+  });
+
   it('N12 nobody grants himself a role: members, access, users, teams are not writable', async () => {
     for (const uid of [w.p1, w.coach1, w.admin]) {
       const db = as(uid);

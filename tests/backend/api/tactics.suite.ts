@@ -141,6 +141,7 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
         expect(await a.call(admin, 'comments.list', { params: p })).toEqual(NOT_FOUND);
         expect(await a.call(admin, 'comments.add', { params: p, body: { body: 'x' } })).toEqual(NOT_FOUND);
         expect(await a.call(admin, 'comments.delete', { params: { ...p, commentId: 'com_x' } })).toEqual(NOT_FOUND);
+        expect(await a.call(admin, 'comments.update', { params: { ...p, commentId: 'com_x' }, body: { body: 'x', expectedVersion: 1 } })).toEqual(NOT_FOUND);
       }
       expect(await a.call(admin, 'tactics.list', { params: { teamId } })).toEqual(NOT_FOUND);
       expect(await a.call(admin, 'tactics.save', { params: { teamId }, body: tacticInput('x') })).toEqual(NOT_FOUND);
@@ -288,7 +289,7 @@ export function describeTacticsApi(name: string, factory: StoreFactory): void {
 
     it('every content route of the table is covered by the blindness test above', () => {
       const content = allRoutes.filter((r) => /tactic|comment/.test(r.id)).map((r) => r.id).sort();
-      expect(content).toEqual(['comments.add', 'comments.delete', 'comments.list', 'tactics.delete', 'tactics.get', 'tactics.list', 'tactics.save', 'tactics.update']);
+      expect(content).toEqual(['comments.add', 'comments.delete', 'comments.list', 'comments.update', 'tactics.delete', 'tactics.get', 'tactics.list', 'tactics.save', 'tactics.update']);
     });
   });
 }

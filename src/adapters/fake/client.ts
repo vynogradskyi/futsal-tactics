@@ -155,6 +155,7 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
   const comments: CommentsApi = {
     watchComments: (id, tid, d, e) => watch(() => http.call<TacticComment[]>({ method: 'GET', path: `${q(id)}/tactics/${encodeURIComponent(tid)}/comments` }), d, e),
     addComment: (id, tid, body) => http.call<TacticComment>({ method: 'POST', path: `${q(id)}/tactics/${encodeURIComponent(tid)}/comments`, body: { body } }),
+    updateComment: (id, tid, cid, body, expectedVersion) => http.call<TacticComment>({ method: 'PATCH', path: `${q(id)}/tactics/${encodeURIComponent(tid)}/comments/${encodeURIComponent(cid)}`, body: { body, expectedVersion } }),
     deleteComment: async (id, tid, cid) => settle(await http.call<unknown>({ method: 'DELETE', path: `${q(id)}/tactics/${encodeURIComponent(tid)}/comments/${encodeURIComponent(cid)}` })),
   };
 
@@ -175,11 +176,14 @@ export function createFakeClient(backend: FakeBackend, opts: ClientOptions = {})
     },
   };
 
-  // Test aid for the end-to-end suite (STORY-141): lets a test lose the answer of the next save or team creation. Fake builds only (this file
+  // Test aid for the end-to-end suite (STORY-141): lets a test lose the answer of the next save, team creation or comment edit. Fake builds only (this file
   // is part of the fake chunk, never of the off or real build: `tests/unit/realBuild.test.ts` forbids it there); nothing here runs unless a test calls it.
   if (typeof window !== 'undefined') {
     (window as unknown as { __futsalFake?: unknown }).__futsalFake = {
-      loseNextAnswer: (what: 'tactics.save' | 'teams.create'): void => http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
+      loseNextAnswer: (what: 'tactics.save' | 'teams.create' | 'comments.update'): void =>
+        what === 'comments.update'
+          ? http.loseNextAnswer('PATCH', /^\/teams\/[^/]+\/tactics\/[^/]+\/comments\/[^/]+$/)
+          : http.loseNextAnswer('POST', what === 'teams.create' ? /^\/teams$/ : /^\/teams\/[^/]+\/tactics$/),
     };
   }
 

@@ -93,6 +93,9 @@ export interface CommentDoc {
   readonly authorUid: UserId | null;
   readonly body: string;
   readonly createdAt: number;
+  /** Absent on a comment stored before editing existed (counts as 1). */
+  readonly version?: number;
+  readonly editedAt?: number;
 }
 
 /** Unique-name guard: `teamNames/{sha256(lowercased name)}` -> the team that owns the name (closed collection). */

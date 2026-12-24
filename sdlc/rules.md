@@ -525,10 +525,11 @@ Code and local tests only (`backend/src`, `src/contract`, `src/core`, emulator `
 - Review fixes of STORY-141 (24.12.2026): (a) a `not_found` answer to a keyed create (a replay whose object is gone) makes the Save dialog and the create-team form forget the key, so the next press is a new action. (b) `canonicalJson` skips properties whose value is `undefined` (as `JSON.stringify` does). (c) ACCEPTED, narrow race: the lazy prune of expired records reads a batch and then deletes it; a record that is replaced by a new keyed call between the read and the delete can be deleted with the old ones (the object it points to stays; the effect is that a replay of that key would create a second object; it needs an expired key reused in the same instant, and the 24 hour window has passed by definition). (d) `pruneIdem` adds ONE Firestore query (plus a batched delete when something is expired) to every keyed Save and createTeam; it is a Costs item, noted in `docs/09` section 10. (e) Account deletion has no handler yet: the account-deletion story (STORY-043/080) must recursively delete `users/{uid}/idem`; the AC is in both stories.
 - Release order: server first, client after (`docs/09` 7.2); a server rollback needs the client rolled back first.
 
-## Developer decisions, STORY-062 tags (24.12.2026, "assumed, to confirm")
+## Developer decisions, STORY-062 tags and STORY-066 comment edit (24.12.2026, "assumed, to confirm")
 
-Code and local tests only (`backend/src`, `src/contract`, `src/core`, emulator `demo-futsal`); nothing deployed. Ruling 5 (tags part) is implemented as written; these are the points it left open.
+Code and local tests only (`backend/src`, `src/contract`, `src/core`, emulator `demo-futsal`); nothing deployed. Ruling 5 is implemented as written; these are the points it left open.
 
+Tags
 - Allowed characters are `\p{L}`, `\p{N}`, the space, `-`, `_` and `/` and nothing else, so combining marks on their own, emoji and punctuation are refused; precomposed letters (NFC) are fine. Whitespace other than the plain space (a no-break space) is collapsed to one space; a tab, a newline or an invisible character is refused (the common sanitiser). Length is counted in code points AFTER lower-casing.
 - Duplicates are removed after normalising and the first spelling's place is kept. The limit of 5 applies to the list the client sends (the contract bounds a request at 5); the client removes duplicates before it sends, so a sixth tag that equals an existing chip is silently dropped and a sixth different tag is refused with a message.
 - The contract keeps a loose per-tag bound (1 to 40 UTF-16 units, no pattern) and at most 5 tags; the exact rule lives in `validateTags` (core), used by the server and by the edit dialog. A client that sends an invalid tag gets `invalid`.
@@ -536,3 +537,13 @@ Code and local tests only (`backend/src`, `src/contract`, `src/core`, emulator `
 - Tag filter: the choices are the tags of the tactics in the current view (scope plus status filter), sorted alphabetically (locale compare), single select; the search by name and tag stays in the browser and is ANDed. The server-side `tag` filter of `tactics.list` is unchanged and unused by the UI.
 - Unfinished text in the tag field: leaving the field turns valid text into a chip; invalid text stays with its message and blocks Save (the focus goes to the field); Enter in an EMPTY tag field still submits the dialog (normal form behaviour).
 - Russian and Ukrainian texts are not built yet (ruling 1); the new keys are in `en.phase2.ts` only and join the other keys when the locales are made.
+
+Comment edit
+- A comment carries `version` (starts at 1; a comment stored before has none and counts as 1) and, after an edit, `editedAt`. They are in the contract answer and in the Firestore document (readable to team members by the existing rule; no Rules change). `expectedVersion` is required on the new route `comments.update`.
+- A conflict (`expectedVersion` differs) is `invalid`, as for tactics; the UI separates it from a transport failure by `TransportFailure` (a dropped connection is "not saved, try again", never "changed elsewhere"). The conflict text says "comment" (a new key `comments.edit.conflict`; the tactic key says "tactic").
+- Saving the same text again (after trimming) is not an edit: no version change, no "(edited)" mark; the editor's Save is off while the text equals the stored one.
+- A comment whose author left (`authorUid` null) cannot be edited by anybody; a person removed from the team gets the usual `not_found` of the thread. Edit works on shared tactics only (a draft has no thread).
+- Rate limit of its own, 30 a minute per user (`comments.update`), beside the 20 of `comments.add`.
+- The edit answer is not idempotent: a lost answer followed by a second Save with the same text and the old version is a conflict (the thread already shows the stored text, so Save is off when the text is equal; a different text meets the conflict message).
+- Release: the new server adds `version` to every comment answer; the live client's strict schema rejects the answer of `comments.add` (the comment is stored and shows through the live read). Deploy the server and the client close together (`docs/09` section 7.2).
+- The fake test aid `__futsalFake.loseNextAnswer` also takes `'comments.update'` (fake chunk only, guarded by `realBuild.test.ts`).

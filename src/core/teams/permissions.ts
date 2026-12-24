@@ -19,6 +19,7 @@ export const CONTENT_ACTIONS = [
   'tactic.delete',
   'comment.read',
   'comment.create',
+  'comment.update',
   'comment.delete',
   'roster.read',
   'roster.write',
@@ -119,6 +120,10 @@ export function can(actor: Actor, action: string, ctx: PermissionContext = {}): 
     case 'comment.read':
     case 'comment.create':
       return member && sharedTactic;
+    case 'comment.update':
+      // The comment's AUTHOR only (STORY-066, PM ruling 5): never a team admin (who may delete), never the tactic's author, never the Admin,
+      // never a former member (his comments have no author) and nobody for a comment whose author left (`authorUid` null).
+      return member && sharedTactic && ctx.comment !== undefined && ctx.comment.authorUid !== null && ctx.comment.authorUid === actor.uid;
     case 'comment.delete':
       // The comment's author and any team admin of that team; never the tactic's author, never the Admin (N41).
       return member && sharedTactic && ctx.comment !== undefined && ((ctx.comment.authorUid !== null && ctx.comment.authorUid === actor.uid) || teamAdmin);

@@ -1,7 +1,8 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Member, Session, Tactic, TacticComment, Team } from '@/core/ports';
 import type { ApiErrorCode } from '@/core/ports';
-import { can, COMMENT_PAGE, draftState, lastComments } from '@/core/teams';
+import { TransportFailure } from '@/core/ports';
+import { can, COMMENT_PAGE, draftState, isPlainText, lastComments, validateComment } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp, type Phase2Key } from '@/i18n/phase2';
@@ -28,7 +29,9 @@ const sendError = (code: ApiErrorCode, online: boolean): Phase2Key =>
  * The comment thread of a shared tactic (STORY-064, 065; DS 8.5): ONE flat thread for the whole tactic, oldest first, each comment with its
  * author's display name (or "Former member") and time. Plain text only: the body is a text node (never markup, never a link), line breaks are
  * kept. A draft has no thread at all (nothing is drawn, no request is made). Who may delete is decided by `can()` (the author of the comment,
- * a team admin of the team; never the tactic's author as such). No id of anybody is shown or put in an attribute.
+ * a team admin of the team; never the tactic's author as such); who may EDIT too (the author only, STORY-066): an inline editor with Save and
+ * Cancel replaces the text, a conflict (`expectedVersion`) says the comment was changed elsewhere, an edited comment carries an "(edited)" mark.
+ * No id of anybody is shown or put in an attribute.
  */
 export function CommentsSection({ session, team, tactic, facts, people }: {
   readonly session: Session;
@@ -63,6 +66,26 @@ function Thread({ session, team, tactic, facts, people }: {
   const [removing, setRemoving] = useState<TacticComment | null>(null);
   const deleted = useRef(false);
   const inFlight = useRef(false);
+  // Inline edit of ONE own comment (STORY-066): the version seen when the editor opened is the `expectedVersion` of the save.
+  const [editing, setEditing] = useState<{ readonly id: string; readonly version: number; readonly text: string } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<Phase2Key | null>(null);
+  const editField = useRef<HTMLTextAreaElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const [focusEdit, setFocusEdit] = useState<string | null>(null);
+  const editInFlight = useRef(false);
+  const editId = useId();
+  const editingId = editing?.id ?? null;
+  // Focus: opening puts it in the editor, closing (Save or Cancel) gives it back to that comment's Edit button.
+  useEffect(() => {
+    if (editingId !== null) editField.current?.focus();
+  }, [editingId]);
+  useEffect(() => {
+    if (focusEdit !== null && editingId === null) {
+      editButtons.current.get(focusEdit)?.focus();
+      setFocusEdit(null);
+    }
+  }, [focusEdit, editingId]);
 
   const actor = { uid: session.uid, isAdmin: session.isAdmin };
   const mayPost = can(actor, 'comment.create', facts);
@@ -83,6 +106,34 @@ function Thread({ session, team, tactic, facts, people }: {
     setText('');
     setAnnounce(tp('comments.sent'));
     field.current?.focus();
+  };
+
+  const closeEdit = (id: string, note: string): void => {
+    setEditing(null);
+    setEditError(null);
+    setAnnounce(note);
+    setFocusEdit(id);
+  };
+  const saveEdit = async (): Promise<void> => {
+    if (!editing || editInFlight.current) return;
+    const text = editing.text.replace(/\r\n/g, '\n');
+    if (!draftState(text).canSend) return;
+    // The text is checked here the way the server checks it, so what is left of `invalid` after the call is a newer version (a conflict).
+    if (!isPlainText(text, true) || !validateComment(text).ok) return void setEditError('comments.err.invalid');
+    if (!online) return void setEditError('comments.err.offline');
+    editInFlight.current = true;
+    setEditBusy(true);
+    setEditError(null);
+    const r = await comments.updateComment(team.id, tactic.id, editing.id, text, editing.version);
+    editInFlight.current = false;
+    setEditBusy(false);
+    if (!r.ok) {
+      // `invalid` after a text that was checked here is a newer version (a conflict); a dropped connection or a server fault also reads as
+      // `invalid` but says why (`TransportFailure`): that is "try again", never "changed elsewhere".
+      if (r.error instanceof TransportFailure) return void setEditError('comments.edit.err.generic');
+      return void setEditError(r.error.code === 'invalid' ? 'comments.edit.conflict' : sendError(r.error.code, online));
+    }
+    closeEdit(editing.id, tp('comments.edit.saved'));
   };
 
   return (
@@ -116,6 +167,7 @@ function Thread({ session, team, tactic, facts, people }: {
               {view.items.map((c) => {
                 const name = authorName(c.authorUid, people);
                 const mine = c.authorUid !== null && c.authorUid === session.uid;
+                const mayEdit = can(actor, 'comment.update', { ...facts, comment: { authorUid: c.authorUid } });
                 const mayDelete = can(actor, 'comment.delete', { ...facts, comment: { authorUid: c.authorUid } });
                 return (
                   <li key={c.id} data-testid="comment" data-mine={mine ? 'true' : undefined}>
@@ -123,9 +175,30 @@ function Thread({ session, team, tactic, facts, people }: {
                       <strong data-testid="comment-author">{name}</strong>
                       {c.authorUid !== null && c.authorUid === tactic.authorUid ? <span className="p2-badge" data-testid="comment-tactic-author">{tp('comments.author')}</span> : null}
                       <time dateTime={new Date(c.createdAt).toISOString()} data-testid="comment-time">{fmtDateTime(c.createdAt)}</time>
+                      {c.editedAt !== undefined ? <span className="p2-comment-edited" title={fmtDateTime(c.editedAt)} data-testid="comment-edited">{tp('comments.edited')}</span> : null}
                     </p>
-                    <p className="p2-comment-body" dir="auto" data-testid="comment-body">{c.body}</p>
-                    {mayDelete ? (
+                    {editing?.id === c.id ? (
+                      <EditBox
+                        id={`${editId}-${c.id}`} text={editing.text} busy={editBusy} online={online} error={editError} field={editField}
+                        unchanged={editing.text.replace(/\r\n/g, '\n').trim() === c.body}
+                        onChange={(v) => (setEditing({ ...editing, text: v }), setEditError(null))}
+                        onSave={() => void saveEdit()}
+                        onCancel={() => closeEdit(c.id, tp('comments.edit.cancelled'))}
+                      />
+                    ) : (
+                      <p className="p2-comment-body" dir="auto" data-testid="comment-body">{c.body}</p>
+                    )}
+                    {mayEdit && editing?.id !== c.id ? (
+                      <button
+                        type="button" className="btn" disabled={!online}
+                        ref={(el) => (el ? editButtons.current.set(c.id, el) : editButtons.current.delete(c.id))}
+                        onClick={() => (setEditing({ id: c.id, version: c.version, text: c.body }), setEditError(null), setAnnounce(''))}
+                        aria-label={tp('comments.edit.label', { name })} data-testid="comment-edit"
+                      >
+                        {tp('comments.edit')}
+                      </button>
+                    ) : null}
+                    {mayDelete && editing?.id !== c.id ? (
                       <button
                         type="button" className="btn danger-outline" disabled={!online} onClick={() => setRemoving(c)}
                         aria-label={tp('comments.delete.label', { name })} data-testid="comment-delete"
@@ -198,5 +271,60 @@ function Thread({ session, team, tactic, facts, people }: {
         </ConfirmDialog>
       ) : null}
     </section>
+  );
+}
+
+/** The inline editor of one comment: a labelled text area with the same counter as a new comment, Save and Cancel; Escape cancels, Ctrl or Cmd plus Enter saves. */
+function EditBox({ id, text, busy, online, error, field, unchanged, onChange, onSave, onCancel }: {
+  readonly id: string;
+  readonly text: string;
+  readonly busy: boolean;
+  readonly online: boolean;
+  readonly error: Phase2Key | null;
+  readonly field: React.RefObject<HTMLTextAreaElement>;
+  readonly unchanged: boolean;
+  readonly onChange: (v: string) => void;
+  readonly onSave: () => void;
+  readonly onCancel: () => void;
+}) {
+  const draft = draftState(text);
+  const empty = text.trim() === '';
+  return (
+    <form
+      className="p2-form p2-comment-edit" noValidate data-testid="comment-edit-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave();
+      }}
+    >
+      <div className="p2-field">
+        <label htmlFor={`${id}-f`}>{tp('comments.edit.field')}</label>
+        <textarea
+          id={`${id}-f`} ref={field} value={text} rows={3} data-testid="comment-edit-input" dir="auto"
+          aria-describedby={`${id}-c${error || empty ? ` ${id}-e` : ''}`} aria-invalid={draft.over > 0 || empty}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              onCancel();
+            } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              onSave();
+            }
+          }}
+        />
+        <small id={`${id}-c`} className={draft.over > 0 ? 'p2-warn' : undefined} data-testid="comment-edit-counter">
+          {draft.over > 0 ? tp('comments.tooLong', { over: draft.over }) : tp('comments.counter', { used: draft.used, max: draft.max })}
+        </small>
+      </div>
+      <p id={`${id}-e`} role="alert" className="p2-warn" data-testid="comment-edit-error">{error ? tp(error, { max: teamsConfig.maxCommentsPerTactic }) : empty ? tp('comments.edit.empty') : ''}</p>
+      <div className="row-end">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy} data-testid="comment-edit-cancel">{tp('comments.edit.cancel')}</button>
+        <button type="submit" className="btn primary" disabled={busy || !draft.canSend || unchanged || !online} aria-busy={busy} data-testid="comment-edit-save">
+          {busy ? tp('comments.edit.saving') : tp('comments.edit.save')}
+        </button>
+      </div>
+    </form>
   );
 }

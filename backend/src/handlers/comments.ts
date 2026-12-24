@@ -49,7 +49,7 @@ export async function commentsAdd(ctx: UserCtx, req: Req): Promise<Result<unknow
       if (corrected) await tx.update(paths.tactic(teamId, tacticId), { commentCount: count });
       return err('quota');
     }
-    const doc: CommentDoc = { id, tacticId, authorUid: ctx.uid, body: v.value, createdAt: ctx.clock.now() };
+    const doc: CommentDoc = { id, tacticId, authorUid: ctx.uid, body: v.value, createdAt: ctx.clock.now(), version: 1 };
     await tx.set(paths.comment(teamId, tacticId, id), toDoc(doc));
     await tx.update(paths.tactic(teamId, tacticId), { commentCount: count + 1 });
     return ok(toComment(doc));
@@ -65,6 +65,36 @@ export async function commentsList(ctx: UserCtx, req: Req): Promise<Result<unkno
   if (!can(coreActor(ctx.actor), 'comment.read', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
   const docs = await ctx.store.query(paths.comments(teamId, tacticId), { orderBy: { field: 'createdAt' } });
   return ok(docs.map((d) => toComment(d.data as unknown as CommentDoc)));
+}
+
+/**
+ * PATCH (STORY-066, PM ruling 5): edit the body of a comment. The AUTHOR only (`can('comment.update')`): a team admin may delete but never
+ * edit, a former member's comment has no author, the Admin has no right. The same sanitising as a new comment (1 to 500 characters, empty is
+ * refused: delete it instead). No time window, no history; the version goes up by one and `editedAt` is set. `expectedVersion` must match
+ * the stored version (a comment from before editing counts as 1): a mismatch is `invalid` (the text was checked first, so the client reads
+ * it as "changed elsewhere", as for tactics). The same text again changes nothing (no version, no mark). The tactic is not touched.
+ */
+export async function commentsUpdate(ctx: UserCtx, req: Req): Promise<Result<unknown>> {
+  const teamId = req.params['teamId']!;
+  const tacticId = req.params['tacticId']!;
+  const body = req.body as { body: string; expectedVersion: number };
+  const clean = sanitizeMultiline(body.body);
+  const v = clean === null ? null : validateComment(clean);
+  if (v === null || !v.ok) return err('invalid');
+  return ctx.store.runTransaction(async (tx) => {
+    const f = await readTeamFacts(tx, teamId, ctx.uid);
+    const t = await readTacticDoc(tx, teamId, tacticId);
+    const c = (await tx.get(paths.comment(teamId, tacticId, req.params['commentId']!))) as CommentDoc | null;
+    if (!can(coreActor(ctx.actor), 'comment.read', tacticCtx(f, t))) return noThread(ctx.actor, f, t);
+    if (c === null) return err('not_found');
+    if (!can(coreActor(ctx.actor), 'comment.update', { ...tacticCtx(f, t), comment: { authorUid: c.authorUid } })) return err('forbidden');
+    const version = c.version ?? 1;
+    if (version !== body.expectedVersion) return err('invalid');
+    if (c.body === v.value) return ok(toComment(c));
+    const doc: CommentDoc = { ...c, body: v.value, version: version + 1, editedAt: ctx.clock.now() };
+    await tx.set(paths.comment(teamId, tacticId, c.id), toDoc(doc));
+    return ok(toComment(doc));
+  });
 }
 
 /** DELETE: the comment's author or a team admin of that team (N41); the tactic is never touched. */

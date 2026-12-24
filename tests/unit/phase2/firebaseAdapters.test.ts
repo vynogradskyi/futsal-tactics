@@ -262,6 +262,11 @@ describe('transport: built from the route table', () => {
     await s.teams.removeMember('t/1', 'u_x y');
     expect(last(calls)!.url).toBe('https://api.example.test/v1/futsal/teams/t%2F1/members/u_x%20y');
     expect(last(calls)!.init.method).toBe('DELETE');
+    answers.push(() => json({ ...COMMENT, version: 2, editedAt: 1 }));
+    await s.comments.updateComment(TEAM, 'tac1', 'c1', 'New text', 1);
+    expect(last(calls)!.url).toMatch(/\/teams\/team_alpha\/tactics\/tac1\/comments\/c1$/);
+    expect(last(calls)!.init.method).toBe('PATCH');
+    expect(JSON.parse(String(last(calls)!.init.body))).toEqual({ body: 'New text', expectedVersion: 1 });
     await s.comments.deleteComment(TEAM, 'tac1', 'c1');
     expect(last(calls)!.url).toMatch(/\/teams\/team_alpha\/tactics\/tac1\/comments\/c1$/);
     await s.teams.deleteTeam(TEAM, 'Alpha');
@@ -537,7 +542,10 @@ describe('reads: the exact queries the rules accept', () => {
     const q = find(`${T}/tactics/tac1/comments`, 'query');
     expect(q.ref.constraints).toEqual([{ orderBy: ['createdAt', 'asc'] }]);
     q.next(qSnap([{ id: 'c1', data: { ...COMMENT, tacticId: 'tac1', authorUid: null, body: 'Hi', telegramId: 5 } }]));
-    expect(got[0]).toEqual([{ id: 'c1', tacticId: 'tac1', authorUid: null, body: 'Hi', createdAt: COMMENT.createdAt }]);
+    expect(got[0]).toEqual([{ id: 'c1', tacticId: 'tac1', authorUid: null, body: 'Hi', createdAt: COMMENT.createdAt, version: 1 }]);
+    // an edited comment carries its version and the time of the edit; a comment stored before editing has neither (version 1)
+    q.next(qSnap([{ id: 'c2', data: { ...COMMENT, tacticId: 'tac1', body: 'Hi again', version: 3, editedAt: 1_700_000_500_000 } }]));
+    expect(got[1]).toEqual([{ id: 'c2', tacticId: 'tac1', authorUid: COMMENT.authorUid, body: 'Hi again', createdAt: COMMENT.createdAt, version: 3, editedAt: 1_700_000_500_000 }]);
     expect(find(`${T}/tactics/tac1`, 'doc')).toBeTruthy();
   });
 

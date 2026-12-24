@@ -8,7 +8,7 @@ import { pruneAudit } from './prune';
 import { SAFE_ID } from './handlers/access';
 import { authTelegram, invitationsAccept, invitationsPeek, sessionGet } from './handlers/auth';
 import { profileGet, profileUpdate } from './handlers/profile';
-import { commentsAdd, commentsDelete, commentsList } from './handlers/comments';
+import { commentsAdd, commentsDelete, commentsList, commentsUpdate } from './handlers/comments';
 import { invitationsCreate, invitationsList, invitationsRevoke } from './handlers/invitations';
 import { auditList, membersDemote, membersLeave, membersPromote, membersRemove } from './handlers/members';
 import { tacticsDelete, tacticsGet, tacticsList, tacticsSave, tacticsUpdate } from './handlers/tactics';
@@ -42,6 +42,7 @@ const entries: Readonly<Record<string, Entry>> = {
   'tactics.list': { user: tacticsList },
   'tactics.get': { user: tacticsGet },
   'comments.add': { user: commentsAdd },
+  'comments.update': { user: commentsUpdate },
   'comments.delete': { user: commentsDelete },
   'comments.list': { user: commentsList },
 };

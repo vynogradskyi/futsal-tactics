@@ -603,6 +603,7 @@ export function createFirebaseServices(deps: Deps): Services {
   const comments: CommentsApi = {
     watchComments,
     addComment: (teamId, tacticId, body) => transport.call<TacticComment>('comments.add', { params: { teamId, tacticId }, body: { body } }),
+    updateComment: (teamId, tacticId, commentId, body, expectedVersion) => transport.call<TacticComment>('comments.update', { params: { teamId, tacticId, commentId }, body: { body, expectedVersion } }),
     deleteComment: async (teamId, tacticId, commentId) => settle(await transport.call<unknown>('comments.delete', { params: { teamId, tacticId, commentId } })),
   };
 

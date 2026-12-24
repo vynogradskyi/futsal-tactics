@@ -70,4 +70,5 @@ export const comment: TacticComment = {
   authorUid: U_PLAYER,
   body: 'Looks good.',
   createdAt: 1_700_000_400_000,
+  version: 1,
 };

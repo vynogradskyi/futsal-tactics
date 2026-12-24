@@ -45,6 +45,7 @@ export const routes = [
   { id: 'tactics.update', method: 'PATCH', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: z.strictObject({ input: s.tacticInput, expectedVersion: z.number().int().positive() }), res: s.tactic, errors: ['forbidden', 'not_found', 'invalid'] },
   { id: 'tactics.delete', method: 'DELETE', path: '/teams/:teamId/tactics/:tacticId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
   { id: 'comments.add', method: 'POST', path: '/teams/:teamId/tactics/:tacticId/comments', auth: 'user', req: z.strictObject({ body: z.string().min(1).max(500) }), res: s.comment, errors: ['forbidden', 'not_found', 'quota', 'invalid', 'rate_limited'] },
+  { id: 'comments.update', method: 'PATCH', path: '/teams/:teamId/tactics/:tacticId/comments/:commentId', auth: 'user', req: z.strictObject({ body: z.string().min(1).max(500), expectedVersion: z.number().int().positive() }), res: s.comment, errors: ['forbidden', 'not_found', 'invalid', 'rate_limited'] },
   { id: 'comments.delete', method: 'DELETE', path: '/teams/:teamId/tactics/:tacticId/comments/:commentId', auth: 'user', req: empty, res: empty, errors: ['forbidden', 'not_found'] },
 ] as const satisfies readonly Route[];
 

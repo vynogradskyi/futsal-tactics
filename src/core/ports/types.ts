@@ -132,4 +132,8 @@ export interface TacticComment {
   readonly authorUid: UserId | null;
   readonly body: string;
   readonly createdAt: number;
+  /** Starts at 1; every edit adds one (`expectedVersion` of an edit). A comment stored before editing existed has no version and counts as 1. */
+  readonly version: number;
+  /** Set by an edit only: when the body was last changed. Shown as "(edited)". No history is kept. */
+  readonly editedAt?: number | undefined;
 }

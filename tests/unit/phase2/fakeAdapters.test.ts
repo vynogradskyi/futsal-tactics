@@ -148,6 +148,25 @@ describe('watch subscriptions are filtered like the rules and follow every write
     expect(await admin.c.teams.createTeam('Synthetic Kites')).toEqual({ ok: false, error: { code: 'invalid' } });
   });
 
+  it('a comment is edited by its author only, with a version and an edited mark; tags are normalised on save (STORY-066, 062)', async () => {
+    const w = await world();
+    const coach = await w.as('coachA');
+    const player = await w.as('playerA1');
+    const teamId = coach.session.teamIds[0]!;
+    const saved = await coach.c.tactics.saveTactic(teamId, { title: 'Corner play', tags: [' Corner ', 'PRESSING', 'corner'], visibility: 'team', content: structuredClone(tacticContent) });
+    expect(saved.ok && saved.value.tags).toEqual(['corner', 'pressing']);
+    expect(await coach.c.tactics.saveTactic(teamId, { title: 'Bad tag', tags: ['no!'], visibility: 'team', content: structuredClone(tacticContent) })).toEqual({ ok: false, error: { code: 'invalid' } });
+    if (!saved.ok) return;
+    const c = await player.c.comments.addComment(teamId, saved.value.id, 'First');
+    if (!c.ok) throw new Error('comment');
+    expect(c.value.version).toBe(1);
+    expect(await coach.c.comments.updateComment(teamId, saved.value.id, c.value.id, 'Hijack', 1)).toEqual({ ok: false, error: { code: 'forbidden' } });
+    const edited = await player.c.comments.updateComment(teamId, saved.value.id, c.value.id, 'Second', 1);
+    expect(edited).toMatchObject({ ok: true, value: { body: 'Second', version: 2 } });
+    expect(edited.ok && typeof edited.value.editedAt).toBe('number');
+    expect(await player.c.comments.updateComment(teamId, saved.value.id, c.value.id, 'Third', 1)).toEqual({ ok: false, error: { code: 'invalid' } });
+  });
+
   it('re-notifies on every write: a shared tactic reaches the other member, a draft does not', async () => {
     const w = await world();
     const coach = await w.as('coachA');
