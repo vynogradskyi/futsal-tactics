@@ -180,3 +180,11 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Hosting: real build (`.env.real`), version `4443437b0789` (was `6cf241f19b1b`), includes the `/privacy` rewrite. `/privacy/` 200. `tests/e2e-real/guest.spec.ts` against the live domain: 3 passed. Local `dist/` and `public/` rebuilt as the guest off build (version `110fd7511cfd`).
 - Not verified: Save and createTeam with a signed-in session (needs a Telegram login), the new routes with a real session (account delete, privacy, comment edit), `futsal:auth-sweep` against live.
 - Rollback, reverse order: (1) client: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version); (2) server: `gcloud run services update-traffic futsal-api --to-revisions futsal-api-00002-t5x=100 --region europe-west1 --project vynogradskyi-platform` (counters may drift on the old revision; the new code heals them); (3) IAM: `gcloud projects remove-iam-policy-binding vynogradskyi-platform --member=serviceAccount:futsal-api@vynogradskyi-platform.iam.gserviceaccount.com --role=projects/vynogradskyi-platform/roles/futsalAuthUserDelete` (the role can then be deleted). After any `erase_auth_user_failed` log line run `npm run futsal:auth-sweep` in the platform checkout (dry run first, `--apply` after).
+
+## Release 2026-12-25 (second): view switcher and menu close (STORY-143, BUG-002)
+
+- Owner: "merge and deploy". Client-only Hosting deploy; no Cloud Run, IAM, Rules or Firestore change. Merged fast-forward into `main` (commit 1da629b after a rebase onto the owner's backlog commit 8809200), feature branch deleted locally and on origin.
+- Real build (`.env.real`), `firebase deploy --only hosting`: version `b30a70769fad` (was `4443437b0789`). `version.json` matches on the custom domain and on `web.app`; `/`, `/privacy/`, `/join/` 200; the deployed bundle contains the "Enter the team" string; `tests/e2e-real/guest.spec.ts` against the live domain: 3 passed.
+- Not verified: the switcher and the menu close with a signed-in session (needs a Telegram login); STORY-143 TC-12 (manual, VoiceOver and designer sign-off).
+- Local `dist/` and `public/` rebuilt as the guest off build (version `f9e767b08687`).
+- Rollback: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version `4443437b0789`).

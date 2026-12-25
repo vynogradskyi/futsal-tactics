@@ -110,3 +110,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-25 release: futsal-api 00004-rov at 100%, IAM role, client 4443437b0789 live (STORY-097)
 2026-12-25 fix: account menu closes on an outside press and Escape, focus to avatar (BUG-002); not committed, on review
 2026-12-25 feat: role view switcher, Enter the team, Back to Admin view, Admin view redirects (STORY-143); on review
+2026-12-25 release: client b30a70769fad live, view switcher and menu close (STORY-143, BUG-002)
