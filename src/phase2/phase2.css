@@ -76,6 +76,7 @@
 /* Tactic library, Save dialog, tactic detail (slice 7) */
 .p2-main.wide { max-width: 960px; }
 .p2-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.p2-team-link { align-self: flex-start; max-width: 100%; }
 .p2-tabs .btn[aria-current='page'] { background: #e7efff; border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .p2-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
 .p2-filters .p2-field { flex: 1 1 220px; margin: 0; }

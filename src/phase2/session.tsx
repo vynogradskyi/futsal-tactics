@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ApiError, OnData, OnError, Result, Services, Session, Unsubscribe } from '@/core/ports';
+import { viewStore } from '@/adapters/viewStore';
+import { activeTeamStore } from '@/adapters/activeTeamStore';
+import { forgetKnownTeams } from './knownTeams';
 import { clearSessionMarker, setSessionMarker } from '@/adapters/sessionMarker';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { deletePhase, setDeletePhase } from './accountDelete';
@@ -62,6 +65,8 @@ export function SessionProvider({ services, children }: { readonly services: Ser
       state,
       expired,
       signOut: async () => {
+        // The view and the active team stay on this device for the next login (STORY-143 AC 9); only what was loaded for this person goes.
+        if (state.status === 'in') forgetKnownTeams(state.session.uid);
         await services.auth.signOut();
         clearSessionMarker();
         sessionPendingStore().clear();
@@ -69,8 +74,15 @@ export function SessionProvider({ services, children }: { readonly services: Ser
       },
       deleteAccount: async (opts) => {
         setDeletePhase('running'); // the page behind must not send the person to the login screen when the session ends
+        const uid = state.status === 'in' ? state.session.uid : null;
         const r = await services.auth.deleteAccount(opts);
         if (r.ok) {
+          // A deleted account leaves no preference behind on this device (the view and the active team are keyed by its id).
+          if (uid) {
+            viewStore.clear(uid);
+            activeTeamStore.clear(uid);
+            forgetKnownTeams(uid);
+          }
           clearSessionMarker();
           sessionPendingStore().clear();
           inviteVault.clear();

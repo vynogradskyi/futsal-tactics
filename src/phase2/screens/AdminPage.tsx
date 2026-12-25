@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
 import type { ApiError, Member, Session, Team } from '@/core/ports';
 import { TransportFailure } from '@/core/ports';
 import { teamsConfig } from '@/core/teams/config';
-import { cleanLine, createRequestKey, validateTeamName } from '@/core/teams';
+import { TEAM_LANDING, cleanLine, createRequestKey, teamView, validateTeamName } from '@/core/teams';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
@@ -12,6 +13,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
 import { InvitePanel } from '../ui/InvitePanel';
 import { MemberList } from '../ui/Members';
+import { applyView } from '../view';
 import { PageFrame } from '../ui/PageFrame';
 import { NotFound } from './pages';
 
@@ -132,7 +134,10 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const panel = useId();
+  const [, navigate] = useLocation();
   const closing = team.status === 'deleting';
+  // Only a team he belongs to can be entered (STORY-143, AC 1, 8); entering shows only what his member role allows.
+  const member = session.teamIds.includes(team.id);
   return (
     <li className="p2-card-static" data-testid={`admin-team-${team.id}`} data-team-name={team.name}>
       <div className="p2-card-head">
@@ -150,6 +155,21 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
       {team.teamAdmins.length === 0 ? <p className="note">{tp('admin.team.noAdminHelp')}</p> : null}
       {closing ? <p className="p2-warn" role="status"><Icon name="warn" /> {tp('admin.team.deleting')}</p> : null}
       <div className="p2-actions">
+        {member ? (
+          <button
+            type="button"
+            className="btn primary"
+            aria-label={tp('view.enter.aria', { name: team.name })}
+            disabled={closing}
+            onClick={() => {
+              applyView(session.uid, teamView(team.id), true);
+              navigate(TEAM_LANDING);
+            }}
+            data-testid="team-enter"
+          >
+            {tp('view.enter')}
+          </button>
+        ) : null}
         <button type="button" className="btn" aria-expanded={open} aria-controls={panel} aria-label={open ? tp('admin.team.hide', { name: team.name }) : tp('admin.team.manage', { name: team.name })} onClick={() => setOpen(!open)} data-testid="team-manage">
           {open ? '▾' : '▸'} {tp('admin.members.title')}
         </button>

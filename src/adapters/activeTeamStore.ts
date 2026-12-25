@@ -31,6 +31,16 @@ export const activeTeamStore = {
     }
     listeners.forEach((l) => l());
   },
+  /** Forgets the choice of one account (account deletion). */
+  clear(uid: UserId, storage?: Pick<Storage, 'removeItem'>): void {
+    memory.delete(uid);
+    try {
+      (storage ?? window.localStorage).removeItem(activeTeamKey(uid));
+    } catch {
+      /* nothing to remove */
+    }
+    listeners.forEach((l) => l());
+  },
   subscribe(l: () => void): () => void {
     listeners.add(l);
     return () => void listeners.delete(l);

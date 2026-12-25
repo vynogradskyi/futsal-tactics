@@ -97,8 +97,16 @@ export const enPhase2 = {
   'teams.switch.count': '{count} of {max} teams',
   'teams.switch.current': 'Current',
   'teams.switch.manage': 'Team and members',
-  'teams.switch.admin': 'Admin console',
   'teams.switch.close': 'Close',
+  'view.title': 'Your views',
+  'view.open': 'Current view: {name}. Change view',
+  'view.admin': 'Admin',
+  'view.admin.note': 'Team names and members only',
+  'view.enter': 'Enter the team',
+  'view.enter.aria': 'Enter the team {name}',
+  'view.back': 'Back to Admin view',
+  'view.announce.admin': 'Admin view',
+  'view.announce.team': 'Team view: {name}',
 
   // generic refusals (one sentence each, with the next step)
   'err.generic': 'That did not work. Try again.',

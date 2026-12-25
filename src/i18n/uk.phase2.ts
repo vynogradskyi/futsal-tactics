@@ -104,8 +104,16 @@ export const ukPhase2: Readonly<Record<Phase2Key, string>> = {
   "teams.switch.count": "{count} із {max} команд",
   "teams.switch.current": "Поточна",
   "teams.switch.manage": "Команда й учасники",
-  "teams.switch.admin": "Керування платформою",
   "teams.switch.close": "Закрити",
+  "view.title": "Твої режими",
+  "view.open": "Поточний режим: {name}. Змінити режим",
+  "view.admin": "Адміністратор",
+  "view.admin.note": "Лише назви команд і учасники",
+  "view.enter": "Увійти до команди",
+  "view.enter.aria": "Увійти до команди «{name}»",
+  "view.back": "Назад у режим адміністратора",
+  "view.announce.admin": "Режим адміністратора",
+  "view.announce.team": "Режим команди: {name}",
 
   // generic refusals
   "err.generic": "Не вийшло. Спробуй ще раз.",

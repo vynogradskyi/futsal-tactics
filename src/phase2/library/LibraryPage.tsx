@@ -92,6 +92,8 @@ function TeamLibrary({ session, scope, teamId, teamName, title }: {
         <Link href="/tactics/team" className="btn" aria-current={scope === 'team' ? 'page' : undefined} data-testid="tab-team">{tp('lib.nav.team')}</Link>
       </nav>
       <p className="p2-sub" data-testid="library-team">{tp('lib.team.in', { team: teamName })}</p>
+      {/* The team page is one step from here (STORY-143, AC 2): its members and, for a team admin, its controls. */}
+      <Link href={`/teams/${teamId}`} className="btn p2-team-link" data-testid="library-team-page">{tp('teams.switch.manage')}</Link>
 
       {list.error ? (
         <div role="alert" data-testid="library-error">

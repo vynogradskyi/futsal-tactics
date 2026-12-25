@@ -104,8 +104,16 @@ export const ruPhase2: Readonly<Record<Phase2Key, string>> = {
   'teams.switch.count': '{count} из {max} команд',
   'teams.switch.current': 'Текущая',
   'teams.switch.manage': 'Команда и участники',
-  'teams.switch.admin': 'Управление платформой',
   'teams.switch.close': 'Закрыть',
+  'view.title': 'Твои режимы',
+  'view.open': 'Текущий режим: {name}. Сменить режим',
+  'view.admin': 'Администратор',
+  'view.admin.note': 'Только названия команд и участники',
+  'view.enter': 'Войти в команду',
+  'view.enter.aria': 'Войти в команду «{name}»',
+  'view.back': 'Назад в режим администратора',
+  'view.announce.admin': 'Режим администратора',
+  'view.announce.team': 'Режим команды: {name}',
 
   // generic refusals
   'err.generic': 'Не получилось. Попробуй ещё раз.',

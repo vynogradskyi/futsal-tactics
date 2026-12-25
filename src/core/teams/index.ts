@@ -12,3 +12,4 @@ export * from './preview';
 export * from './tacticMap';
 export * from './commentView';
 export * from './sanitize';
+export * from './views';

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Route, Switch, useLocation } from 'wouter';
-import type { Services } from '@/core/ports';
+import { Redirect, Route, Switch, useLocation } from 'wouter';
+import type { Services, Session } from '@/core/ports';
+import { ADMIN_LANDING } from '@/core/teams';
 import { resumeTarget } from '@/core/pending';
 import { isAccountPath } from '@/core/nav';
 import { setDeletePhase, useDeletePhase } from './accountDelete';
@@ -19,6 +20,8 @@ import { LibraryPage } from './library/LibraryPage';
 import { SaveFlow } from './library/SaveFlow';
 import { TacticPage } from './library/TacticPage';
 import { SessionProvider, useAccount } from './session';
+import { useKnownTeams } from './knownTeams';
+import { useView, useViewSync } from './view';
 import { AccountMenu } from './ui/AccountMenu';
 import { Modal } from './ui/Modal';
 import { ExpiryBanner } from './ui/ExpiryBanner';
@@ -104,6 +107,59 @@ function StandalonePrivacy({ onShowBoard }: { readonly onShowBoard: (b: boolean)
   return <PrivacyPage account={false} />;
 }
 
+/**
+ * AC 16: in the Admin view the My tactics and Team tactics addresses lead to the Admin console. The page is not built before the answer, so none of
+ * its content is drawn or requested; the redirect replaces the entry, so the Back button does not return to a page that cannot be shown.
+ */
+function TeamViewOnly({ session, children }: { readonly session: Session; readonly children: ReactNode }) {
+  const { view, switcher } = useView(session);
+  // An Admin with no team has one view only (AC 5): nothing changes for him, the page says "no access" as before.
+  if (switcher && view?.kind === 'admin') return <Redirect to={ADMIN_LANDING} replace />;
+  return <>{children}</>;
+}
+
+/** The pages are rebuilt when the view changes, so nothing of the view that was left stays on screen (AC 11). */
+function ViewBoundary({ children }: { readonly children: ReactNode }) {
+  const { state } = useAccount();
+  const { token } = useView(state.status === 'in' ? state.session : null);
+  return <Fragment key={token}>{children}</Fragment>;
+}
+
+/** Keeps the history entry, the device choice and the active team in line with the current view (AC 9, 10, 11). Draws nothing. */
+function ViewSync() {
+  const { state } = useAccount();
+  useViewSync(state.status === 'in' ? state.session : null);
+  return null;
+}
+
+/** The live region that says which view is open after a change (AC 11). Not spoken for the view a session starts in. */
+function ViewAnnouncer() {
+  const { state } = useAccount();
+  if (state.status !== 'in') return null;
+  return <Announcer session={state.session} />;
+}
+
+function Announcer({ session }: { readonly session: Session }) {
+  const { view, token } = useView(session);
+  // The name comes from the teams the header chip already loaded: the announcer opens no listener of its own.
+  const known = useKnownTeams(session.uid);
+  const seen = useRef<string | null>(null);
+  const [text, setText] = useState('');
+  const name = view?.kind === 'team' ? known?.find((t) => t.id === view.teamId)?.name : undefined;
+  useEffect(() => {
+    if (!view || token === seen.current) return;
+    const first = seen.current === null;
+    if (view.kind === 'admin') {
+      seen.current = token;
+      if (!first) setText(tp('view.announce.admin'));
+    } else if (name !== undefined) {
+      seen.current = token;
+      if (!first) setText(tp('view.announce.team', { name }));
+    }
+  }, [view, token, name]);
+  return <p className="sr-only" role="status" aria-live="polite" data-testid="view-live">{text}</p>;
+}
+
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
   const [path] = useLocation();
   if (path === '/privacy' && (services === null || !hasSessionMarker())) return <StandalonePrivacy onShowBoard={props.onShowBoard} />;
@@ -137,7 +193,10 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
       <ExpiryBanner />
       <DeletedNotice />
       <PrivacyNotice />
+      <ViewSync />
+      <ViewAnnouncer />
       <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />
+      <ViewBoundary>
       <Switch>
         <Route path="/" />
         <Route path="/login">
@@ -156,10 +215,10 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
           {(p) => <Protected title={tp('teams.title')}>{(s) => <TeamPage session={s} id={p.id} />}</Protected>}
         </Route>
         <Route path="/tactics">
-          <Protected title={tp('lib.mine.title')}>{(s) => <LibraryPage session={s} scope="mine" />}</Protected>
+          <Protected title={tp('lib.mine.title')}>{(s) => <TeamViewOnly session={s}><LibraryPage session={s} scope="mine" /></TeamViewOnly>}</Protected>
         </Route>
         <Route path="/tactics/team">
-          <Protected title={tp('lib.team.title')}>{(s) => <LibraryPage session={s} scope="team" />}</Protected>
+          <Protected title={tp('lib.team.title')}>{(s) => <TeamViewOnly session={s}><LibraryPage session={s} scope="team" /></TeamViewOnly>}</Protected>
         </Route>
         <Route path="/tactics/:id">
           {(p) => <Protected title={tp('tactic.loading')}>{(s) => <TacticPage session={s} id={p.id} />}</Protected>}
@@ -174,6 +233,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
           <NotFound />
         </Route>
       </Switch>
+      </ViewBoundary>
     </>
   );
 }
