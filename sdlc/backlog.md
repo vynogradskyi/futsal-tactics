@@ -20,6 +20,8 @@ Change log of this file:
 - 2026-12-25 STORY-143 owner round three: AC 14 accepted with the QA wording (TC-10 updated), AC 16 states that the team page address is not redirected and keeps AC 8; all questions closed except the non-blocking designer item; status stays Draft until the owner's explicit "Ready to implement".
 - 2026-12-25 developer: BUG-002 and STORY-143 implemented on the branch `feat/view-switcher` (status On review, not committed, not merged); results are in the two tasks.
 
+- 2026-12-25 owner answers on gates: OQ-9 not blocking while all members are 18+, OQ-11 name "Futsal Tactics", OQ-D3 numbers recorded with a re-check on 2026-12-27, PP-5 stays open (explained), phase 4 paused; see "Open gates" and `sdlc/rules.md`.
+
 ## How to read
 
 - IDs: `EPIC-NNN`, `STORY-NNN`, `BUG-NNN`; independent numbering, never reused. No bugs yet.
@@ -37,13 +39,15 @@ Change log of this file:
 | PP-3 | Write path | CLOSED, approved 22.12.2026: API-only writes (clients read through Firestore Rules, every write goes through `platform-api`) | Unblocks STORY-090, 057, 064, 067 (design of data access); the PP-3-alt clauses in the Rules stay a commented block |
 | PP-4 | GitHub account that owns the private `platform` repo | CLOSED, approved 22.12.2026: `vynogradskyi` | Unblocks branching and PRs in `platform` (phase 3), STORY-095 |
 | PP-6 | Telegram front end | CLOSED, approved 22.12.2026: Telegram pop-up (callback) widget; redirect mode only with a `state` parameter (option b of docs/08 17.6) | Unblocks the real widget on staging (STORY-040, 041); the real bot still needs OQ-11 |
-| OQ-D3 | Check live Firestore backups and point-in-time recovery | PENDING DEVOPS RESULT: the owner asked devops to run the check (22.12.2026) | STORY-082, and so the phase 4 release (photos) |
-| PP-5 | Deploy mode | OPEN | STORY-097; the real deploy of the app |
-| OQ-9 | Legal check on minors' photos before phase 4 ships | OPEN | STORY-083, release of EPIC-009 (phase 4) |
-| OQ-11 | Product name | OPEN | Blocks the real bot name (and the repo name, GIF credit text: STORY-095, 097, 040); does not block staging with a test bot name |
+| OQ-D3 | Check live Firestore backups and point-in-time recovery | ANSWERED 25.12.2026 (owner-confirmed): point-in-time recovery 7 days, weekly backups kept 56 days. Follow-up: re-check on 2026-12-27 that the first weekly backup exists | STORY-082 (privacy notice retention wording uses these numbers); phase 4 release |
+| PP-5 | Deploy mode | OPEN, not decided (the owner asked what it means, 25.12.2026). Plain words: manual `firebase deploy --only hosting` stays the practice since 21.12.2026; the question is only whether a CI deploy is wanted after 2027-01-01. PM recommends manual | STORY-097; the real deploy of the app |
+| OQ-9 | Legal check on minors' photos before phase 4 ships | NOT BLOCKING while all roster members are 18+ (owner, 25.12.2026: "for now there won't be minors, only 18+ players"). Returns as a release gate if minors are ever added; consent checkbox and record stay as designed. The privacy notice contact line and legal wording stay a separate open item | STORY-083, release of EPIC-009 (phase 4) only if minors are added |
+| OQ-11 | Product name | ANSWERED 25.12.2026 (owner-confirmed): "Futsal Tactics". To do: check the bot handle is free in BotFather. The real bot needs a new token and the BotFather domain setup later; each Costs or production step needs a separate owner go. Follow-up: update the working name in AGENTS.md, project.md, page title, GIF credit text and settle the repo name (listed, not edited) | The real bot name (STORY-095, 097, 040) is now known; handle check pending |
 | PP-2 | Guest read path; formally open, not needed (no public viewing) | OPEN, not needed | none |
 | (decision) | Owner approves the delivery path to devices (STORY-132) and the GIF go/no-go and any quality-reducing GIF fallback (STORY-125, 035) | OPEN | STORY-124, 126, 131, 088; STORY-035 fallbacks |
 | (information, not a decision) | Owner approves the final preset drawings (STORY-110) and names the two Tier-1 iPad models later (STORY-122) | OPEN | STORY-110, STORY-122 |
+
+Paused work (owner, 25.12.2026, "don't start phase 4 yet"): phase 4 (EPIC-009 roster, squads, photos, stickers, and its stories) is PAUSED until the owner lifts it. Status "Postponed by owner" applies to the phase as a whole; no phase 4 story is started or moved to Ready.
 
 Phases (owner, 22.12.2026): 1 guest board (live); 2 login, teams, library and comments built locally against the fake backend and the emulator; 3 platform port, staging and go-live of login and teams (backend port into the platform repo, staging project, real Telegram login, teams go live); 4 roster, squads, photos, stickers (the former "phase 3"; gates OQ-9 and OQ-D3).
 

@@ -1,6 +1,6 @@
 # Standing project rules
 
-Updated: 22.12.2026. Agreed owner decisions with dates. They add to the common rules in `.kit/rules/common.md` and win where they conflict. A later explicit owner instruction wins; after a decision changes, update the documentation.
+Updated: 25.12.2026. Agreed owner decisions with dates. They add to the common rules in `.kit/rules/common.md` and win where they conflict. A later explicit owner instruction wins; after a decision changes, update the documentation.
 
 Dates: decisions given by the owner on 21.12.2026 carry that date. Decisions 1 to 22 of `docs/01-pm-requirements.md` (change log, section 0) carry no calendar date in the documents; they are written "date not recorded" and cite the decision number. Full text and reasons stay in `docs/01-pm-requirements.md` (requirements win over the backlog), `docs/06-stack-decision.md` and `docs/07-deploy-plan.md`; this file keeps only the decision itself.
 
@@ -103,10 +103,12 @@ Where developer and architect disagreed, the developer's recommendation was take
 
 Do not treat these as approved or start work that depends on them. PP-1, PP-3, PP-4 and PP-6 are no longer open: see "Owner decisions, 22.12.2026" below.
 
-- PP-5: deploy mode for the real app (manual is the working assumption; automatic on push to `main` is a separate owner decision because of cost).
-- OQ-D3: check of live Firestore backups and point-in-time recovery for deleted inline data. PENDING the devops result (the owner asked devops to run it on 22.12.2026). Blocks STORY-082 and the phase 4 release.
-- OQ-9: legal check (EU users, minors) before photos ship; a release gate for phase 4.
-- OQ-11: product name. The working name is "Futsal Tactics Board"; the domain is `futsal-tactics.vynogradskyi.com`. The name is not decided; it is needed for the bot name, so it blocks the real bot (and the repository name and the GIF credit text), not staging with a test bot name.
+Update 25.12.2026: OQ-9, OQ-11 and OQ-D3 were answered by the owner, see "Owner decisions, 25.12.2026" below; only PP-5 and PP-2 remain open.
+
+- PP-5: deploy mode for the real app. OPEN (the owner asked what it means on 25.12.2026; not decided). In one line: manual `firebase deploy --only hosting` stays the practice since 21.12.2026; the only question is whether a CI deploy is wanted after 2027-01-01 (PM recommends manual).
+- (answered 25.12.2026) OQ-D3: backups checked, see below. The follow-up check on 2026-12-27 is open.
+- (answered 25.12.2026) OQ-9: no longer blocks phase 4 while all roster members are 18+; returns as a release gate if minors are ever added.
+- (answered 25.12.2026) OQ-11: the product name is "Futsal Tactics"; the handle check in BotFather is a to-do.
 - PP-2 (guest read path) is not needed while visibility is team-only and stays formally open.
 
 ## Owner decisions, 22.12.2026 (gates answered; phases renumbered)
@@ -121,6 +123,16 @@ Owner-confirmed on 22.12.2026 ("approve all defaults"), confirming the sessions 
 - Still open: PP-5 (deploy mode), OQ-9 (legal check on photos), OQ-11 (product name; blocks the real bot, not staging with a test bot name).
 - Phases renumbered by the owner: phase 1 guest board (live); phase 2 login, teams, library and comments built locally against the fake backend and the emulator (number unchanged); phase 3 platform port, staging and go-live of login and teams (backend port into the platform repo, staging project, real Telegram login, teams go live); phase 4 roster, squads, photos, stickers (the former phase 3; EPIC-009, OQ-9, OQ-D3). Older entries in this file that say "phase 3" for the roster work are read as phase 4. History lines in `sdlc/history.md` stay as written.
 - "Closed" here means the decision is made. It is not a go for production, a deploy or a change of a live project: those stay separate owner steps.
+
+## Owner decisions, 25.12.2026 (OQ-9, OQ-11, OQ-D3 answered; PP-5 asked; phase 4 paused)
+
+Owner-confirmed on 25.12.2026. Each item is a decision on the gate only; none is a go for production, a deploy, a Costs step or a change of a live project.
+
+- OQ-9 (legal check on photos of minors): the owner said "for now there won't be minors, only 18+ players". The gate does NOT block phase 4 while all roster members are 18+. It returns as a release gate if minors are ever added. The upload checkbox and the minimal consent record stay as designed (team admin responsibility). Separate open item, not decided: the contact line and the legal wording of the privacy notice.
+- OQ-11 (product name): the owner said "Futsal Tactics". It is the product name for the real bot. To do, not decided: check that the bot handle is free in BotFather. The real bot needs a new token and, later, the BotFather domain setup; each Costs or production step needs a separate owner go. The domain `futsal-tactics.vynogradskyi.com` is unchanged. Follow-up (not done here): replace the working name "Futsal Tactics Board" in `AGENTS.md`, `sdlc/project.md`, the page title and the GIF credit text, and settle the repository name; no rule lets the assistant rename these on this confirmation alone, so the owner lists or approves that edit.
+- OQ-D3 (backups): answered earlier by devops and the owner: point-in-time recovery 7 days, weekly backups kept 56 days. Follow-up: re-check on 2026-12-27 that the first weekly backup exists.
+- PP-5 (deploy mode): NOT decided, stays OPEN. The owner asked what it means. Plain explanation: manual `firebase deploy --only hosting` stays the practice since 21.12.2026; the question is only whether a CI deploy is wanted after 2027-01-01. PM recommends manual.
+- Phase 4 (roster, squads, photos, stickers; EPIC-009) is PAUSED: the owner said "don't start phase 4 yet". No phase 4 work starts until the owner lifts the pause.
 
 ## Keeping documentation current
 

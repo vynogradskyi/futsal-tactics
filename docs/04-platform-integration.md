@@ -3,6 +3,7 @@
 Status: assessment and proposal, read-only investigation. Nothing was changed, deployed, committed or pushed in any repository. No credentials or secrets were read or used.
 Date: 2026-12-21.
 Owner decision (given): the backend of this app EXTENDS the existing `platform` project (`vynogradskyi-platform`); the UI lives in a NEW, separate repository (this directory, `futsal-tacticts`).
+Update 25.12.2026 (owner): OQ-9 does not block phase 4 while all members are 18+; OQ-11 product name is "Futsal Tactics"; OQ-D3 answered (point-in-time recovery 7 days, weekly backups 56 days); PP-5 stays open. Where this document lists them as open, the update wins; see `sdlc/rules.md` "Owner decisions, 25.12.2026".
 Context only: `docs/01-pm-requirements.md` (being updated concurrently). Requirement IDs (A1, D1, OQ-1, R2 ...) refer to that file.
 
 Everything under "Proposal" or "Recommendation" is a recommendation to the owner. Items marked **[owner]** need an owner decision before work starts (cost, permissions, production data, deletion, tariffs).
