@@ -107,5 +107,6 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-24 fix: Russian and Ukrainian wording after independent review, privacy notice v3 (STORY-142)
 2026-12-24 fix: QA findings of phase 2 completion (P2C-1 to 4, D8), 503 on team delete (STORY-062, 066)
 2026-12-24 docs: completion port record and runbook, status lines (STORY-097)
+2026-12-25 release: futsal-api 00004-rov at 100%, IAM role, client 4443437b0789 live (STORY-097)
 2026-12-25 fix: account menu closes on an outside press and Escape, focus to avatar (BUG-002); not committed, on review
 2026-12-25 feat: role view switcher, Enter the team, Back to Admin view, Admin view redirects (STORY-143); on review
