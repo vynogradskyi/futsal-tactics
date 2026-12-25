@@ -928,6 +928,42 @@ Result of implementation and verification (developer, 22.12.2026; fake backend o
 
 ---
 
+### STORY-137 Library tab with own animations
+Req: new (owner request, 22.12.2026); touches EPIC-007 and OQ-T1. Phase: not set. Priority: not yet set by the owner. Status Needs clarification.
+As a coach I want a separate Library tab with ready-to-use animations, where I can also add my own, so that I can open a tactic and show it without recording it again.
+
+Owner decision (22.12.2026): the library has a default set that is available to every user (guests included, no login). Users can also add their own animations, visible only to the user who added them.
+
+PM proposal for the rest (not approved):
+- A "Library" tab next to "Board", with two sections: "Ready-made" (STORY-138) and "Mine".
+- "Add to library" after a recording is stopped: a name, then the animation appears in "Mine" with a thumbnail.
+- "Mine" is kept on this device, with no login and no backend. With accounts (phase 2) it becomes My tactics (STORY-058); how device entries move over is to be decided.
+- Opening an entry shows it in playback and works on a copy: the library entry is not changed.
+
+AC (draft, follows the proposal):
+- Given the Library tab, then a guest sees both sections, also offline, and no backend request is made.
+- Given a stopped recording, when I add it with a name, then it is listed in "Mine" and survives a reload.
+- Given an entry of mine, then I can play it, download its GIF, rename it and delete it (with Undo or confirmation).
+- Given a board with an unsaved recording, when I open an entry, then I am asked before that recording is replaced.
+
+Superseded in part (25.12.2026): the new menu (EPIC-018) puts own animations in My Tactics and the default set in the Public Library.
+
+Open questions for the owner:
+- P-1. Answered (22.12.2026): the default set is for every user; what a user adds is visible only to that user. No public gallery, so OQ-T1 does not change.
+- P-2. Is keeping your own animations on this device enough for a first version? A browser can clear them.
+- P-3. Does the library need folders or tags (corner, kick-in, pressing), or is one list enough at first?
+
+### STORY-138 Predefined set of library animations
+Req: new (owner request, 22.12.2026). Priority: not yet set by the owner. Status Needs clarification (parked: the owner is researching how to add them). Depends STORY-137.
+As a coach I want a ready-made set of animations so that the library is useful from the first day.
+Decided (owner, 22.12.2026): the default set is available to every user, with no login.
+
+To discuss when the research is ready:
+- Which situations, how many, and in which order they matter. Owner examples (25.12.2026): classic corner play, classic butterfly movement.
+- Source and rights: our own recordings, or material from others, which needs permission (the repository is public).
+- How one is added: PM proposal is to record it on the board and ship it with the app (works offline, no backend cost).
+- Names and step texts in English, Russian and Ukrainian.
+
 # EPIC-008 Comments (phase 2, minimal)
 
 ### STORY-064 Comment on a tactic
@@ -1432,6 +1468,57 @@ AC: Given I started a recording from a preset, then the Save dialog suggests the
 
 ---
 
+### STORY-135 Preset "Defence high pressure"
+Req A8, DS 8.17. Phase 1. Priority: not yet set by the owner. Status Backlog. Depends STORY-109, STORY-110, STORY-134. Source: owner's board screenshot, 22.12.2026.
+As a coach I want a "Defence high pressure" starting position so that I can show how we press the opponent's build-up without placing eleven pieces by hand.
+
+Proposed layout (Full court, DS 8.17 units of 10 cm; numbers are the shirt numbers shown on the discs; read from the screenshot, so approximate to about 0.2 m):
+
+| Side 1 (x,y), pressing | Side 2 (x,y), with the ball | Ball |
+|---|---|---|
+| GK (12,100), 2 (84,100), 3 (228,36), 4 (234,183), 5 (277,98) | GK (388,100), 2 (304,100), 3 (245,8), 4 (261,195), 5 (57,98) | at Side 2 player 2, on the side facing Side 1 player 5 (about 296,99) |
+
+AC:
+- Given the Positions menu, then it has a seventh preset "Defence high pressure" with a thumbnail, the pill "Full court" and the line "Side 1 presses high; Side 2 builds from its own half."
+- Given I apply it, then the eleven pieces stand as in the table, and Side 2 player 2 holds the ball (STORY-134): dragging that player takes the ball along.
+- Given it is applied, then the existing preset rules hold: Undo, only before the first recorded step, identities kept (STORY-109, 111). It has no Left/Right option.
+- Given widths of 360 px, iPad and 1280 px, then no two players overlap and the ball is not under any disc (the rule of STORY-110).
+
+Notes (QA, computed from the coordinates, not yet tried on screen):
+- At 360 px two pairs would overlap: Side 1 player 5 and Side 2 player 2 (2.7 m apart, about 3.3 m needed), and, by a hair, the two players numbered 3 at the top touchline.
+- With the ball between Side 1 player 5 and its holder, that gap needs about 4.4 m.
+
+Open questions for the owner:
+- P-1. Room for the ball on a phone. Proposal: move Side 1 player 5 back about 1.7 m, to (260,98), and Side 2 player 3 up 0.1 m, to (245,7). Alternative: keep the pressing player closer (about 0.7 m back) and put the ball on the touchline side of its holder.
+- P-2. Should the ball be held by Side 2 player 2 (proposal; it looks so in the screenshot), or lie free? STORY-134 left the presets with a free ball, so this would be the first preset with a held one.
+- P-3. Is the name "Defence high pressure" right for the menu?
+When approved: add the row to DS 8.17 and the meaning to docs/01 OQ-P11 (the set grows from six to seven).
+
+### STORY-136 Presets "Out on own side" and "Out in attack"
+Req A8, DS 8.17. Phase 1. Priority: not yet set by the owner. Status Backlog. Depends STORY-109, STORY-110, STORY-112. Source: owner request, 22.12.2026.
+As a coach I want a kick-in starting position for our own half as well as for attack so that I can show both ways out.
+
+- "Out in attack" is the existing "Out" preset (kick-in 10 m inside the opponent's half), renamed; its layout does not change.
+- "Out on own side" is new. Proposed layout (Full court, because the Half view shows only the attacked half; DS 8.17 units of 10 cm; "Left" side, touchline y = 0):
+
+| Side 1 (x,y), takes the kick-in | Side 2 (x,y), marks | Ball |
+|---|---|---|
+| GK (14,100), 2 (60,55), 3 (140,35), 4 (83,-8), 5 (220,110) | GK (388,100), 2 (92,72), 3 (170,50), 4 (135,72), 5 (256,108) | (100,1) |
+
+Idea: number 4 takes the kick-in from outside the line with the ball on it; 2 is the short option back, 3 goes down the line, 5 is the pivot up the court. Side 2 marks 2, 3 and 5, and its number 4 covers inside. All opponents stand at least 5 m from the ball, as the kick-in rule requires.
+
+AC:
+- Given the Positions menu, then it has "Out on own side" (pill "Full court") and "Out in attack" (pill "Half court"), each with its own thumbnail and one-line explanation.
+- Given I apply "Out on own side", then the eleven pieces stand as in the table and the ball is free on the touchline.
+- Given the Left/Right option, then it mirrors both Out presets and Corner; its label still reads correctly.
+- Given widths of 360 px, iPad and 1280 px, then no two players overlap and the ball is not under any disc (checked on the coordinates only so far).
+- The existing preset rules hold: Undo, only before the first recorded step, identities kept (STORY-109, 111).
+
+Open questions for the owner:
+- P-1. Is the existing "Out" what you mean by the one in attack, or should it get a new layout?
+- P-2. Is the own-side layout right (who takes it, where the pivot and the markers stand)?
+When approved: update DS 8.17 and docs/01 OQ-P11 (with STORY-135 the set grows from six to eight).
+
 # EPIC-016 iPad and tablet quality (Tier 1; decision 18)
 
 Req H7, H8, OQ-I1..I5. The owner requires good quality on iPad. These are non-functional stories: they apply to the screens built in the other epics and are checked on a recent and an older iPad (Safari), portrait and landscape.
@@ -1675,3 +1762,71 @@ ID, title, Req, phase, priority (official and PM proposal), status, depends; "As
 
 ## Bug template
 ID `BUG-NNN`; title; where seen (environment, device, language, access mode); steps; actual; expected; user message vs reproduced vs hypothesis kept apart; severity; link to story; no private data, only a path to local material.
+
+# EPIC-018 Phase 2.1 redesign: side menu and libraries (owner request, 25.12.2026)
+
+Phase 2.1 (named by the owner). Priority of the stories below is not yet set by the owner. Parts that need login depend on phase 2 (behind a flag).
+
+### STORY-139 Side menu navigation
+Status Needs clarification. Depends STORY-101. Supersedes the navigation in DS section 5.
+As a user I want one menu on the left so that I find every part of the app.
+
+| Menu item | Player | Team admin | Admin | Guest (proposed) |
+|---|---|---|---|---|
+| Tactic Board | yes | yes | no | yes |
+| My Tactics | yes | yes | no | no |
+| Team Library | yes | yes | no | no |
+| Public Library | yes | yes | yes | yes |
+| Profile | yes | yes | no | no |
+| Switch view (Player / Admin) | only if also Admin | only if also Admin | only if also a player | no |
+| Log out (Guest: Log in) | yes | yes | yes | Log in |
+| Team Settings | no | yes | no | no |
+| Settings | yes | yes | yes | yes |
+| Teams Management | no | no | yes | no |
+
+AC (draft):
+- Given any logged-in user, then Log out is at the bottom of the left panel (owner, 25.12.2026).
+- Given an Admin who is also a player or team admin, then the panel has a switch between the player view and the Admin view, and the menu shows that view's items only (owner, 25.12.2026).
+- Given the Tactic Board, then Reset, Full/Half, Record and the other board controls show there only.
+- Given desktop, then the menu is a left panel that can collapse; given a phone, it opens from a menu button and closes after a choice.
+- Given two or more teams, then the team switcher is at the top of the menu.
+- Given Settings, then it opens over the current screen, so theme and colours are previewed on the board.
+
+Open: P-1 guest column (guests use the board without login today). P-2 answered: Log out in the panel, so Admin needs no Profile; the Admin view has no Board.
+
+### STORY-143 Positions in a right panel, with team positions
+Status Needs clarification. Depends STORY-109, STORY-113, STORY-139.
+AC (draft):
+- Given the board, then Positions opens and closes a panel on the right with built-in positions and the active team's positions.
+- Given a recording with steps, then the panel is closed and the step list takes that side.
+- Given a team admin, when they save the current board as a position with a name, then the team sees it; only team admins add, rename or delete. STORY-113 (positions only, no names or photos, cap 20 per team) covers this and moves up from v1.
+
+### STORY-144 A finished recording is saved to My Tactics as a draft
+Status Needs clarification. Depends STORY-057, STORY-058, STORY-139. Would replace the save dialog. Costs: more writes (every recording, not only the saved ones).
+AC (draft):
+- Given a logged-in player or team admin, when I stop a recording, then it appears in My Tactics as a Draft, visible only to me, with an automatic name I can change.
+- Given that draft, when I press Discard and confirm, then it is removed.
+- Given no network, then the recording is kept on the device and saved later.
+- Given a guest, then nothing is sent; the recording stays on the device and login is offered.
+
+Open: P-3 may Players still share to the Team Library (current rule: yes, proposed: keep). P-4 a user with two teams: the draft goes to the active team (proposed).
+
+### STORY-145 Team admin publishes a tactic to the Public Library
+Status Needs clarification. Depends STORY-144, STORY-138. Costs: public reads by anyone.
+Owner decision (25.12.2026): a public library of general futsal moves (for example a classic corner or the classic butterfly movement), with no private team data, only the moves. This replaces "no public gallery" (F2, OQ-T1) for this library only; team tactics stay visible to their team alone.
+AC (draft):
+- Given a team admin, when they publish a tactic and confirm, then a copy is in the Public Library; players have no Publish action.
+- Given a public copy, then it holds only the court, positions and moves, with default numbers: no player names, photos, stickers, comments, author or team.
+- Given the publish confirmation, then the title and step texts that will become public are shown and can be edited (proposed: texts are kept, because they explain the move).
+- Given a published copy, then its team admin can remove it.
+
+Open: P-5 visible to everyone including guests, or to logged-in users only. P-6 answered: no team data. P-7 who removes unsuitable content from other teams (there is no report feature).
+
+### STORY-146 Export a tactic to PDF
+Status Needs clarification. Depends STORY-139.
+AC (draft): given a finished recording or a saved tactic, when I export to PDF, then I get the title and, for each step, a court diagram with arrows, the step title and description; it is built on the device, at no backend cost.
+Open: P-8 may guests export PDF (they can export GIF).
+
+### STORY-147 Player proposes a tactic for the Public Library (parking lot)
+Status Postponed by owner (25.12.2026). Depends STORY-145.
+A player marks a draft as a Library candidate; an Admin approves or rejects it. To solve first: the Admin cannot see team tactics today, so proposing has to show the Admin a copy, with the player told so.
