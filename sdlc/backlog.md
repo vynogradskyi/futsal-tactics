@@ -1,4 +1,4 @@
-# Backlog: Futsal Tactics Board
+# Backlog: Futsal Tactics
 
 ## Purpose
 

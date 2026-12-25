@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Futsal Tactics Board - design prototype</title>
+<title>Futsal Tactics - design prototype</title>
 <style>
 /* Design prototype for docs/02-design-draft.md (Draft 04). Not the app. No build, no dependencies. */
 :root{
@@ -1570,7 +1570,7 @@ function gifLenHTML(n){
     '<div class="gl-bar" aria-hidden="true"><i style="width:'+Math.min(100,Math.round(gifSecs(n)/GIF_MAX*100))+'%"></i></div>'+
     (over?'<div class="warn err" style="margin-top:6px">'+ic('warn',18)+'<span>This animation is '+sec+' s long. A GIF can be at most '+GIF_MAX+' s, which is about 39 steps (0.5 s + 1.5 s per step). Merge or delete steps to download or share the GIF. Playback still works.</span></div>':'')+'</div>';
 }
-var GIF_W=640,GIF_STRIP=58,GIF_CREDIT='Made with Futsal Tactics Board';   /* credit text is a config constant until the product name exists */
+var GIF_W=640,GIF_STRIP=58,GIF_CREDIT='Made with Futsal Tactics';   /* credit text is a config constant until the product name exists */
 function gifFrameSvg(src,t,W){
   var half=src.view==='half',vb=half?[0,0,HALF_MINI.w,HALF_MINI.h]:[-16,-8,432,216],H=Math.round(W/2),strip=GIF_STRIP,TH=H+strip,n=src.steps.length;
   var i=t<0.5?-1:Math.min(n-1,Math.floor((t-0.5)/1.5)),pos=posAt(src.start,src.steps,t),st=i>=0?src.steps[i]:null;

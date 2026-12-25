@@ -1,4 +1,4 @@
-# Futsal Tactics Board: Platform Integration Assessment
+# Futsal Tactics: Platform Integration Assessment
 
 Status: assessment and proposal, read-only investigation. Nothing was changed, deployed, committed or pushed in any repository. No credentials or secrets were read or used.
 Date: 2026-12-21.

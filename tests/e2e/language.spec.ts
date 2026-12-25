@@ -36,7 +36,7 @@ test('AC1.1 AC1.4 a language applies at once, keeps focus, the board and the rec
   await expect(page.getByTestId('language-note')).toHaveText('Перевод ещё не проверен');
   await expect(pick(page, 'ru')).toHaveAttribute('aria-checked', 'true');
   await expect(pick(page, 'ru')).toBeFocused();
-  await expect(page).toHaveTitle('Futsal Tactics Board');
+  await expect(page).toHaveTitle('Futsal Tactics');
   await pick(page, 'uk').click();
   await expect(page.getByRole('heading', { name: 'Налаштування' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'uk');

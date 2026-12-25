@@ -4,6 +4,7 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 
 | Date | Task | What was done |
 |---|---|---|
+| 25.12.2026 | Product name | Renamed to "Futsal Tactics" in docs, title, i18n and GIF credit (chore/product-name) |
 | 25.12.2026 | Gates | Owner answers recorded: OQ-9 not blocking (18+), OQ-11 name, OQ-D3 numbers, PP-5 open, phase 4 paused |
 | 21.12.2026 | STORY-109, 112 | Positions menu: left rail, drawer and sheet, apply with Undo snackbar, Left/Right mirror |
 | 21.12.2026 | STORY-111 | Presets only before the first step, first frame of a recording, identity kept |

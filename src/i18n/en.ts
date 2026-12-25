@@ -1,6 +1,6 @@
 /** English message catalogue (ICU MessageFormat). Every UI string lives here (STORY-085). */
 export const en = {
-  'app.title': 'Futsal Tactics Board',
+  'app.title': 'Futsal Tactics',
   'board.label': 'Futsal court, {view, select, full {full court} other {half court}}',
   'piece.player': 'Side {side} player {number}',
   'piece.goalkeeper': 'Side {side} goalkeeper {number}',

@@ -1,4 +1,4 @@
-# Futsal Tactics Board: Developer Grooming (phase 1 first, phases 2 and 4 lighter; the roster and photos phase was called phase 3 when this was written, renumbered 22.12.2026)
+# Futsal Tactics: Developer Grooming (phase 1 first, phases 2 and 4 lighter; the roster and photos phase was called phase 3 when this was written, renumbered 22.12.2026)
 
 Author: developer role. Date: 2026-12-21. Status: grooming input for the product manager, architect, devops and QA. Nothing was built, installed, committed, pushed or deployed. No repository exists yet. I did not run the prototype or any browser; every statement about the prototype is a reading of its source.
 

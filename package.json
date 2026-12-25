@@ -1,7 +1,7 @@
 {
   "name": "futsal-tactics",
   "version": "0.0.0",
-  "description": "Futsal Tactics Board (working name)",
+  "description": "Futsal Tactics",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",

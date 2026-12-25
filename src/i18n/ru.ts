@@ -6,7 +6,7 @@
 import type { MessageKey } from './en';
 
 export const ru: Readonly<Record<MessageKey, string>> = {
-  'app.title': 'Futsal Tactics Board',
+  'app.title': 'Futsal Tactics',
   'board.label': 'Площадка для футзала, {view, select, full {вся площадка} other {половина площадки}}',
   'piece.player': 'Игрок {number}, сторона {side}',
   'piece.goalkeeper': 'Вратарь {number}, сторона {side}',

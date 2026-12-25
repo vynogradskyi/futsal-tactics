@@ -1,6 +1,6 @@
-# Futsal Tactics Board
+# Futsal Tactics
 
-A web app with a magnetic tactics board for futsal (working name). Start with `AGENTS.md`; the stack decision is `docs/06-stack-decision.md`; commands are in `sdlc/project.md` ("Commands"). Quick start:
+A web app with a magnetic tactics board for futsal. Start with `AGENTS.md`; the stack decision is `docs/06-stack-decision.md`; commands are in `sdlc/project.md` ("Commands"). Quick start:
 
 ```
 nvm use          # Node 24 (.nvmrc)

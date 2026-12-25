@@ -41,7 +41,7 @@ async function englishWords(page: Page, scope = 'body'): Promise<string[]> {
     }
     return [...out];
   }, scope);
-  // Not interface text: the product's working name in its h1 (kept in Latin script by the catalogues), the name of the key "Enter", the language's own name in the
+  // Not interface text: the product name in its h1 (kept in Latin script by the catalogues), the name of the key "Enter", the language's own name in the
   // language list ("English" is how English speakers name it, by design) and the short code of an invitation (random data).
   const byDesign = (f: string) => /\(text in h1\.\)$/.test(f) || /^Enter /.test(f) || /^English \(text in (option\.@profile-language|button\.btn label-mode@settings)\)/.test(f) || /@invitation-row\)$|^[a-z]{3,5} \(aria-label\)$/.test(f);
   return found.filter((f) => !DATA_WORDS.has(f.split(' ')[0]!.toLowerCase()) && !byDesign(f));

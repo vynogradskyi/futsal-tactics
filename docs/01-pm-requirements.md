@@ -1,4 +1,4 @@
-# Futsal Tactics Board: Product Requirements (Draft 03)
+# Futsal Tactics: Product Requirements (Draft 03)
 
 Update 25.12.2026 (owner): OQ-9 does not block phase 4 while all roster members are 18+ (it returns if minors are added); OQ-11 product name is "Futsal Tactics" (bot handle check pending); OQ-D3 answered (point-in-time recovery 7 days, weekly backups kept 56 days; re-check on 2026-12-27); PP-5 stays open; phase 4 is paused. Where the text below lists these as open, this update wins; see `sdlc/rules.md` "Owner decisions, 25.12.2026".
 
@@ -821,7 +821,7 @@ No PM default exists for these; they stay open until the owner answers. Source: 
 
 | ID | Question | Status and PM note |
 |---|---|---|
-| OQ-11 | Product name and spelling (working name "futsal-tacticts" looks like a typo), repository name and subdomain | Open. Needed before the Telegram bot, domain, repository and buckets are created, and for the GIF credit line. Product-name question stays open as the owner asked |
+| OQ-11 | Product name and spelling (the working directory "futsal-tacticts" looks like a typo), repository name and subdomain | ANSWERED 25.12.2026: the product name is "Futsal Tactics"; repository name and bot handle are follow-ups. Earlier note:  Needed before the Telegram bot, domain, repository and buckets are created, and for the GIF credit line. Product-name question stays open as the owner asked |
 | PP-1 | Approve extending the shared `platform` project (new app, Telegram login) which means changes to shared Firestore and Storage rules and to the shared `platform-api` service, which also serve the family tools. Plus the cost and permission items devops lists (secret storage, token-signing permission, minimum instances) | Open, owner approval required. Blocks all backend work. Note: the role model needs a futsal Admin role in the shared access model that gives no data rights, must not be confused with the platform's existing administrator of the family tools, and a team-deletion path that also removes stored files (decisions 9 and 11) |
 | PP-2 | Guest read path: whether a narrow public read path for guests is allowed as an exception to "guests never touch the backend" | Open. PM note: with OQ-T1 decided as team-only, there is no public tactic viewing in MVP or v1, so this is not needed now. Recommended to defer it together with F7 rather than approve an exception today |
 | PP-3 | Write path: API only (like the existing `todo` tool) or the hybrid (direct client writes for tactics, API for sensitive operations) | STILL OPEN, awaiting the owner. Devops, developer and architect recommend API-only writes (Rules cannot meet validation, quota and rate-limit needs, STORY-091..093); PM requirement is only that the team isolation rules (R7) hold either way. Not decided by "approve all defaults" (decision 22) |

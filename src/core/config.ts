@@ -175,8 +175,8 @@ export const config = {
     courtHeight: 320,
     captionHeight: 58,
     fps: 10,
-    /** Credit line in the strip; a constant until the product name exists (OQ-11). */
-    credit: 'Futsal Tactics Board',
+    /** Credit line in the strip (the product name, OQ-11 answered 25.12.2026). */
+    credit: 'Futsal Tactics',
     /** Goal for a 30-step recording and the hard cap (STORY-034). */
     targetBytes: 3 * 1024 * 1024,
     hardCapBytes: 8 * 1024 * 1024,

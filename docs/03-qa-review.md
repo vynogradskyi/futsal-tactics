@@ -1,4 +1,4 @@
-# Futsal Tactics Board: QA Review and Test Plan (v4)
+# Futsal Tactics: QA Review and Test Plan (v4)
 
 Role: QA lead (`qa-tester`). Language: English. No app code and no tests exist yet; this document is requirements-level QA material.
 Status: v4, written 2026-12-21 after all alignment passes (PM decision 21 and cleanup, devops docs/04 alignment incl. N48-N50, designer revision 9 and 9b, R35/R36). Values marked "QA proposal" are mine and need ratification; values "per docs/01" are decided there. Design-side checks were done by reading docs/02 and the prototype source; nothing was executed (section 12.2 lists what was and was not checked).
