@@ -188,3 +188,11 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Not verified: the switcher and the menu close with a signed-in session (needs a Telegram login); STORY-143 TC-12 (manual, VoiceOver and designer sign-off).
 - Local `dist/` and `public/` rebuilt as the guest off build (version `f9e767b08687`).
 - Rollback: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version `4443437b0789`).
+
+## Release 2026-12-26: product rename (OQ-11)
+
+- Owner: "merge and deploy". Client-only Hosting deploy; no Cloud Run, IAM, Rules or Firestore change. Commit 01da7e5 (product name is Futsal Tactics) merged fast-forward into `main` (main had not moved, no rebase), pushed; branch deleted locally (never on origin). Before the merge: `npm run check`, the smoke spec (Chromium, WebKit) and `npm run test:goldens` green.
+- Real build (`.env.real`), `firebase deploy --only hosting`: version `32f63950756a` (was `b30a70769fad`). `version.json` matches on the custom domain and on `web.app`; `/`, `/privacy/`, `/join/` 200; the served `index.html` title is "Futsal Tactics"; `tests/e2e-real/guest.spec.ts` against the live domain: 3 passed.
+- Not verified: anything with a signed-in session (needs a Telegram login).
+- Local `dist/` and `public/` rebuilt as the guest off build (`VITE_PHASE2=off`).
+- Rollback: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version `b30a70769fad`).

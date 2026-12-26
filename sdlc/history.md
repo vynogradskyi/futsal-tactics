@@ -114,3 +114,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-25 feat: role view switcher, Enter the team, Back to Admin view, Admin view redirects (STORY-143); on review
 2026-12-25 release: client b30a70769fad live, view switcher and menu close (STORY-143, BUG-002)
 2026-12-25 docs: owner's live check passed; BUG-002 closed, STORY-143 stays on review for TC-12
+2026-12-26 release: client 32f63950756a live, product name Futsal Tactics (OQ-11)
