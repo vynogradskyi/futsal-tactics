@@ -1390,6 +1390,17 @@ Req I11. Phase Later. PM P3. Status Backlog. AC not written.
 
 ---
 
+### STORY-148 App icon that looks like a futsal court
+Req: new (owner request, 29.12.2026). Priority: not yet set by the owner. Status Backlog.
+As a coach I want the app's icon to show a futsal court so that I can find its tab or home-screen shortcut at a glance.
+Today the app has no icon: the browser tab shows a placeholder letter.
+Design proposal: a top view of the court, landscape on a square, with the outline, halfway line, centre circle and the two rounded penalty areas in white on a wood-coloured background, and the areas filled dark. At 16 px keep only the outline, halfway line and areas. No text and no third-party artwork.
+AC:
+- Given the app open in a browser tab or a bookmark, then the court icon shows, on light and dark browser themes, and is recognisable at 16 px.
+- Given "Add to Home Screen" on iPhone, iPad or Android, then the shortcut shows the court icon without cropped lines.
+- Given the invitation and join pages, then they show the same icon.
+- Given guest mode, then the icon comes from the app's own files; no third-party request, and it is there offline.
+
 # EPIC-015 Preset positions (phase 1; decisions 18 and 19)
 
 Req A8 (rewritten), A20, docs/01 section 10.1h. The set of six presets is Decided by the owner and all behaviour is Decided = default (decision 19, OQ-P1..P12). Presets are not Reset: Reset = default formation.
