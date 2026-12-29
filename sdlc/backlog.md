@@ -319,10 +319,6 @@ Test fix (developer, 22.12.2026): the e2e for AC-S011-5 was vacuous, because the
 
 QA recheck of the AC-S011-5 test (qa-tester, 22.12.2026; Chromium and WebKit): the rewritten e2e is no longer vacuous. Mutation check: with the line that writes the corrupt value removed from the init script the test fails in both engines (the piece stays 98 px away, the moved board came back); restored, it passes. Status stays Done. No defects.
 
-### STORY-012 Spare pieces tray (Later)
-Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
-Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if the owner returns to it.
-
 ---
 
 # EPIC-002 Settings and themes (phase 1)
@@ -1058,12 +1054,6 @@ AC: Given the GIF dialog with Photos style, then a choice "with / without photos
 ### STORY-076 Link roster player to account (optional)
 Req J10a. Phase 4. PM P3. Status Backlog. Depends STORY-067, STORY-051. AC: team admin links a roster entry to a member; unlink possible; effect on deletion per STORY-080.
 
-### STORY-077 Players' own photos or Telegram picture (Later)
-Req J10b. Phase Later. PM P3. Status Backlog. AC not written.
-
-### STORY-078 Lineups and substitutions (Later)
-Req J11. Phase Later. PM P3. Status Backlog. AC not written.
-
 ---
 
 # EPIC-010 Privacy and data deletion
@@ -1381,12 +1371,6 @@ Phase v1. PM P3. Status Backlog. Depends STORY-027. AC: Redo and history across 
 
 ### STORY-106 Flip sides (v1)
 Phase v1. PM P3. Status Backlog. AC: swap Side 1 and Side 2 colours and positions mirrored in one action.
-
-### STORY-107 Public link to a tactic (Later)
-Req F7. Phase Later. PM P3. Status Backlog. AC not written; against current decision (no public viewing); needs owner.
-
-### STORY-108 Notifications (Later)
-Req I11. Phase Later. PM P3. Status Backlog. AC not written.
 
 ---
 
@@ -2027,6 +2011,32 @@ Status Needs clarification. Depends STORY-139.
 AC (draft): given a finished recording or a saved tactic, when I export to PDF, then I get the title and, for each step, a court diagram with arrows, the step title and description; it is built on the device, at no backend cost.
 Open: P-8 may guests export PDF (they can export GIF).
 
-### STORY-147 Player proposes a tactic for the Public Library (parking lot)
+# EPIC-019 Parking lot
+
+Ideas the owner is not working on now. A story returns to its epic (see "Moved from") when the owner picks it up.
+
+### STORY-012 Spare pieces tray (Later)
+Moved from EPIC-001.
+Req A19, DS 3.7/O48. Phase Later. PM P3. Status Backlog.
+Not built in MVP (decision 16). Kept so the idea has an ID. AC to be written if the owner returns to it.
+
+### STORY-077 Players' own photos or Telegram picture (Later)
+Moved from EPIC-009.
+Req J10b. Phase Later. PM P3. Status Backlog. AC not written.
+
+### STORY-078 Lineups and substitutions (Later)
+Moved from EPIC-009.
+Req J11. Phase Later. PM P3. Status Backlog. AC not written.
+
+### STORY-107 Public link to a tactic (Later)
+Moved from EPIC-014.
+Req F7. Phase Later. PM P3. Status Backlog. AC not written; against current decision (no public viewing); needs owner.
+
+### STORY-108 Notifications (Later)
+Moved from EPIC-014.
+Req I11. Phase Later. PM P3. Status Backlog. AC not written.
+
+### STORY-147 Player proposes a tactic for the Public Library
+Moved from EPIC-018.
 Status Postponed by owner (25.12.2026). Depends STORY-145.
 A player marks a draft as a Library candidate; an Admin approves or rejects it. To solve first: the Admin cannot see team tactics today, so proposing has to show the Admin a copy, with the player told so.
