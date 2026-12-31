@@ -75,7 +75,7 @@ test.describe('items and the current page (TC-STORY-150-01, 09, 14)', () => {
     for (const gone of ['Team', 'My tactics', 'Team Library']) await expect(page.getByTestId('side-menu').getByRole('link', { name: gone, exact: true })).toHaveCount(0);
     await goInApp(page, '/teams');
     await expect(page.getByTestId('no-team')).toBeVisible(); // "ask a team admin for an invitation" stays where it was
-    expect(await items(page)).toEqual(['menu-board', 'menu-profile', 'logout']); // Settings is drawn on the board only (STORY-151 lifts that)
+    expect(await items(page)).toEqual(['menu-board', 'menu-profile', ...TAIL]); // Settings is in the menu on every page since STORY-151 (it was the board only)
     await page.getByTestId('logout').click();
     await signIn(page, 'admin');
     expect(await items(page)).toEqual(['menu-admin', 'menu-profile', ...TAIL]);
@@ -86,16 +86,16 @@ test.describe('items and the current page (TC-STORY-150-01, 09, 14)', () => {
     await adminPlayerOfFalcons(page);
     await expect(chip(page)).toBeVisible(); // two views: the chip stays in the header until STORY-152
     await goInApp(page, '/admin');
-    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', 'logout']);
+    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', ...TAIL]);
     await chip(page).click();
     await page.getByTestId(/^switch-(?!admin|back)/).first().click();
     await expect(page.getByTestId('library-page')).toBeVisible();
-    expect(await items(page)).toEqual([...PLAYER, 'logout']);
+    expect(await items(page)).toEqual([...PLAYER, ...TAIL]);
     await expect(page.getByTestId('side-menu').getByText('Back to Admin view')).toHaveCount(0); // the way back is the chip's sheet until STORY-152
     await chip(page).click();
     await page.getByTestId('switch-back-admin').click();
     await expect(page.getByTestId('admin-page')).toBeVisible();
-    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', 'logout']);
+    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', ...TAIL]);
   });
 
   test('TC-STORY-150-01 AC3 AC14 each item opens its address and marks it with a shape, not colour alone; a tactic page and /privacy mark nothing; an address typed shows the menu with the right item', async ({ page }) => {

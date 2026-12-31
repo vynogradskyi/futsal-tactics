@@ -6,19 +6,17 @@ import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, st
 import { presetById, type PresetId } from '@/core/presets';
 import { positionsAfter, recFingerprint } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
-import type { LabelMode, PieceId, Spot, ThemeKey } from '@/core/types';
+import type { PieceId, Spot } from '@/core/types';
 import { drawnLayout } from '@/render/scene/possession';
 import { canUndo } from '@/core/recording';
 import { createViewport, pieceDiameter } from '@/core/viewport';
 import { totalSeconds } from '@/core/config';
 import type { GifJob } from '@/gif';
 import { localBoardStore } from '@/adapters/boardStore';
-import { localSettingsStore, type Settings } from '@/adapters/settingsStore';
 import { decimal1, t } from '@/i18n';
 import { THEMES, themeCssVars } from '@/render/tokens';
 import { PositionsPanel } from '../presets/PositionsPanel';
-import { SettingsPanel } from '../settings/SettingsPanel';
-import { storedLanguage } from '../settings/language';
+import { useSettings } from '../settings/useSettings';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PiecePopover } from './PiecePopover';
 import { pieceLabel } from './pieceLabel';
@@ -40,8 +38,8 @@ import { AppNav } from '../shell/AppNav';
 import { OfflineChip } from '../shell/OfflineChip';
 import type { RenderAccount, SaveHook } from '../shell/AccountGate';
 import { boardMenu, boardMenuActions, useBoardMenu } from '../shell/menuBridge';
+import { boardSettings, openSettings, useSettingsPanel } from '../shell/settingsBridge';
 
-const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
 const boardStore = localBoardStore();
 /** Phase 1 has no login: everyone is a guest. */
@@ -58,11 +56,11 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   const [session, dispatch] = useReducer(reduce, undefined, () => boardStore.load() ?? initialSession());
   const [selected, setSelected] = useState<PieceId | null>(null);
   const [dragId, setDragId] = useState<PieceId | null>(null);
-  const [settings, setSettings] = useState<Settings>(() => settingsStore.load());
-  const { theme, labels } = settings;
+  // The viewer's settings are the one live copy the Settings panel writes too (STORY-151): the board keeps no copy of its own and writes nothing back.
+  const { theme, labels } = useSettings();
   // The piece whose editor is open (STORY-009); `viaKey` is true when it was opened from the keyboard.
   const [editing, setEditing] = useState<{ id: PieceId; viaKey: boolean } | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsOpen = useSettingsPanel().open;
   // Phone step sheet: collapsed to its peek unless opened. It sits in the page flow under the board, so the board shrinks above it and a piece is never hidden (STORY-133).
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | 'gifLarge' | null>(null);
@@ -80,6 +78,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [mirrored, setMirrored] = useState(false);
   const positionsRef = useRef<HTMLButtonElement>(null);
+  const gearRef = useRef<HTMLButtonElement>(null);
 
   const areaRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -244,14 +243,6 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     return () => window.removeEventListener('beforeunload', onBefore);
   }, [unsaved]);
 
-  const changeSettings = (changed: Settings) => {
-    const next = { ...changed, language: storedLanguage() }; // the language is written by its own switch, never by a stale copy here
-    setSettings(next);
-    settingsStore.save(next);
-  };
-  const setTheme = (k: ThemeKey) => changeSettings({ ...settings, theme: k });
-  const setLabels = (m: LabelMode) => changeSettings({ ...settings, labels: m });
-
   // The background is inert while a dialog is open (focus and screen readers stay in the dialog).
   const locked = presetsLocked(session);
   const hidden = session.mode === 'review' || session.mode === 'playing'; // the menu is hidden in review and playback
@@ -270,14 +261,6 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     wasOverlay.current = showOverlay;
   }, [showOverlay]);
 
-  // Settings gives focus back to the gear once the page is no longer inert (AC-S013-1).
-  const gearRef = useRef<HTMLButtonElement>(null);
-  const wasSettings = useRef(false);
-  useEffect(() => {
-    if (wasSettings.current && !settingsOpen) gearRef.current?.focus();
-    wasSettings.current = settingsOpen;
-  }, [settingsOpen]);
-
   // Recording start collapses the rail to make room for the step list; leaving the recording restores it (AC-S109-8).
   const prevMode = useRef(session.mode);
   const railBefore = useRef<boolean | null>(null);
@@ -292,16 +275,24 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     }
   }, [session.mode, railUser]);
 
-  // The side menu (account code) is told what it needs of the board, and may ask it to close the rail or open Settings; nothing here reaches a server.
+  // The side menu (account code) is told what it needs of the board, and may ask it to close the rail; nothing here reaches a server.
   useEffect(() => {
     boardMenuActions.closeRail = () => setRailUser(false);
-    boardMenuActions.openSettings = () => setSettingsOpen(true);
     return () => {
       delete boardMenuActions.closeRail;
-      delete boardMenuActions.openSettings;
     };
   }, []);
   const isRecording = session.mode === 'recording';
+  // What the Settings panel (shell level) needs of the board for the groups that are the board's own, kept only while the board is on screen (STORY-151).
+  const lookColors = session.board.look.colors;
+  useEffect(() => {
+    boardSettings.set({
+      colors: lookColors, colorsLocked: isRecording,
+      onColor: (which, hex) => dispatch({ type: 'setColor', which, hex }),
+      onColorBlocked: (why) => dispatch({ type: 'colorRefused', why }),
+    });
+  }, [lookColors, isRecording]);
+  useEffect(() => () => boardSettings.set(null), []);
   useEffect(() => {
     boardMenu.set({ recording: isRecording, railOpen: showRail });
   }, [isRecording, showRail]);
@@ -473,7 +464,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
           ) : null}
         </div>
         {renderAccount ? renderAccount({ flush: () => void boardStore.save(latest.current), getSession: () => latest.current }) : null}
-        <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => setSettingsOpen(true)} data-testid="open-settings">
+        <button type="button" className="icon-btn" ref={gearRef} aria-label={t('settings.open')} onClick={() => openSettings(() => gearRef.current)} data-testid="open-settings">
           <span aria-hidden="true">⚙</span>
         </button>
       </header>
@@ -529,7 +520,6 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
       <UndoSnackbar offer={session.offer} onUndo={undoOffer} onDone={dismissOffer} />
       {showOverlay ? positionsPanel('overlay') : null}
       {gifJob ? <GifDialog job={gifJob} returnTo={gifOpener.current} onClose={() => { gifOpener.current = null; setGifJob(null); }} /> : null}
-      {settingsOpen ? <SettingsPanel theme={theme} onTheme={setTheme} colors={session.board.look.colors} onColor={(which, hex) => dispatch({ type: 'setColor', which, hex })} onColorBlocked={(why) => dispatch({ type: 'colorRefused', why })} colorsLocked={recording} labels={labels} onLabels={setLabels} pieceStyle={settings.pieceStyle} onClose={() => setSettingsOpen(false)} /> : null}
       {confirm === 'gifLarge' ? (
         <ConfirmDialog
           title={t('gif.large.title')}

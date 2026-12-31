@@ -55,3 +55,74 @@ export function localSettingsStore(storage?: Pick<Storage, 'getItem' | 'setItem'
     },
   };
 }
+
+/**
+ * The ONE live copy of the viewer's settings (STORY-151, AC 10). Every reader (the board, the Settings panel, the library pages, the language switch)
+ * reads this and every writer changes it through `patch`, which merges into what is stored NOW (another tab may have changed another field), so no
+ * screen holds a second copy that it saves back and overwrites a field it did not touch (the stale-overwrite bug the language once had). Nothing is
+ * written until somebody changes something. When storage is blocked or full the change lasts for the session in memory.
+ */
+export interface SharedSettings {
+  get(): Settings;
+  patch(p: Partial<Settings>): Settings;
+  subscribe(l: () => void): () => void;
+}
+
+export function createSharedSettings(storage?: Pick<Storage, 'getItem' | 'setItem'>, target?: Pick<Window, 'addEventListener'>): SharedSettings {
+  const area = (): Pick<Storage, 'getItem' | 'setItem'> => storage ?? window.localStorage;
+  /** The stored text, null when nothing is stored, undefined when storage cannot be read. */
+  const read = (): string | null | undefined => {
+    try {
+      return area().getItem(config.storage.settingsKey);
+    } catch {
+      return undefined;
+    }
+  };
+  let raw: string | null | undefined;
+  let current: Settings | null = null;
+  const listeners = new Set<() => void>();
+  /** Takes what is stored when it differs from what this copy last saw (another tab, a test); keeps the memory copy when storage is unreadable or unchanged. */
+  const sync = (): Settings => {
+    const now = read();
+    if (current === null || (now !== undefined && now !== raw)) {
+      raw = now;
+      current = parseSettings(now ?? null);
+    }
+    return current;
+  };
+  const notify = (): void => listeners.forEach((l) => l());
+  let storageListening = false;
+  const onStorage = (e: StorageEvent): void => {
+    if (e.key !== null && e.key !== config.storage.settingsKey) return;
+    const before = current;
+    if (sync() !== before) notify();
+  };
+  return {
+    get: sync,
+    patch(p) {
+      const next: Settings = { ...sync(), ...p, pieceStyle: 'discs' };
+      current = next;
+      const text = JSON.stringify(next);
+      try {
+        area().setItem(config.storage.settingsKey, text);
+        raw = text;
+      } catch {
+        /* storage blocked or full: the setting just lasts for this session */
+      }
+      notify();
+      return next;
+    },
+    subscribe(l) {
+      listeners.add(l);
+      const events = target ?? (typeof window !== 'undefined' ? window : undefined);
+      if (!storageListening && events) {
+        storageListening = true;
+        events.addEventListener('storage', onStorage as EventListener);
+      }
+      return () => void listeners.delete(l);
+    },
+  };
+}
+
+/** The app's settings: one instance for the whole page. */
+export const sharedSettings: SharedSettings = createSharedSettings();

@@ -62,3 +62,37 @@ export function menuCurrent(pathname: string): MenuId | null {
   if (pathname === '/profile') return 'profile';
   return null;
 }
+
+/**
+ * What the Settings panel is opened over (STORY-151, design-rules N5): the board (`/`, and `/login`, a dialog over it), a tactic's own page, a list of
+ * tactics (My tactics, Team Library) or any other page (Team, Profile, Admin console, the rest), where only the language has an effect.
+ */
+export type SettingsPage = 'board' | 'tactic' | 'library' | 'other';
+
+export function settingsPageOf(pathname: string): SettingsPage {
+  if (pathname === '/' || pathname === '/login') return 'board';
+  if (pathname === '/tactics' || pathname === '/tactics/team') return 'library';
+  if (/^\/tactics\/[^/]+$/.test(pathname)) return 'tactic';
+  return 'other';
+}
+
+/** The groups of the panel for a page: a group that the page cannot show the effect of is absent, never disabled (N5). Language is on every page. */
+export interface SettingsGroups {
+  readonly language: true;
+  readonly theme: boolean;
+  readonly labels: boolean;
+  /** Side colours, goalkeeper, ball line, ball check and warnings; they need the board's own state. */
+  readonly colors: boolean;
+  /** The piece style (one value in phase 1) and the device note: part of today's whole panel, which is the board's. */
+  readonly board: boolean;
+}
+
+export function settingsGroups(page: SettingsPage): SettingsGroups {
+  return {
+    language: true,
+    theme: page !== 'other',
+    labels: page === 'board' || page === 'tactic',
+    colors: page === 'board',
+    board: page === 'board',
+  };
+}

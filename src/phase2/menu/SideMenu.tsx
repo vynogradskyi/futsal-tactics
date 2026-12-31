@@ -6,12 +6,13 @@ import { menuCurrent, menuItems, type MenuId } from '@/core/nav';
 import type { Session } from '@/core/ports';
 import { menuStore } from '@/adapters/menuStore';
 import { boardMenuActions } from '@/features/shell/menuBridge';
+import { openSettings } from '@/features/shell/settingsBridge';
 import { t } from '@/i18n';
 import { tp } from '@/i18n/phase2';
 import { useAccount } from '../session';
 import { useView } from '../view';
 import { Icon, type IconName } from '../ui/Icon';
-import { FOCUSABLE, expiryControls, holdInert, lockScroll, releaseInert, unlockScroll } from '../ui/pageLock';
+import { FOCUSABLE, expiryControls, holdInert, lockScroll, releaseInert, unlockScroll } from '@/features/shell/pageLock';
 import { drawerState, menuButton, useDrawerOpen } from './drawerState';
 import { useMenuLayout } from './useMenuLayout';
 
@@ -31,7 +32,8 @@ interface Entry {
   readonly current?: boolean;
   /** The address is the one open now: the press replaces the history entry instead of adding a copy (N3). */
   readonly same?: boolean;
-  readonly onPress?: () => void;
+  /** Gets the element that was pressed: where focus goes back to when what it opened closes (Safari does not focus a pressed button). */
+  readonly onPress?: (el: HTMLElement) => void;
   readonly testId: string;
 }
 
@@ -64,14 +66,14 @@ export function MenuButton() {
   );
 }
 
-/** The menu of a signed-in person: a persistent panel (or its strip) from `menuMinWidth`, a modal drawer below. `onBoard` is true on the board only (Settings is drawn there). */
-export function SideMenu({ onBoard }: { readonly onBoard: boolean }) {
+/** The menu of a signed-in person: a persistent panel (or its strip) from `menuMinWidth`, a modal drawer below. Settings is on every page that has it (STORY-151). */
+export function SideMenu() {
   const { state } = useAccount();
   if (state.status !== 'in') return null;
-  return <Menu session={state.session} onBoard={onBoard} />;
+  return <Menu session={state.session} />;
 }
 
-function Menu({ session, onBoard }: { readonly session: Session; readonly onBoard: boolean }) {
+function Menu({ session }: { readonly session: Session }) {
   const { signOut } = useAccount();
   const [path, navigate] = useLocation();
   const { view } = useView(session);
@@ -105,9 +107,14 @@ function Menu({ session, onBoard }: { readonly session: Session; readonly onBoar
     drawerState.set(false);
     later.current.push(window.setTimeout(fn, 0));
   };
-  const settings: Entry[] = onBoard
-    ? [{ key: 'settings', icon: 'settings', label: t('settings.title'), onPress: () => act(() => boardMenuActions.openSettings?.()), testId: 'menu-settings' }]
-    : [];
+  // The panel is the shell's, on every page: it opens over the page after the drawer has closed, and focus goes back to the REAL opener: the item, or the menu button when the drawer had closed (STORY-151 AC 5, 13).
+  const settings: Entry[] = [{
+    key: 'settings', icon: 'settings', label: t('settings.title'), testId: 'menu-settings',
+    onPress: (el) => {
+      const viaDrawer = !layout.wide;
+      act(() => openSettings(viaDrawer ? () => menuButton.get() : () => el));
+    },
+  }];
   const logout: Entry = {
     key: 'logout', icon: 'logout', label: tp('menu.logout'), testId: 'logout',
     onPress: () => {
@@ -277,7 +284,7 @@ function Item({ entry, strip, onNavigate }: { readonly entry: Entry; readonly st
     );
   }
   return (
-    <button type="button" className="p2-menu-item" data-menu-item data-testid={entry.testId} onClick={entry.onPress} ref={(n) => { el.current = n; }} {...tipProps}>
+    <button type="button" className="p2-menu-item" data-menu-item data-testid={entry.testId} onClick={(e) => entry.onPress?.(e.currentTarget)} ref={(n) => { el.current = n; }} {...tipProps}>
       {inner}
     </button>
   );

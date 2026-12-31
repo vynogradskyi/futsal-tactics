@@ -23,7 +23,6 @@ const listeners = new Set<() => void>();
 /** What the menu may ask the board to do; set by the board while it is on screen. */
 export interface BoardMenuActions {
   closeRail?: () => void;
-  openSettings?: () => void;
 }
 export const boardMenuActions: BoardMenuActions = {};
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { FOCUSABLE, expiryControls, holdInert, releaseInert } from './pageLock';
+import { FOCUSABLE, expiryControls, holdInert, isTopLayer, popLayer, pushLayer, releaseInert } from '@/features/shell/pageLock';
 
 interface Props {
   readonly titleId: string;
@@ -11,8 +11,6 @@ interface Props {
   readonly returnFocus?: () => HTMLElement | null;
 }
 
-/** The open modals, the last one is on top: only that one answers to Escape and Tab (a dialog opened over a dialog). */
-const stack: symbol[] = [];
 /** The account control of the top bar (the Log in button or the account menu button): where focus goes when the opener is gone. */
 const ACCOUNT_CONTROL = '[data-account-control]';
 
@@ -28,8 +26,7 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
   returnRef.current = returnFocus;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const me = Symbol('modal');
-    stack.push(me);
+    const me = pushLayer();
     holdInert(); // counted with the side menu's drawer (pageLock): `inert` comes off when the last layer closes
     const el = box.current;
     // Controls inside a closed <details> cannot take focus (only its summary can), so they are not part of the Tab ring.
@@ -38,7 +35,7 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
     const items = (): HTMLElement[] => [...expiryControls(), ...own()];
     (el?.querySelector<HTMLElement>('[data-autofocus]') ?? own()[0] ?? el)?.focus();
     const onKey = (e: KeyboardEvent): void => {
-      if (stack[stack.length - 1] !== me) return;
+      if (!isTopLayer(me)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current();
@@ -59,8 +56,7 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      const at = stack.indexOf(me);
-      if (at >= 0) stack.splice(at, 1);
+      popLayer(me);
       releaseInert();
       requestAnimationFrame(() => {
         const wanted = returnRef.current?.() ?? null;

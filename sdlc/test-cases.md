@@ -97,6 +97,8 @@ Open (not automated, kept visible): AC-S084-4 VoiceOver and TalkBack pass; AC-S1
 
 Cases `TC-STORY-150-01` to `-14` are in `sdlc/backlog.md` under STORY-150 together with the result per case. Automated in `tests/e2e-p2/sideMenu.spec.ts` (Chromium and WebKit, 106 runs) and `tests/unit/phase2/sideMenu.test.ts`; the BUG-002 dismiss cases run on the modal drawer in `tests/e2e-p2/accountMenuDismiss.spec.ts`; the STORY-143 cases that used the account dropdown were moved to the menu helpers in `tests/e2e-p2/fixtures.ts` (`openMenu`, `menuGo`, `logout`) with the same assertions.
 
+Cases `TC-STORY-151-01` to `-06` (Settings off the board) are in `sdlc/backlog.md` under STORY-151 with the result per case (QA, 2026-12-31). Automated in `tests/e2e-p2/settingsShell.spec.ts` (Chromium and WebKit) and `tests/unit/settingsShell.test.ts`; the board suites (`shell-settings`, `colors`, `labels`, `theme`, `a11y`, `layout`, `qaDevice`, `touch`) run unchanged against the shell-level panel. Open: TC-STORY-151-04 (real devices, designer look). Watch: `privacy.spec.ts` "a session that expires closes the notice" failed once under heavy load (not reproduced in 150+ reruns, also not on `main`).
+
 Open (not automated): TC-STORY-150-12 (real iPhone, iPad, VoiceOver, designer sign-off); axe smoke (no axe dependency); the strip Tab walk over links in WebKit (Safari setting). Known flake, pre-existing on `main`: `tags.spec.ts` AC5.4 on WebKit under heavy parallel load.
 
 ## Только вручную

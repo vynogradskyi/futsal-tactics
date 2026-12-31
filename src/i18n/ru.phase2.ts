@@ -88,6 +88,8 @@ export const ruPhase2: Readonly<Record<Phase2Key, string>> = {
   'side.collapse': 'Свернуть меню',
   'side.expand': 'Развернуть меню',
   'side.title': 'Меню',
+  'settings.theme.titleViews': 'Тема',
+  'settings.theme.noteViews': 'Меняет только то, как ты видишь тактики и их превью.',
   'side.board': 'Тактическая доска',
   'side.team': 'Команда',
   'side.teamLibrary': 'Библиотека команды',

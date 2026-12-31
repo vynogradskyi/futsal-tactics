@@ -84,7 +84,7 @@ function MenuFrame({ title, children, testId, wide, footer = true }: Props) {
       </header>
       <Offline />
       <div className="p2-body">
-        {signedIn ? <SideMenu onBoard={false} /> : null}
+        {signedIn ? <SideMenu /> : null}
         <div className="p2-col">
           <main className={wide ? 'p2-main wide' : 'p2-main'}>{children}</main>
           <Foot footer={footer} />

@@ -1,8 +1,9 @@
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { t, useLocale } from '@/i18n';
-import { restoreLanguage } from '@/features/settings/language';
+import { followStoredLanguage, restoreLanguage } from '@/features/settings/language';
 import { BoardScreen } from '@/features/board/BoardScreen';
+import { SettingsHost } from '@/features/settings/SettingsHost';
 import { takeAuthRedirect } from '@/features/shell/authRedirect';
 import { AccountGate } from '@/features/shell/AccountGate';
 import { ErrorBoundary } from '@/features/shell/ErrorBoundary';
@@ -29,6 +30,7 @@ function App() {
   }, [locale]);
   return (
     <ErrorBoundary>
+      <SettingsHost />
       {__PHASE2__ === 'off' ? (
         <BoardScreen />
       ) : (
@@ -43,4 +45,7 @@ function App() {
 }
 
 // The stored language is loaded before the first render (no flash of English); if its chunk cannot be fetched English is shown.
-void restoreLanguage().then(() => createRoot(root).render(<StrictMode><App /></StrictMode>));
+void restoreLanguage().then(() => {
+  followStoredLanguage();
+  createRoot(root).render(<StrictMode><App /></StrictMode>);
+});

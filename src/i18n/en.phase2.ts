@@ -81,6 +81,8 @@ export const enPhase2 = {
   'side.collapse': 'Collapse menu',
   'side.expand': 'Expand menu',
   'side.title': 'Menu',
+  'settings.theme.titleViews': 'Theme',
+  'settings.theme.noteViews': 'Only changes how you see tactics and their previews.',
   'side.board': 'Tactic board',
   'side.team': 'Team',
   'side.teamLibrary': 'Team Library',

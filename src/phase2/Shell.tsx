@@ -25,6 +25,8 @@ import { useView, useViewSync } from './view';
 import { AccountMenu } from './ui/AccountMenu';
 import { MenuButton, SideMenu } from './menu/SideMenu';
 import { boardMenu, useBoardMenu } from '@/features/shell/menuBridge';
+import { setSettingsScope } from '@/features/shell/settingsBridge';
+import { settingsPageOf } from '@/core/nav';
 import { Modal } from './ui/Modal';
 import { ExpiryBanner } from './ui/ExpiryBanner';
 import { PrivacyNotice } from './ui/PrivacyNotice';
@@ -180,9 +182,20 @@ function BoardMenu() {
   return (
     <>
       {slots.buttonSlot ? createPortal(<MenuButton />, slots.buttonSlot) : null}
-      {slots.panelSlot ? createPortal(<SideMenu onBoard />, slots.panelSlot) : null}
+      {slots.panelSlot ? createPortal(<SideMenu />, slots.panelSlot) : null}
     </>
   );
+}
+
+/**
+ * Tells the Settings panel (shell level, guest code) which page it is over, so it draws the groups that page can show the effect of (STORY-151, N5), and
+ * closes it when the address changes under it. Draws nothing; the board is the scope again when the account code leaves.
+ */
+function SettingsScope() {
+  const [path] = useLocation();
+  useLayoutEffect(() => setSettingsScope(settingsPageOf(path), path), [path]);
+  useLayoutEffect(() => () => setSettingsScope('board', '/'), []);
+  return null;
 }
 
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
@@ -216,6 +229,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
       <BoardMenu />
+      <SettingsScope />
       <ExpiryBanner />
       <DeletedNotice />
       <PrivacyNotice />

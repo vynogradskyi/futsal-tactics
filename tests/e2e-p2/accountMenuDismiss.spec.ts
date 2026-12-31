@@ -143,7 +143,8 @@ test('TC-BUG-002-08 AC3 (extra case, not in the task table at first) Escape belo
   await expect(settings).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
-  await expect(page.getByTestId('open-settings')).toBeFocused();
+  // STORY-151 AC 5, 13: focus goes back to the REAL opener, which is the menu button once the drawer had closed (it was the gear before the panel was lifted).
+  await expect(page.getByTestId('menu-button')).toBeFocused();
 });
 
 test.describe('touch at 360x640', () => {

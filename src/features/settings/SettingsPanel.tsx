@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { goalkeeperWarnings, lowContrastThemes, sideWarnings, type ColorWarning } from '@/core/colorCheck';
-import type { ColorChoice } from '@/core/look';
-import { deriveBall, type LookColors } from '@/core/palette';
+import { settingsGroups, type SettingsPage } from '@/core/nav';
+import { DEFAULT_COLORS, deriveBall } from '@/core/palette';
 import type { LabelMode, PieceStyle, ThemeKey } from '@/core/types';
+import { sharedSettings } from '@/adapters/settingsStore';
 import { LOCALES, UNREVIEWED, t, useLocale, type Locale, type MessageKey } from '@/i18n';
+// The texts of the pages that are not the board are account-code keys (`tp`): they are drawn only behind `__PHASE2__ === 'off' ||`, so the `off` build carries none of them.
+import { tp } from '@/i18n/phase2';
+import { FOCUSABLE, expiryControls, holdInert, isTopLayer, lockScroll, popLayer, pushLayer, releaseInert, unlockScroll } from '../shell/pageLock';
+import { settingsPanel, takeSettingsOpener, type BoardSettings } from '../shell/settingsBridge';
 import { chooseLanguage } from './language';
+import { useSettings } from './useSettings';
 import { BallCheck } from './BallCheck';
 import { ColorSwatches } from './ColorSwatches';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
 
 interface Props {
-  readonly theme: ThemeKey;
-  readonly onTheme: (k: ThemeKey) => void;
-  readonly colors: LookColors;
-  readonly onColor: (which: ColorChoice, hex: string | null) => void;
-  /** Called when a blocked swatch is pressed: the colour is already used by the other side, or colours are locked. */
-  readonly onColorBlocked: (reason: 'taken' | 'locked') => void;
-  /** Colours cannot change while a recording exists (STORY-021). */
-  readonly colorsLocked: boolean;
-  readonly labels: LabelMode;
-  readonly onLabels: (m: LabelMode) => void;
-  readonly pieceStyle: PieceStyle;
+  /** What the panel is opened over: the groups it draws follow (design-rules N5). */
+  readonly page: SettingsPage;
+  /** The board's own state and actions, present only while the board is on screen; the colour groups need it and are drawn on the board only. */
+  readonly board: BoardSettings | null;
   readonly onClose: () => void;
 }
 
@@ -31,7 +30,15 @@ const PIECE_STYLES: readonly PieceStyle[] = ['discs'];
 /** Settings: labels and the board theme (the one place to choose it, decision 12, STORY-013/017/009). */
 const SURFACES = Object.fromEntries(THEME_KEYS.map((k) => [k, { court: THEMES[k].court, key: THEMES[k].key_ }])) as Record<ThemeKey, { court: string; key: string }>;
 
-export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked, colorsLocked, labels, onLabels, pieceStyle, onClose }: Props) {
+export function SettingsPanel({ page, board, onClose }: Props) {
+  // The one live copy of the viewer's settings: every change goes through it and merges into what is stored now (STORY-151, AC 10).
+  const { theme, labels, pieceStyle } = useSettings();
+  const onTheme = (k: ThemeKey): void => void sharedSettings.patch({ theme: k });
+  const onLabels = (m: LabelMode): void => void sharedSettings.patch({ labels: m });
+  const groups = settingsGroups(page);
+  const colorGroup = groups.colors && board !== null;
+  const colors = board?.colors ?? DEFAULT_COLORS;
+  const colorsLocked = board?.colorsLocked ?? false;
   const ball = deriveBall(colors);
   // When a colour change moves the ball, say so in the live region (AC-S010-2).
   const [shift, setShift] = useState<{ from: string; to: string } | null>(null);
@@ -70,25 +77,45 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
     { which: 'gk' as const, label: t('settings.gk'), taken: null },
   ];
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // A modal layer like any dialog: the page behind is inert (counted with the others, so the last layer to close frees it), Escape reaches the top layer
+  // only (a dialog opened over Settings closes first, then Settings), and focus goes back to the control that opened it, once the page is live again.
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
+    const me = pushLayer();
+    holdInert();
+    lockScroll(); // the page behind does not scroll (N4, AC 12); counted with the drawer and the dialogs
     ref.current?.querySelector<HTMLElement>('[data-close-settings]')?.focus();
-    return () => prev?.focus();
-  }, []);
-
-  // Esc closes wherever focus is (clicking dialog text moves focus to the body).
-  useEffect(() => {
     const onDocKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      // Escape closes wherever focus is (clicking dialog text moves focus to the body).
+      if (e.key === 'Escape' && isTopLayer(me) && !e.defaultPrevented) {
+        e.preventDefault();
+        closeRef.current();
+      }
     };
     document.addEventListener('keydown', onDocKey);
-    return () => document.removeEventListener('keydown', onDocKey);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener('keydown', onDocKey);
+      popLayer(me);
+      releaseInert();
+      unlockScroll();
+      if (settingsPanel.get().open) return; // a development re-run of the effect, not a close
+      // Focus goes back as soon as the page is live: right after this flush of effects (the board frees its own `inert` in the same flush), and once more on the
+      // next frame when a browser frees `inert` late. A press of Escape followed at once by a check of the focus sees it already in place.
+      const back = takeSettingsOpener();
+      queueMicrotask(() => back?.focus());
+      requestAnimationFrame(() => {
+        if (back?.isConnected && (document.activeElement === document.body || document.activeElement === null)) back.focus();
+      });
+    };
+  }, []);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Tab') {
       // Keep focus inside the dialog: only elements that are really in the tab order.
-      const f = Array.from(ref.current?.querySelectorAll<HTMLElement>('button, [tabindex]') ?? []).filter((n) => n.tabIndex >= 0);
+      // The expiry banner (STORY-042) sits outside the page that is held inert and above the scrim: its controls are part of the ring.
+      const own = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((n) => n.tabIndex >= 0);
+      const f = [...expiryControls(), ...own];
       const first = f[0];
       const last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) {
@@ -121,80 +148,88 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <section aria-labelledby="colors-title">
-          <h3 id="colors-title">{t('settings.colors.title')}</h3>
-          {colorsLocked ? <p className="warn" role="status" data-testid="colors-locked">{t('colors.lockedNote')}</p> : null}
-          {rows.map((r) => (
-            <div key={r.which} className="color-row">
-              <h4 id={`color-${r.which}`} className="color-row-title">{r.label}</h4>
-              <ColorSwatches
-                which={r.which} labelId={`color-${r.which}`} value={r.which === 'gk' ? colors.gk : colors[r.which]} taken={r.taken}
-                themeGk={themeGk} locked={colorsLocked} onPick={(hex) => onColor(r.which, hex)} onBlocked={onColorBlocked}
-              />
-              <ul className="color-warnings" data-testid={`warnings-${r.which}`}>
-                {warningLines(r.which).map((line) => <li key={line}>{line}</li>)}
-              </ul>
+        {colorGroup ? (
+          <section aria-labelledby="colors-title">
+            <h3 id="colors-title">{t('settings.colors.title')}</h3>
+            {colorsLocked ? <p className="warn" role="status" data-testid="colors-locked">{t('colors.lockedNote')}</p> : null}
+            {rows.map((r) => (
+              <div key={r.which} className="color-row">
+                <h4 id={`color-${r.which}`} className="color-row-title">{r.label}</h4>
+                <ColorSwatches
+                  which={r.which} labelId={`color-${r.which}`} value={r.which === 'gk' ? colors.gk : colors[r.which]} taken={r.taken}
+                  themeGk={themeGk} locked={colorsLocked} onPick={(hex) => board?.onColor(r.which, hex)} onBlocked={(why) => board?.onColorBlocked(why)}
+                />
+                <ul className="color-warnings" data-testid={`warnings-${r.which}`}>
+                  {warningLines(r.which).map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </div>
+            ))}
+            <p className="note ball-line" role="status" data-testid="ball-line">
+              {t('settings.ball.line', { color: t(`ball.${ball.id}` as MessageKey) })}
+              {shift ? <span data-testid="ball-shift"> {t('colors.ballShift', { from: t(`ball.${shift.from}` as MessageKey), to: t(`ball.${shift.to}` as MessageKey) })}</span> : null}
+            </p>
+            <h4 className="ball-check-title">{t('settings.ballCheck.title')}</h4>
+            <BallCheck colors={colors} />
+          </section>
+        ) : null}
+        {groups.labels ? (
+          <section aria-labelledby="labels-title">
+            <h3 id="labels-title">{t('settings.labels.title')}</h3>
+            <div role="radiogroup" aria-labelledby="labels-title" className="label-modes">
+              {LABEL_MODES.map((m) => (
+                <button
+                  key={m} type="button" role="radio" data-labels={m} aria-checked={labels === m} tabIndex={labels === m ? 0 : -1}
+                  className="btn label-mode" onClick={() => onLabels(m)}
+                  onKeyDown={(e) => {
+                    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+                    if (!d) return;
+                    e.preventDefault();
+                    const next = LABEL_MODES[(LABEL_MODES.indexOf(m) + d + LABEL_MODES.length) % LABEL_MODES.length]!;
+                    onLabels(next);
+                    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-labels="${next}"]`)?.focus());
+                  }}
+                >
+                  {t(`settings.labels.${m}`)}
+                </button>
+              ))}
             </div>
-          ))}
-          <p className="note ball-line" role="status" data-testid="ball-line">
-            {t('settings.ball.line', { color: t(`ball.${ball.id}` as MessageKey) })}
-            {shift ? <span data-testid="ball-shift"> {t('colors.ballShift', { from: t(`ball.${shift.from}` as MessageKey), to: t(`ball.${shift.to}` as MessageKey) })}</span> : null}
-          </p>
-          <h4 className="ball-check-title">{t('settings.ballCheck.title')}</h4>
-          <BallCheck colors={colors} />
-        </section>
-        <section aria-labelledby="labels-title">
-          <h3 id="labels-title">{t('settings.labels.title')}</h3>
-          <div role="radiogroup" aria-labelledby="labels-title" className="label-modes">
-            {LABEL_MODES.map((m) => (
-              <button
-                key={m} type="button" role="radio" data-labels={m} aria-checked={labels === m} tabIndex={labels === m ? 0 : -1}
-                className="btn label-mode" onClick={() => onLabels(m)}
-                onKeyDown={(e) => {
-                  const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-                  if (!d) return;
-                  e.preventDefault();
-                  const next = LABEL_MODES[(LABEL_MODES.indexOf(m) + d + LABEL_MODES.length) % LABEL_MODES.length]!;
-                  onLabels(next);
-                  requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(`[data-labels="${next}"]`)?.focus());
-                }}
-              >
-                {t(`settings.labels.${m}`)}
-              </button>
-            ))}
-          </div>
-          <p className="note">{t('settings.labels.note')}</p>
-        </section>
-        <section aria-labelledby="theme-title">
-          <h3 id="theme-title">{t('settings.theme.title')}</h3>
-          <div role="radiogroup" aria-labelledby="theme-title" className="theme-cards">
-            {THEME_KEYS.map((k) => (
-              <button
-                key={k} type="button" role="radio" data-theme={k} aria-checked={theme === k}
-                tabIndex={theme === k ? 0 : -1} className="theme-card" onClick={() => onTheme(k)}
-                onKeyDown={(e) => radioKey(e, k)}
-              >
-                <span className="swatch" style={{ background: THEMES[k].court, borderColor: THEMES[k].key_ }} aria-hidden="true">
-                  <span style={{ background: THEMES[k].key_ }} />
-                </span>
-                <span>{t(`theme.${k}`)}</span>
-                {theme === k ? <span className="check" aria-hidden="true">✓</span> : null}
-              </button>
-            ))}
-          </div>
-          <p className="note" role="status">{t('settings.theme.note')}</p>
-        </section>
-        <section aria-labelledby="style-title">
-          <h3 id="style-title">{t('settings.style.title')}</h3>
-          <div role="radiogroup" aria-labelledby="style-title" className="label-modes">
-            {PIECE_STYLES.map((k) => (
-              <button key={k} type="button" role="radio" data-style={k} aria-checked={pieceStyle === k} aria-describedby="style-note" className="btn label-mode">
-                {t(`settings.style.${k}`)}
-              </button>
-            ))}
-          </div>
-          <p className="note" id="style-note">{t('settings.style.note')}</p>
-        </section>
+            <p className="note">{t('settings.labels.note')}</p>
+          </section>
+        ) : null}
+        {groups.theme ? (
+          <section aria-labelledby="theme-title">
+            <h3 id="theme-title">{__PHASE2__ === 'off' || groups.board ? t('settings.theme.title') : tp('settings.theme.titleViews')}</h3>
+            <div role="radiogroup" aria-labelledby="theme-title" className="theme-cards">
+              {THEME_KEYS.map((k) => (
+                <button
+                  key={k} type="button" role="radio" data-theme={k} aria-checked={theme === k}
+                  tabIndex={theme === k ? 0 : -1} className="theme-card" onClick={() => onTheme(k)}
+                  onKeyDown={(e) => radioKey(e, k)}
+                >
+                  <span className="swatch" style={{ background: THEMES[k].court, borderColor: THEMES[k].key_ }} aria-hidden="true">
+                    <span style={{ background: THEMES[k].key_ }} />
+                  </span>
+                  <span>{t(`theme.${k}`)}</span>
+                  {theme === k ? <span className="check" aria-hidden="true">✓</span> : null}
+                </button>
+              ))}
+            </div>
+            <p className="note" role="status">{__PHASE2__ === 'off' || groups.board ? t('settings.theme.note') : tp('settings.theme.noteViews')}</p>
+          </section>
+        ) : null}
+        {groups.board ? (
+          <section aria-labelledby="style-title">
+            <h3 id="style-title">{t('settings.style.title')}</h3>
+            <div role="radiogroup" aria-labelledby="style-title" className="label-modes">
+              {PIECE_STYLES.map((k) => (
+                <button key={k} type="button" role="radio" data-style={k} aria-checked={pieceStyle === k} aria-describedby="style-note" className="btn label-mode">
+                  {t(`settings.style.${k}`)}
+                </button>
+              ))}
+            </div>
+            <p className="note" id="style-note">{t('settings.style.note')}</p>
+          </section>
+        ) : null}
         <section aria-labelledby="language-title">
           <h3 id="language-title">{t('settings.language.title')}</h3>
           <div role="radiogroup" aria-labelledby="language-title" className="label-modes">
@@ -218,12 +253,14 @@ export function SettingsPanel({ theme, onTheme, colors, onColor, onColorBlocked,
           <p className="note" role="status" data-testid="language-note">{langFailed ? t('settings.language.failed') : UNREVIEWED.includes(language) ? t('settings.language.unreviewed') : ''}</p>
           <p className="note">{t('settings.language.note')}</p>
         </section>
-        <section aria-labelledby="device-title">
-          <h3 id="device-title">{t('settings.device.title')}</h3>
-          <p className="note" data-testid="device-note">{t('settings.device.note')}</p>
-        </section>
+        {groups.board ? (
+          <section aria-labelledby="device-title">
+            <h3 id="device-title">{t('settings.device.title')}</h3>
+            <p className="note" data-testid="device-note">{t('settings.device.note')}</p>
+          </section>
+        ) : null}
         {/* A plain anchor to a static page of the account code, opened in a new tab so the board and a recording in progress stay as they are. The `off` build has no such page: no link there. */}
-        {__PHASE2__ !== 'off' ? (
+        {groups.board && __PHASE2__ !== 'off' ? (
           <p className="note">
             <a href="/privacy" className="settings-link" target="_blank" rel="noopener" data-testid="settings-privacy">{t('settings.privacy')}</a>
           </p>

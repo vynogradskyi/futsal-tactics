@@ -88,6 +88,8 @@ export const ukPhase2: Readonly<Record<Phase2Key, string>> = {
   "side.collapse": "Згорнути меню",
   "side.expand": "Розгорнути меню",
   "side.title": "Меню",
+  "settings.theme.titleViews": "Тема",
+  "settings.theme.noteViews": "Змінює лише те, як ти бачиш тактики та їхні прев'ю.",
   "side.board": "Тактична дошка",
   "side.team": "Команда",
   "side.teamLibrary": "Бібліотека команди",
