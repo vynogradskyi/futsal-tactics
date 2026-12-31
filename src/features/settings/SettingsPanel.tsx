@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { config } from '@/core/config';
 import { goalkeeperWarnings, lowContrastThemes, sideWarnings, type ColorWarning } from '@/core/colorCheck';
 import { settingsGroups, type SettingsPage } from '@/core/nav';
 import { DEFAULT_COLORS, deriveBall } from '@/core/palette';
@@ -8,12 +9,16 @@ import { LOCALES, UNREVIEWED, t, useLocale, type Locale, type MessageKey } from 
 // The texts of the pages that are not the board are account-code keys (`tp`): they are drawn only behind `__PHASE2__ === 'off' ||`, so the `off` build carries none of them.
 import { tp } from '@/i18n/phase2';
 import { FOCUSABLE, expiryControls, holdInert, isTopLayer, lockScroll, popLayer, pushLayer, releaseInert, unlockScroll } from '../shell/pageLock';
-import { settingsPanel, takeSettingsOpener, type BoardSettings } from '../shell/settingsBridge';
+import { setSettingsPeek, settingsPanel, takeSettingsOpener, type BoardSettings } from '../shell/settingsBridge';
 import { chooseLanguage } from './language';
 import { useSettings } from './useSettings';
 import { BallCheck } from './BallCheck';
 import { ColorSwatches } from './ColorSwatches';
 import { THEME_KEYS, THEMES } from '@/render/tokens';
+import { useMediaQuery } from '../board/useMediaQuery';
+
+/** The short sheet of a phone in portrait (design-rules N6, STORY-153): the viewport below the side menu's width and taller than wide. The same breakpoint as `.settings-panel` in styles.css. */
+const SHEET_QUERY = `(max-width: ${config.layout.menuMinWidth - 1}px) and (orientation: portrait)`;
 
 interface Props {
   /** What the panel is opened over: the groups it draws follow (design-rules N5). */
@@ -79,6 +84,35 @@ export function SettingsPanel({ page, board, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // The short sheet and its peek state (N6): session memory of this one opening, never stored, so every opening starts expanded.
+  const sheet = useMediaQuery(SHEET_QUERY);
+  const [collapsed, setCollapsed] = useState(false);
+  const peek = sheet && collapsed;
+  // Leaving the sheet layout (a turn to landscape) forgets peek, so the sheet is expanded again when it comes back; if Collapse had the focus it is gone with the button,
+  // and the focus goes to Close (the title row) instead of falling to the body.
+  const wasSheet = useRef(sheet);
+  useEffect(() => {
+    if (wasSheet.current && !sheet) {
+      setCollapsed(false);
+      const active = document.activeElement;
+      if (active === null || active === document.body) ref.current?.querySelector<HTMLElement>('[data-close-settings]')?.focus();
+    }
+    wasSheet.current = sheet;
+  }, [sheet]);
+  // Where the page behind shows the effect of a setting (the board, a tactic's stage) the scrim is clear; elsewhere it stays as it was (PD-38).
+  const preview = sheet && (page === 'board' || page === 'tactic');
+  // In peek over a preview the page behind is live again (a press on the court reaches the court); expanding makes it inert again. Declared BEFORE the mount effect so that
+  // on close this cleanup runs first and the mount effect's release leaves the count as it found it.
+  const live = peek && preview;
+  useEffect(() => {
+    if (!live) return undefined;
+    releaseInert();
+    setSettingsPeek(true); // the board un-inerts its own top bar and workspace and takes presses again
+    return () => {
+      holdInert();
+      setSettingsPeek(false);
+    };
+  }, [live]);
   // A modal layer like any dialog: the page behind is inert (counted with the others, so the last layer to close frees it), Escape reaches the top layer
   // only (a dialog opened over Settings closes first, then Settings), and focus goes back to the control that opened it, once the page is live again.
   useEffect(() => {
@@ -111,10 +145,11 @@ export function SettingsPanel({ page, board, onClose }: Props) {
   }, []);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Tab') {
+    // In peek over a live page (aria-modal false) Tab may leave the sheet for the court; the ring is a trap only while the sheet is modal.
+    if (e.key === 'Tab' && !live) {
       // Keep focus inside the dialog: only elements that are really in the tab order.
       // The expiry banner (STORY-042) sits outside the page that is held inert and above the scrim: its controls are part of the ring.
-      const own = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((n) => n.tabIndex >= 0);
+      const own = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((n) => n.tabIndex >= 0 && !n.closest('[data-collapsed]'));
       const f = [...expiryControls(), ...own];
       const first = f[0];
       const last = f[f.length - 1];
@@ -140,14 +175,33 @@ export function SettingsPanel({ page, board, onClose }: Props) {
 
   return (
     <>
-      <div className="scrim" onClick={onClose} />
-      <div ref={ref} className="settings settings-panel" role="dialog" data-testid="settings" aria-modal="true" aria-labelledby="settings-title" onKeyDown={onKey}>
-        <div className="settings-head">
+      {/* Expanded: an outside press closes. Peek: it does not (only Close and Escape do); over a preview the scrim lets the press through to the court. */}
+      <div className={`scrim${preview ? ' scrim-clear' : ''}${live ? ' scrim-through' : ''}`} data-testid="settings-scrim" onClick={peek ? undefined : onClose} />
+      <div
+        ref={ref} className="settings settings-panel" role="dialog" data-testid="settings" aria-modal={peek && preview ? 'false' : 'true'} aria-labelledby="settings-title" onKeyDown={onKey}
+        data-sheet={sheet ? (peek ? 'peek' : 'expanded') : undefined}
+        style={{ '--sheet-max-n': config.layout.settingsSheetMaxVh, '--sheet-max-low-n': config.layout.settingsSheetMaxVhLow, '--sheet-peek': `${config.layout.settingsSheetPeek}px` } as CSSProperties}
+      >
+        {sheet ? <span className="settings-grip" aria-hidden="true" /> : null}
+        <div className="settings-head" data-testid="settings-head">
           <h2 id="settings-title">{t('settings.title')}</h2>
+          {sheet ? (
+            <button
+              type="button" className="settings-collapse" data-testid="settings-collapse" aria-expanded={!collapsed} aria-controls="settings-body"
+              onClick={(e) => {
+                e.currentTarget.focus(); // Safari does not focus a button on a press: the focus stays on Collapse and Expand, as the keyboard has it
+                setCollapsed((c) => !c);
+              }}
+            >
+              <span aria-hidden="true" className="settings-chevron">{collapsed ? '▴' : '▾'}</span>
+              <span>{collapsed ? t('settings.expand') : t('settings.collapse')}</span>
+            </button>
+          ) : null}
           <button type="button" className="icon-btn" data-close-settings aria-label={t('settings.close')} onClick={onClose}>
             <span aria-hidden="true">×</span>
           </button>
         </div>
+        <div id="settings-body" className="settings-body" data-testid="settings-body" data-collapsed={peek ? '' : undefined}>
         {colorGroup ? (
           <section aria-labelledby="colors-title">
             <h3 id="colors-title">{t('settings.colors.title')}</h3>
@@ -265,6 +319,7 @@ export function SettingsPanel({ page, board, onClose }: Props) {
             <a href="/privacy" className="settings-link" target="_blank" rel="noopener" data-testid="settings-privacy">{t('settings.privacy')}</a>
           </p>
         ) : null}
+        </div>
       </div>
     </>
   );

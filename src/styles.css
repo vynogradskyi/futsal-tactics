@@ -186,8 +186,27 @@ a.btn { text-decoration: none; }
 
 /* Settings: a right drawer, a bottom sheet in portrait below 1024 px (STORY-013, DS 8.13, 10.1) */
 .settings-panel { top: 0; right: 0; bottom: 0; left: auto; transform: none; width: min(100vw, 400px); max-height: none; border-radius: 14px 0 0 14px; padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) 16px; }
+.settings-body { display: contents; } /* 1024 px and wider, and landscape: the panel scrolls as a whole, as before STORY-153 */
 @media (max-width: 1023px) and (orientation: portrait) {
-  .settings-panel { top: auto; left: 0; right: 0; bottom: var(--kb); width: auto; max-height: min(85vh, calc(100dvh - var(--kb))); border-radius: 14px 14px 0 0; padding: 16px calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+  /* The short sheet (STORY-153, design-rules N6): at most --sheet-max-n dvh of the viewport height (--sheet-max-low-n at 600 px or less; unitless numbers so one value serves the vh fallback and dvh), the court above it stays visible; the title row
+     is pinned, the groups scroll inside. The numbers are config values, set inline as custom properties by the panel. Peek = the one 56 px row (title, Collapse, Close). */
+  .settings-panel { top: auto; left: 0; right: 0; bottom: var(--kb); width: auto; max-height: min(calc(var(--sheet-max-n) * 1vh), calc(100vh - var(--kb))); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px 14px 0 0; padding: 0; transition: max-height 150ms ease; }
+  @media (max-height: 600px) { .settings-panel { max-height: min(calc(var(--sheet-max-low-n) * 1vh), calc(100vh - var(--kb))); } }
+  @supports (height: 1dvh) {
+    .settings-panel { max-height: min(calc(var(--sheet-max-n) * 1dvh), calc(100dvh - var(--kb))); }
+    @media (max-height: 600px) { .settings-panel { max-height: min(calc(var(--sheet-max-low-n) * 1dvh), calc(100dvh - var(--kb))); } }
+  }
+  .settings-panel[data-sheet='peek'] { max-height: calc(var(--sheet-peek) + var(--safe-bottom)); }
+  .settings-panel .settings-head { flex: none; box-sizing: border-box; height: var(--sheet-peek); gap: 4px; padding: 0 calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left)); }
+  /* The title never breaks inside a word (STORY-153 AC 11): one line, a font that shrinks with the width, and an ellipsis only as the last resort (the text itself and the dialog's name stay whole). */
+  .settings-panel .settings-head h2 { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; word-break: normal; font-size: clamp(0.95rem, 4.6vw, 1.15rem); line-height: 1.2; }
+  .settings-grip { position: absolute; z-index: 1; top: 3px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #c9ced6; pointer-events: none; }
+  .settings-collapse { flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 42%; min-width: 44px; min-height: 44px; box-sizing: border-box; padding: 4px 8px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 0.85rem; font-weight: 600; line-height: 1.15; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; text-align: center; }
+  @media (hover: hover) { .settings-collapse:hover { background: #eef0f3; } }
+  .settings-body { display: block; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+  .settings-body[data-collapsed] { visibility: hidden; } /* the groups are out of the tab order and the reading order while collapsed */
+  .scrim.scrim-clear { background: transparent; } /* the court behind shows its true colours (no dimming, no blur); the scrim still catches the outside press */
+  .scrim.scrim-through { pointer-events: none; } /* peek over the court: a press reaches the court */
 }
 
 /* Playback caption (STORY-033): title and description of the current step, four lines at most, own scroll */

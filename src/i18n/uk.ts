@@ -56,6 +56,8 @@ export const uk: Readonly<Record<MessageKey, string>> = {
   "settings.title": "Налаштування",
   "settings.open": "Відкрити налаштування",
   "settings.close": "Закрити налаштування",
+  "settings.collapse": "Згорнути",
+  "settings.expand": "Розгорнути",
   "settings.language.title": "Мова",
   "settings.language.note": "Змінює лише мову застосунку. Тактики ніколи не зберігаються в перекладі.",
   "settings.language.unreviewed": "Переклад ще не перевірено",

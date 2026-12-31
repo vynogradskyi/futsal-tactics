@@ -49,6 +49,8 @@ export const en = {
   'settings.title': 'Settings',
   'settings.open': 'Open settings',
   'settings.close': 'Close settings',
+  'settings.collapse': 'Collapse',
+  'settings.expand': 'Expand',
   'settings.labels.title': 'Labels',
   'settings.labels.numbers': 'Numbers',
   'settings.labels.numbersNames': 'Numbers and names',

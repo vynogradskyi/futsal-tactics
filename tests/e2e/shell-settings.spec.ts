@@ -93,9 +93,11 @@ for (const [w, h, name] of [[320, 568, '320'], [360, 640, '360'], [390, 844, '39
     expect(box.y).toBeGreaterThanOrEqual(-0.5);
     expect(box.x + box.width).toBeLessThanOrEqual(w + 0.5);
     expect(box.y + box.height).toBeLessThanOrEqual(h + 0.5);
-    const scrolls = await settings(page).evaluate((el) => el.scrollHeight > el.clientHeight);
+    // STORY-153: in portrait below 1024 the groups scroll inside the sheet's body (the title row is pinned); elsewhere the panel scrolls as a whole.
+    const scroller = page.getByTestId(w < 1024 && h > w ? 'settings-body' : 'settings');
+    const scrolls = await scroller.evaluate((el) => el.scrollHeight > el.clientHeight);
     if (scrolls) {
-      await settings(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
       await expect(page.getByTestId('device-note')).toBeInViewport();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

@@ -107,6 +107,15 @@ export const config = {
     /** Phone step panel as a bottom sheet (DS 7.2): collapsed height in px and expanded share of the viewport height (STORY-133). */
     sheetPeekPx: 112,
     sheetOpenRatio: 0.6,
+    /**
+     * Settings sheet on a phone in portrait (STORY-153, design-rules N6; viewport below `menuMinWidth` and portrait): at most this share of the dynamic viewport
+     * height in dvh, `settingsSheetMaxVhLow` at a viewport height of `settingsSheetLowHeight` px or less; collapsed to a peek of `settingsSheetPeek` px
+     * (the one row that holds the title, Collapse and Close). The sheet never covers the court, and the content scrolls inside it.
+     */
+    settingsSheetMaxVh: 45,
+    settingsSheetMaxVhLow: 40,
+    settingsSheetLowHeight: 600,
+    settingsSheetPeek: 56,
   },
 
   /** How long an "Undo" snackbar (preset, reset, first entry into Half) stays (DS 6.7, 8.17). */

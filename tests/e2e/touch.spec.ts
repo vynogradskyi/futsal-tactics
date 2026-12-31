@@ -62,7 +62,8 @@ test('AC-S116-2 the court does not scroll, zoom or select; the rest of the page 
   // Scrolling outside the court still works: the open Settings panel scrolls.
   await page.setViewportSize({ width: 390, height: 500 });
   await page.getByTestId('open-settings').click();
-  const scrolls = await page.getByTestId('settings').evaluate((el) => {
+  // STORY-153: on a phone in portrait (this 390 x 500 viewport) the sheet's title row is pinned and the groups scroll in `settings-body`, not in the whole sheet.
+  const scrolls = await page.getByTestId('settings-body').evaluate((el) => {
     el.scrollTo(0, 200);
     return { top: el.scrollTop, overflow: getComputedStyle(el).overflowY, touch: getComputedStyle(el).touchAction };
   });
@@ -249,7 +250,8 @@ for (const [w, h, name] of [[820, 1180, 'portrait'], [1180, 820, 'landscape'], [
     expect(h - (panel.y + panel.height)).toBeGreaterThanOrEqual(34 - 1);
     await inside('recording');
     await page.getByTestId('open-settings').click();
-    const s = page.getByTestId('settings');
+    // STORY-153: below 1024 in portrait the groups scroll inside `settings-body` (the title row is pinned); the landscape panel still scrolls as a whole.
+    const s = page.getByTestId(w < 1024 && h > w ? 'settings-body' : 'settings');
     await s.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     const last = (await page.getByTestId('device-note').boundingBox())!;
     expect(h - (last.y + last.height)).toBeGreaterThanOrEqual(34 - 1);

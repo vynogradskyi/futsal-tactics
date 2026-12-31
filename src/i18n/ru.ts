@@ -55,6 +55,8 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   'settings.title': 'Настройки',
   'settings.open': 'Открыть настройки',
   'settings.close': 'Закрыть настройки',
+  'settings.collapse': 'Свернуть',
+  'settings.expand': 'Развернуть',
   'settings.language.title': 'Язык',
   'settings.language.note': 'Меняет только язык приложения. Тактики никогда не хранятся в переводе.',
   'settings.language.unreviewed': 'Перевод ещё не проверен',

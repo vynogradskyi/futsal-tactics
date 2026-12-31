@@ -54,6 +54,7 @@
 .p2-menu-tip { position: fixed; left: 64px; top: 0; transform: translateY(-50%); z-index: 8; padding: 6px 10px; border-radius: 8px; background: #1f2933; color: #fff; font-size: 0.85rem; font-weight: 600; white-space: nowrap; pointer-events: none; visibility: hidden; }
 @media (hover: hover) { .p2-menu-item:hover .p2-menu-tip { visibility: visible; } }
 .p2-menu-item:focus-visible .p2-menu-tip { visibility: visible; }
+#root[inert] .p2-menu-tip { visibility: hidden !important; } /* no strip label while a modal layer (Settings) holds the page inert (STORY-153, N6 item 1) */
 .p2-menu-item[data-tip-off] .p2-menu-tip { visibility: hidden; } /* Escape hides it (WCAG 1.4.13) */
 /* The drawer below menuMinWidth: opens from the left, scrolls inside, Log out is the end of the scroll. */
 .p2-drawer-scrim { z-index: 4; }

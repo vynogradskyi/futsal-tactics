@@ -61,7 +61,9 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   const { theme, labels } = useSettings();
   // The piece whose editor is open (STORY-009); `viaKey` is true when it was opened from the keyboard.
   const [editing, setEditing] = useState<{ id: PieceId; viaKey: boolean } | null>(null);
-  const settingsOpen = useSettingsPanel().open;
+  const settings = useSettingsPanel();
+  // Modal while the panel is open, except in the sheet's peek over the board (STORY-153): the court is then live and the person can touch it.
+  const settingsOpen = settings.open && !settings.peek;
   // Phone step sheet: collapsed to its peek unless opened. It sits in the page flow under the board, so the board shrinks above it and a piece is never hidden (STORY-133).
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirm, setConfirm] = useState<'discard' | 'record' | 'reset' | 'gifLarge' | null>(null);

@@ -13,12 +13,14 @@ interface PanelState {
   readonly page: SettingsPage;
   /** The address the panel was opened over: a change of address (the browser's Back) closes it, and the new page takes the focus as every page does on arrival. */
   readonly path: string;
+  /** The phone sheet is collapsed to its peek row over a page that shows the effect (the board, a tactic): that page is live again, not modal (STORY-153). Memory of this opening only. */
+  readonly peek: boolean;
 }
 
 /** The control that gets the focus back when the panel closes: asked for at close time, because the control may have been rebuilt (the header, the menu). */
 export type SettingsOpener = () => HTMLElement | null;
 
-let panel: PanelState = { open: false, page: 'board', path: '/' };
+let panel: PanelState = { open: false, page: 'board', path: '/', peek: false };
 let opener: SettingsOpener | null = null;
 let focusBack = true;
 const panelListeners = new Set<() => void>();
@@ -37,7 +39,7 @@ export function openSettings(from: SettingsOpener): void {
   if (panel.open) return;
   opener = from;
   focusBack = true;
-  panel = { ...panel, open: true };
+  panel = { ...panel, open: true, peek: false };
   emitPanel();
 }
 
@@ -45,7 +47,14 @@ export function openSettings(from: SettingsOpener): void {
 export function closeSettings(returnFocus = true): void {
   if (!panel.open) return;
   focusBack = returnFocus;
-  panel = { ...panel, open: false };
+  panel = { ...panel, open: false, peek: false };
+  emitPanel();
+}
+
+/** The sheet tells the page whether it is in peek over a live page (STORY-153): the board then takes presses again. Ignored while the panel is closed. */
+export function setSettingsPeek(peek: boolean): void {
+  if (!panel.open || panel.peek === peek) return;
+  panel = { ...panel, peek };
   emitPanel();
 }
 
@@ -65,7 +74,8 @@ export function setSettingsScope(page: SettingsPage, path: string): void {
   const wasOpen = panel.open;
   // The board and the login dialog over it (`/` and `/login`) are one scope: a dialog opened over Settings (the expiry banner's Sign in) must not take Settings away.
   const moved = panel.page !== page || (page !== 'board' && panel.path !== path);
-  panel = { open: wasOpen && !moved, page, path };
+  // Peek is kept while the panel stays open on the same scope (`/` to `/login`): the sheet keeps its own state, and the board must agree with it.
+  panel = { open: wasOpen && !moved, page, path, peek: wasOpen && !moved ? panel.peek : false };
   if (wasOpen && moved) focusBack = false;
   emitPanel();
 }

@@ -99,6 +99,8 @@ Cases `TC-STORY-150-01` to `-14` are in `sdlc/backlog.md` under STORY-150 togeth
 
 Cases `TC-STORY-151-01` to `-06` (Settings off the board) are in `sdlc/backlog.md` under STORY-151 with the result per case (QA, 2026-12-31). Automated in `tests/e2e-p2/settingsShell.spec.ts` (Chromium and WebKit) and `tests/unit/settingsShell.test.ts`; the board suites (`shell-settings`, `colors`, `labels`, `theme`, `a11y`, `layout`, `qaDevice`, `touch`) run unchanged against the shell-level panel. Open: TC-STORY-151-04 (real devices, designer look). Watch: `privacy.spec.ts` "a session that expires closes the notice" failed once under heavy load (not reproduced in 150+ reruns, also not on `main`).
 
+Cases `TC-STORY-153-01` to `-10` (Settings sheet on a phone in portrait) are in `sdlc/backlog.md` under STORY-153 with the result per case (QA, 2026-12-31). Automated in `tests/e2e/settingsSheet.spec.ts` (guest), `tests/e2e-p2/settingsSheet.spec.ts` (signed in), `tests/e2e/settingsSheetHelpers.ts` and `tests/unit/settingsSheet.test.ts` (Chromium and WebKit). Open: TC-STORY-153-10 (real iPhone and iPad) and the 35% line of AC 1 for signed-in RU and UK at 320x568 (30.9%, not asserted by the specs; waits for the PM and designer decision).
+
 Open (not automated): TC-STORY-150-12 (real iPhone, iPad, VoiceOver, designer sign-off); axe smoke (no axe dependency); the strip Tab walk over links in WebKit (Safari setting). Known flake, pre-existing on `main`: `tags.spec.ts` AC5.4 on WebKit under heavy parallel load.
 
 ## Только вручную
