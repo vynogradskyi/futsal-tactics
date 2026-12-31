@@ -2076,7 +2076,7 @@ Handoffs: designer (D1 to D10, then the navigation rule for `sdlc/design-rules.m
 
 | ID | Title | Parent AC carried | Depends | Status |
 |---|---|---|---|---|
-| STORY-150 | Menu shell: left panel, drawer, collapse and strip, header menu button, items and routes | 1, 2 (without the view control, Back to Admin view, and Settings off the board), 3, 4, 8, 9, 10, 11, 12, 13 (shell keys), 14, 15 (no counts), 16 (avatar gone), 17, 18, 19 (drawer inert), 20 (account-menu tests) | STORY-101 (Done), 143 (live), 053, 084 | On review (2026-12-29) |
+| STORY-150 | Menu shell: left panel, drawer, collapse and strip, header menu button, items and routes | 1, 2 (without the view control, Back to Admin view, and Settings off the board), 3, 4, 8, 9, 10, 11, 12, 13 (shell keys), 14, 15 (no counts), 16 (avatar gone), 17, 18, 19 (drawer inert), 20 (account-menu tests) | STORY-101 (Done), 143 (live), 053, 084 | On review (2026-12-29; published 2026-12-31, version 1310f03eac74; TC-12 manual and designer sign-off open) |
 | STORY-151 | Settings off the board: one shell-level Settings panel with per-page groups | 7, 13 (Settings keys), 19 (Settings inert), 12 (focus return) | STORY-150 | Draft |
 | STORY-152 | View controls move: context line under the title, view control in the menu, Back to Admin view | 5, 6, 13 (view keys), 15 (view control), 16 (header at 360 and 320 px), 20 (chip tests), D3, D10 | STORY-150, STORY-151 (by delivery order) | Draft |
 | STORY-149 | Positions in a right panel (existing story) | not part of STORY-139 | STORY-109, 113, STORY-150, 151, 152 | Needs clarification |

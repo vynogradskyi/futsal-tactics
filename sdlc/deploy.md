@@ -196,3 +196,11 @@ Rollback restores static files only. It does not undo DNS, certificates or anyth
 - Not verified: anything with a signed-in session (needs a Telegram login).
 - Local `dist/` and `public/` rebuilt as the guest off build (`VITE_PHASE2=off`).
 - Rollback: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version `b30a70769fad`).
+
+## Release 2026-12-31: side menu shell (STORY-150)
+
+- Owner: "merge and deploy". Client-only Hosting deploy; no Cloud Run, IAM, Rules or Firestore change. Commit 27862d0 merged fast-forward into `main` (main had not moved, no rebase), pushed; branch deleted locally and on origin.
+- Real build (`.env.real`), `firebase deploy --only hosting`: version `1310f03eac74` (was `32f63950756a`). `version.json` matches on the custom domain and on `web.app`; `/`, `/privacy/`, `/join/` 200; the deployed bundle contains the "Team Library" string; `tests/e2e-real/guest.spec.ts` (`playwright.real.config.ts`) against the live domain: 3 passed.
+- Not verified: the menu with a signed-in session (needs a Telegram login); STORY-150 TC-12 (manual) and the designer sign-off.
+- Local `dist/` and `public/` rebuilt as the guest off build (`VITE_PHASE2=off`, version `0c77f9ecdbf3`).
+- Rollback: `firebase hosting:rollback --project "$FIREBASE_PROJECT_ID"` (previous version `32f63950756a`).
