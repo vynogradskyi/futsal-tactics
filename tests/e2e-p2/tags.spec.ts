@@ -1,11 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
-import { dragBy, expect, expectNoIds, signIn as loginAs, logout, smallTargets, test } from './fixtures';
+import { dragBy, expect, expectNoIds, signIn as loginAs, logout, smallTargets, test, menuGo } from './fixtures';
 
 /** STORY-062 (tags, PM ruling 5): the chip field of the Save and Edit dialogs, chips on cards and the detail, the single-select tag filter. Synthetic data only. */
 
 async function menu(page: Page, name: string): Promise<void> {
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-menu').getByRole('link', { name, exact: true }).click();
+  await menuGo(page, name);
 }
 
 async function record(page: Page): Promise<void> {

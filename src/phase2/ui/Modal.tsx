@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+import { FOCUSABLE, expiryControls, holdInert, releaseInert } from './pageLock';
 
 interface Props {
   readonly titleId: string;
@@ -14,9 +13,6 @@ interface Props {
 
 /** The open modals, the last one is on top: only that one answers to Escape and Tab (a dialog opened over a dialog). */
 const stack: symbol[] = [];
-/** How many modals hold the page behind inert; `inert` comes off when the last one closes, not when the first does. */
-let inertCount = 0;
-
 /** The account control of the top bar (the Log in button or the account menu button): where focus goes when the opener is gone. */
 const ACCOUNT_CONTROL = '[data-account-control]';
 
@@ -34,14 +30,12 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
     const prev = document.activeElement as HTMLElement | null;
     const me = Symbol('modal');
     stack.push(me);
-    const root = document.getElementById('root');
-    inertCount += 1;
-    root?.setAttribute('inert', '');
+    holdInert(); // counted with the side menu's drawer (pageLock): `inert` comes off when the last layer closes
     const el = box.current;
     // Controls inside a closed <details> cannot take focus (only its summary can), so they are not part of the Tab ring.
     const own = (): HTMLElement[] => (el ? [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('details:not([open])') || n.tagName === 'SUMMARY') : []);
     // The expiry banner (STORY-042) sits outside the page that is held inert and above the scrim: its controls are part of the Tab ring, so a dialog never hides them from the keyboard.
-    const items = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(FOCUSABLE.split(', ').map((q) => `.p2-expiry-host ${q}`).join(', ')), ...own()];
+    const items = (): HTMLElement[] => [...expiryControls(), ...own()];
     (el?.querySelector<HTMLElement>('[data-autofocus]') ?? own()[0] ?? el)?.focus();
     const onKey = (e: KeyboardEvent): void => {
       if (stack[stack.length - 1] !== me) return;
@@ -67,8 +61,7 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
       document.removeEventListener('keydown', onKey);
       const at = stack.indexOf(me);
       if (at >= 0) stack.splice(at, 1);
-      inertCount = Math.max(0, inertCount - 1);
-      if (inertCount === 0) root?.removeAttribute('inert');
+      releaseInert();
       requestAnimationFrame(() => {
         const wanted = returnRef.current?.() ?? null;
         const target = wanted?.isConnected ? wanted : prev && prev !== document.body && prev.isConnected ? prev : document.querySelector<HTMLElement>(ACCOUNT_CONTROL);

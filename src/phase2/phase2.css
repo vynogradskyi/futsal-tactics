@@ -13,14 +13,53 @@
 .p2-field small { color: var(--ink-muted); }
 .p2-field input[aria-invalid='true'] { border-color: #b3261e; }
 
-.p2-menu { position: relative; }
-.p2-account { min-width: 44px; padding: 0 6px; border-radius: 999px; }
-.p2-avatar { width: 32px; height: 32px; border-radius: 50%; background: #e7efff; color: var(--accent); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; }
-.p2-menu-list { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); min-width: 200px; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid #c9ced6; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2); }
-.p2-menu-name { padding: 6px 10px; color: var(--ink-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
-.p2-menu-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); text-decoration: none; cursor: pointer; text-align: left; }
+.p2-avatar { width: 32px; height: 32px; border-radius: 50%; background: #e7efff; color: var(--accent); font-weight: 700; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.p2-card:focus-visible, a.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+
+/* Side menu (STORY-150, design-rules N1 to N4). The widths are config values, set inline as --menu-w and --menu-strip-w. */
+.p2-menu-panel { display: flex; flex-direction: column; flex: none; width: var(--menu-w); height: 100%; min-height: 0; padding: 6px; gap: 6px; background: var(--surface); border-right: 1px solid #d9dde3; transition: width 150ms ease; color: var(--ink); }
+.p2-menu-panel[data-state='strip'] { width: var(--menu-strip-w); align-items: center; }
+.p2-menu-top { display: flex; align-items: center; gap: 6px; }
+.p2-menu-panel[data-state='strip'] .p2-menu-top { flex-direction: column; }
+.p2-menu-top .p2-menu-collapse { order: 2; width: 44px; margin-left: auto; padding: 0; justify-content: center; flex: none; }
+.p2-menu-panel[data-state='strip'] .p2-menu-top .p2-menu-collapse { margin-left: 0; }
+.p2-menu-user { order: 1; display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; min-height: 44px; padding: 0 6px; }
+.p2-menu-panel[data-state='strip'] .p2-menu-user { flex: none; justify-content: center; padding: 0; width: 44px; }
+.p2-menu-person { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.p2-menu-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.p2-menu-panel[data-state='strip'] .p2-menu-scroll { overflow-y: auto; overflow-x: hidden; align-items: center; } /* the labels are `fixed`, so the scrolling strip never clips them */
+.p2-menu-group { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid #d9dde3; display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.p2-menu-panel[data-state='strip'] .p2-menu-group { align-items: center; }
+.p2-menu-bottom { flex: none; margin-top: auto; }
+.p2-menu-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: var(--ink); text-decoration: none; cursor: pointer; text-align: left; }
+.p2-menu-item .p2-icon { flex: none; }
+.p2-menu-label { min-width: 0; overflow-wrap: anywhere; }
+.p2-menu-panel[data-state='strip'] .p2-menu-item { width: 44px; height: 44px; padding: 0; justify-content: center; }
 @media (hover: hover) { .p2-menu-item:hover { background: #eef0f3; } }
-.p2-menu-item:focus-visible, .p2-card:focus-visible, a.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+/* Current page: a 3 px bar on the inner edge and a tint; the label is also semi-bold (never colour alone). */
+.p2-menu-item[aria-current='page'] { background: #e7efff; color: var(--accent); font-weight: 600; }
+.p2-menu-item[aria-current='page']::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.p2-menu-item:focus-visible, .p2-menu-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.p2-menu-item[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+/* The strip's label: to the right of the strip, on hover and on keyboard focus. The accessible name is the label's own text, so the tip is hidden from assistive technology. */
+.p2-menu-tip { position: fixed; left: 64px; top: 0; transform: translateY(-50%); z-index: 8; padding: 6px 10px; border-radius: 8px; background: #1f2933; color: #fff; font-size: 0.85rem; font-weight: 600; white-space: nowrap; pointer-events: none; visibility: hidden; }
+@media (hover: hover) { .p2-menu-item:hover .p2-menu-tip { visibility: visible; } }
+.p2-menu-item:focus-visible .p2-menu-tip { visibility: visible; }
+.p2-menu-item[data-tip-off] .p2-menu-tip { visibility: hidden; } /* Escape hides it (WCAG 1.4.13) */
+/* The drawer below menuMinWidth: opens from the left, scrolls inside, Log out is the end of the scroll. */
+.p2-drawer-scrim { z-index: 4; }
+.p2-drawer { position: fixed; z-index: 5; top: 0; bottom: 0; left: 0; width: min(320px, 86%); display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left); }
+.p2-drawer:focus { outline: none; }
+.p2-drawer-head { display: flex; justify-content: flex-end; padding: 6px 6px 0; }
+.p2-drawer .p2-menu-panel { width: 100%; flex: 1 0 auto; height: auto; border-right: 0; transition: none; }
+.p2-drawer .p2-menu-scroll { overflow: visible; flex: 0 0 auto; }
+.p2-menu-btn { flex: none; }
+
+/* A page with the panel: the header stays, the column beside the panel scrolls (as the board's workspace does). */
+.p2-body, .p2-col { display: contents; }
+.p2-page[data-panel] { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+.p2-page[data-panel] .p2-body { display: flex; flex: 1 1 auto; min-height: 0; }
+.p2-page[data-panel] .p2-col { display: block; flex: 1 1 auto; min-width: 0; overflow-y: auto; }
 
 .p2-page { min-height: 100dvh; background: var(--app-bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .p2-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid #d9dde3; }
@@ -104,6 +143,11 @@
 .p2-steps li span { display: block; color: var(--ink-muted); overflow-wrap: anywhere; }
 .p2-snack { position: fixed; z-index: 30; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom) + var(--kb, 0px)); max-width: 480px; margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #1f2933; color: #fff; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
 .p2-snack .btn { background: #fff; }
+/* Beside the side panel (STORY-150) the message starts after it, so it never covers Log out at the foot of the panel. */
+@media (min-width: 1024px) {
+  html[data-menu-panel='strip'] .p2-snack { left: calc(var(--menu-strip-w, 56px) + 12px + var(--safe-left)); }
+  html[data-menu-panel='expanded'] .p2-snack { left: calc(var(--menu-w, 232px) + 12px + var(--safe-left)); }
+}
 .p2-snack p { margin: 0; }
 .p2-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--control-border); border-radius: 8px; }
 .p2-dialog h3 { margin: 8px 0 0; font-size: 1rem; }

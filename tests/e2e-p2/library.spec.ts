@@ -1,14 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { GifReader } from 'omggif';
-import { boardFraction, dragBy, expect, expectNoIds, signIn as loginAs, logout, openTeam, test } from './fixtures';
+import { boardFraction, dragBy, expect, expectNoIds, signIn as loginAs, logout, openTeam, test, openMenu, menuGo } from './fixtures';
 
 const FALCONS = 'Synthetic Falcons';
 
 /** Open an entry of the account menu by its visible name. */
 async function menu(page: Page, name: string): Promise<void> {
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-menu').getByRole('link', { name, exact: true }).click();
+  await menuGo(page, name);
 }
 
 /** Two steps on the board, then Stop (review). */
@@ -273,10 +272,9 @@ test('AC-S041-3, AC-S057-2 Save as a guest asks to log in and the Save dialog op
 test('AC-S055-1 the Admin has no tactic entries and the tactic pages say "no access"', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'admin');
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await expect(page.getByRole('link', { name: 'My tactics' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Team tactics' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link', { name: 'Team Library' })).toHaveCount(0);
   await page.goto('/tactics');
   await expect(page.getByTestId('admin-no-access')).toBeVisible();
   await page.goto('/tactics/tac_doesnotexist');

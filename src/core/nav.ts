@@ -32,3 +32,33 @@ export const showLogin = (access: Access, features: Features = config.features):
 
 /** Paths served by the account code (login, join, teams, profile, admin, tactics, privacy): opening one by URL loads that code, the root never does. */
 export const isAccountPath = (pathname: string): boolean => /^\/(login|join|teams|profile|admin|tactics|privacy)(\/|$)/.test(pathname);
+
+/**
+ * The destinations of the side menu (STORY-139 table, STORY-150). Settings, Back to Admin view and Log out are actions of the menu, not destinations,
+ * and are not listed here. Labels and addresses are the menu's (`src/phase2/menu`); this is only WHO gets WHAT, in the menu's order.
+ */
+export type MenuId = 'board' | 'myTactics' | 'teamLibrary' | 'team' | 'admin' | 'profile';
+
+/**
+ * Who sees which destination (BD-21: not in the list means not in the DOM, never disabled; nothing reveals that a team exists to a person who has none).
+ * A guest has no menu. The Admin view (and an Admin with no team, who has that one view only) holds Teams management and Profile and nothing of team
+ * content (STORY-143 AC 16); a team view, and every non-Admin with a team, holds the team items; a person with no team holds the board and Profile.
+ * An Admin whose view is not known yet is treated as being in the Admin view (the safe side).
+ */
+export function menuItems(access: Access): readonly MenuId[] {
+  if (access.kind === 'guest') return [];
+  if (access.teams === 0) return access.admin ? ['admin', 'profile'] : ['board', 'profile'];
+  if (access.admin && access.view !== 'team') return ['admin', 'profile'];
+  return ['board', 'myTactics', 'teamLibrary', 'team', 'profile'];
+}
+
+/** The destination the open page belongs to; null on a page no item stands for (a tactic's own page, `/privacy`, the Teams list, not found). */
+export function menuCurrent(pathname: string): MenuId | null {
+  if (pathname === '/') return 'board';
+  if (pathname === '/tactics') return 'myTactics';
+  if (pathname === '/tactics/team') return 'teamLibrary';
+  if (/^\/teams\/[^/]+$/.test(pathname)) return 'team';
+  if (pathname === '/admin') return 'admin';
+  if (pathname === '/profile') return 'profile';
+  return null;
+}

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ACCOUNT_CHUNK, boardFraction, dragBy, expect, logout, pageFits, signIn, smallTargets, test } from './fixtures';
+import { ACCOUNT_CHUNK, boardFraction, dragBy, expect, logout, pageFits, signIn, smallTargets, test, signedInMarker, openMenu, menuGo } from './fixtures';
 
 /**
  * STORY-042, PM ruling 4 (AC4.1 to AC4.4): the expiry banner and the neutral invitation page. Synthetic people of the fake build only. The fake build's
@@ -45,13 +45,14 @@ test('AC4.1 the token passes its expiry: the banner with the exact text on the b
   // nothing changed: no redirect, no sign-out of the screen, the board and the recording are as they were
   expect(new URL(page.url()).pathname).toBe('/');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   expect(await boardJson(page)).toBe(stored);
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await expect(page.getByTestId('rec-indicator')).toBeVisible();
   const after = await boardFraction(page, 's1-1');
-  expect(after.fx).toBeCloseTo(at.fx, 3);
-  expect(after.fy).toBeCloseTo(at.fy, 3);
+  // The banner takes height, so the court is drawn a little smaller; with the menu strip beside it the rounded pixel size differs by half a pixel of about 900.
+  expect(Math.abs(after.fx - at.fx)).toBeLessThan(0.002); // the strip gives half-pixel rounding: an explicit tolerance of 0.2% of the board
+  expect(Math.abs(after.fy - at.fy)).toBeLessThan(0.002); // the strip gives half-pixel rounding: an explicit tolerance of 0.2% of the board
   // the board still takes a move (it is not frozen)
   await dragBy(page, 's1-2', 60, 10);
   await expect(page.getByTestId('step-count')).toHaveText('2 steps');
@@ -60,8 +61,7 @@ test('AC4.1 the token passes its expiry: the banner with the exact text on the b
 test('AC4.1 the server answers revoked (the account was deleted elsewhere): the banner on a full page, no redirect to login, the page stays', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'playerA2');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Teams', exact: true }).click();
+  await menuGo(page, 'Teams');
   await expect(page.getByTestId('teams-page')).toBeVisible();
   await fake(page, (x) => x.deleteMyAccountElsewhere());
   await expect(banner(page)).toContainText(TEXT);
@@ -79,8 +79,7 @@ test('AC4.1 a plain permission refusal does not raise it (a player cannot create
   await signIn(page, 'playerA1');
   const r = await fake(page, (x) => x.callAs('playerA1', 'teams.create', {}, { name: 'Not allowed' }));
   expect(r.ok).toBe(false);
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Teams', exact: true }).click();
+  await menuGo(page, 'Teams');
   await expect(page.getByTestId('teams-page')).toBeVisible();
   await page.waitForTimeout(400);
   await expect(banner(page)).toHaveCount(0);
@@ -113,7 +112,7 @@ test('AC4.2 a guest who opened and closed the login screen, and a person who log
   await signIn(page, 'coachA');
   await expire(page);
   await expect(banner(page)).toBeVisible();
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await expect(page.getByTestId('login-button')).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
@@ -133,8 +132,7 @@ test('AC4.2 after a reload the ended session still shows the banner (the person 
 test('AC4.3 Sign in opens the login screen over the board; after it the same screen is back and the banner is gone', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'coachA');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await menuGo(page, 'Profile');
   await expect(page.getByTestId('profile-page')).toBeVisible();
   await expire(page);
   await expect(banner(page)).toBeVisible();
@@ -153,8 +151,7 @@ test('AC4.3 Sign in opens the login screen over the board; after it the same scr
 test('AC4.3 closing the login screen keeps the banner and returns to the screen he was on', async ({ page }) => {
   await page.goto('/');
   await signIn(page, 'coachA');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Teams', exact: true }).click();
+  await menuGo(page, 'Teams');
   await expect(page.getByTestId('teams-page')).toBeVisible();
   await expire(page);
   await page.getByTestId('session-expired-signin').click();
@@ -220,8 +217,7 @@ test('360 px: the banner wraps, does not overlap the board controls, nothing scr
   const app = (await page.locator('.app').boundingBox())!;
   expect(app.y + app.height).toBeLessThanOrEqual(740 + 1);
   expect(await pageFits(page)).toEqual({ h: 0, v: 0 });
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Profile', exact: true }).click();
+  await menuGo(page, 'Profile');
   await expect(page.getByTestId('profile-page')).toBeVisible();
   const head = (await page.locator('.p2-head').boundingBox())!;
   expect(head.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
@@ -332,10 +328,13 @@ test('AC4.4 the same neutral page for a signed-in person, who stays signed in (a
   await signIn(page, 'playerB1');
   await page.goto(`/join#${SHAPE}`);
   await expectSame(page, ref);
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  // The invitation page has no side menu (STORY-150 AC 1): he is still signed in when the header offers no Log in and his teams are loaded.
+  await expect(page.getByTestId('login-button')).toHaveCount(0);
+  await expect(page.getByTestId('teams-settled')).toBeAttached();
   await page.goto('/join#nope');
   await expectSame(page, ref);
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(page.getByTestId('login-button')).toHaveCount(0);
+  await expect(page.getByTestId('teams-settled')).toBeAttached();
 
   // the link is alive when he opens it and used by somebody else before he presses Join
   const token = await invite(page, falcons);
@@ -345,12 +344,12 @@ test('AC4.4 the same neutral page for a signed-in person, who stays signed in (a
   await page.evaluate(`window.__futsalFake.callAs('admin', 'invitations.accept', {}, { token: ${JSON.stringify(token)} })`);
   await page.getByTestId('join-accept').click();
   await expectSame(page, ref);
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(page.getByTestId('teams-settled')).toBeAttached(); // /join has no side menu (STORY-150 AC1): signed in = no Log in button
   await expect(page.getByTestId('login-button')).toHaveCount(0);
   await expect(banner(page)).toHaveCount(0);
   await page.getByTestId('join-board').click();
   await expect(page.getByTestId('board')).toBeVisible();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
 });
 
 test('AC4.4 the unusable-link page at 360 px: no sideways scroll, the button is 44 px', async ({ page }) => {

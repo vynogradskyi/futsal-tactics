@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { adminTeamId, dragBy, expect, expectNoIds, freshLinkPath, menuGo, openLinkAs, openTeam, signIn as loginAs, logout, smallTargets, test } from './fixtures';
+import { adminTeamId, dragBy, expect, expectNoIds, freshLinkPath, menuGo, openLinkAs, openTeam, signIn as loginAs, logout, smallTargets, test, signedInMarker, openMenu } from './fixtures';
 
 /**
  * Phase 2 QA pass (22.12.2026), exploratory findings kept as regression tests: long, right-to-left and emoji names, small and
@@ -45,8 +45,7 @@ async function fits(page: Page, what: string): Promise<void> {
 
 /** Open an entry of the account menu by its visible name. */
 async function menu(page: Page, name: string): Promise<void> {
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-menu').getByRole('link', { name, exact: true }).click();
+  await menuGo(page, name);
 }
 
 async function adminCreate(page: Page, name: string): Promise<void> {
@@ -202,7 +201,7 @@ test('QA reload in the middle of a flow: the Save dialog and the delete dialog c
   await page.reload();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('step-count')).toHaveText('1 step'); // the recording survives (AC-S041-1)
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.getByTestId('save-button').click();
   await page.getByRole('dialog', { name: 'Save tactic' }).getByTestId('save-name').fill('After reload');
   await page.getByRole('dialog', { name: 'Save tactic' }).getByTestId('save-submit').click();
@@ -321,9 +320,8 @@ test('AC-S047-2 two roles in one account: team admin of one team and player of a
   await expect(page.getByTestId('tactic-stage')).toBeVisible();
   await expect(page.getByTestId('team-chip')).toBeVisible();
   // Not the Admin: the Admin entry is absent for both roles.
-  await page.getByTestId('account-button').click();
-  await expect(page.getByTestId('account-menu').getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await openMenu(page);
+  await expect(page.getByTestId('side-menu').getByRole('link', { name: 'Teams management', exact: true })).toHaveCount(0);
 });
 
 test('QA the Admin who is also a team admin reads the team only through the role; the console shows the team without its content', async ({ page }) => {

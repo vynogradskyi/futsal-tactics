@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { dragBy, expect, expectNoIds, freshLinkPath, menuGo, openLinkAs, openTeam, signIn as loginAs, logout, test } from './fixtures';
+import { dragBy, expect, expectNoIds, freshLinkPath, menuGo, openLinkAs, openTeam, signIn as loginAs, logout, test, signedInMarker } from './fixtures';
 
 /**
  * "Delete my account" (STORY-043, 080, 081; PM ruling 2, AC2.1 to AC2.8). Synthetic people of the fake build only. The fake world lives in this tab's
@@ -92,7 +92,7 @@ test('AC2.1 the dialog: the text, the box is off, Delete stays disabled until ex
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('delete-account-open')).toBeFocused();
-  await expect(page.getByTestId('account-button')).toBeVisible(); // still signed in
+  await expect(signedInMarker(page)).toBeVisible(); // still signed in
 });
 
 test('AC2.1 AC2.8 accessibility: a named modal dialog, focus goes in and stays in, labelled fields, live regions for errors and progress', async ({ page }) => {
@@ -130,7 +130,7 @@ test('AC2.4 the only team admin is refused with the team named, nothing is delet
   await expect(page.getByTestId('delete-account-confirm')).toBeEnabled();
   await expectNoIds(page);
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   // nothing was deleted: he is still a team admin of the team
   await openTeam(page, FALCONS);
   await expect(page.getByTestId('my-role')).toBeVisible();

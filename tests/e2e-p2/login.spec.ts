@@ -1,4 +1,4 @@
-import { ACCOUNT_CHUNK, expect, loginAs, openLogin, test } from './fixtures';
+import { ACCOUNT_CHUNK, expect, loginAs, openLogin, test, signedInMarker } from './fixtures';
 
 test('AC-PERF-4 / AC-S040-10 a pure guest fetches no account code, only what phase 1 fetches', async ({ page, requests }) => {
   await page.goto('/');
@@ -32,11 +32,11 @@ test('AC-S040-1 log in as a person: the account control replaces Log in, the acc
   await page.waitForLoadState('networkidle');
   expect(requests.filter((p) => ACCOUNT_CHUNK.test(p))).toEqual([]);
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await expect(page.getByTestId('login-button')).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   expect(requests.some((p) => ACCOUNT_CHUNK.test(p))).toBe(true);
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Account menu: Eli Player');
+  await expect(page.getByTestId('menu-user')).toContainText('Eli Player');
 });
 
 test('AC-S040-10 the login screen asks for no password, is labelled as local test login and loads no Telegram script', async ({ page }) => {

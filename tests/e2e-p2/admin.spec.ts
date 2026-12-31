@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { adminTeamId, expect, expectNoIds, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test } from './fixtures';
+import { adminTeamId, expect, expectNoIds, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test, openMenu } from './fixtures';
 
 async function asAdmin(page: Page): Promise<void> {
   await page.goto('/');
@@ -57,9 +57,8 @@ test('AC-S046-1 rename: a new name works, a name that exists is refused, Cancel 
 test('AC-S046-2 a non-Admin has no Admin entry and the direct address shows "not found"; AC-S046-3 the Admin console shows no content', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
-  await page.getByTestId('account-button').click();
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await openMenu(page);
+  await expect(page.getByRole('link', { name: 'Teams management', exact: true })).toHaveCount(0);
   await page.goto('/admin');
   await expect(page.getByTestId('not-found')).toBeVisible();
   await logout(page);
@@ -91,6 +90,7 @@ test('AC-S047-1 a team-admin link: the Admin makes it in the console, a new pers
   await page.goto(link);
   await page.getByTestId('join-accept').click();
   await expect(page.getByTestId('invite-unavailable')).toContainText('This invitation is not available');
+  await page.goto('/'); // the join page has no side menu: Log out is on the board
   await logout(page);
   // A person with no account at all becomes the team admin.
   await openLinkAs(page, link, 'stranger');
@@ -98,9 +98,8 @@ test('AC-S047-1 a team-admin link: the Admin makes it in the console, a new pers
   await expect(page.getByTestId('my-role')).toHaveText('You: Team admin');
   await expect(page.getByTestId('invite-panel')).toBeVisible();
   await expect(page.getByTestId('promotion-history')).toBeVisible();
-  await page.getByTestId('account-button').click();
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toHaveCount(0);
-  await page.getByTestId('account-button').click(); // closes the menu again (Safari does not focus a clicked button, so Escape would not reach it)
+  await openMenu(page);
+  await expect(page.getByRole('link', { name: 'Teams management', exact: true })).toHaveCount(0);
   await logout(page);
   // The link was used up.
   await page.goto(link);

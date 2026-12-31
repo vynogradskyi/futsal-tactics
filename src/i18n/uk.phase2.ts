@@ -81,9 +81,19 @@ export const ukPhase2: Readonly<Record<Phase2Key, string>> = {
   "join.checkFailed": "Не вдалося перевірити запрошення. Спробуй ще раз.",
 
   // account menu and pages
-  "menu.open": "Меню акаунта: {name}",
-  "menu.teams": "Команди",
   "menu.logout": "Вийти",
+  // side menu (STORY-150)
+  "side.open": "Відкрити меню",
+  "side.close": "Закрити меню",
+  "side.collapse": "Згорнути меню",
+  "side.expand": "Розгорнути меню",
+  "side.title": "Меню",
+  "side.board": "Тактична дошка",
+  "side.team": "Команда",
+  "side.teamLibrary": "Бібліотека команди",
+  "side.admin": "Керування командами",
+  "side.profile": "Профіль",
+  "side.recordingHint": "Поки триває запис, меню залишається вузьким.",
   "page.back": "Назад до дошки",
   "page.loading": "Завантаження…",
   "page.error": "Щось пішло не так. Спробуй ще раз.",

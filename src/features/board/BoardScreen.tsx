@@ -39,12 +39,16 @@ import { useKeyboardInset } from './useKeyboardInset';
 import { AppNav } from '../shell/AppNav';
 import { OfflineChip } from '../shell/OfflineChip';
 import type { RenderAccount, SaveHook } from '../shell/AccountGate';
+import { boardMenu, boardMenuActions, useBoardMenu } from '../shell/menuBridge';
 
 const settingsStore = localSettingsStore();
 const pieceDiameterOf = (vp: { width: number; height: number }): number => pieceDiameter(Math.min(vp.width, vp.height));
 const boardStore = localBoardStore();
 /** Phase 1 has no login: everyone is a guest. */
 const GUEST: Access = { kind: 'guest' };
+/** The two slots of the side menu of a signed-in person (STORY-150): stable, so the ref is not torn down and set again on every render. */
+const setButtonSlot = (el: HTMLElement | null): void => boardMenu.set({ buttonSlot: el });
+const setPanelSlot = (el: HTMLElement | null): void => boardMenu.set({ panelSlot: el });
 
 /**
  * `renderAccount` fills the slot in the top bar (the Log in button or the account menu); `save` adds the Save button of a finished recording.
@@ -69,6 +73,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   useKeyboardInset();
 
   // Positions menu (DS 8.17, R36): a persistent rail from 1024 px, a modal drawer or sheet below. Left/Right is kept for the session only.
+  const menu = useBoardMenu();
   const wide = useMediaQuery(`(min-width: ${config.layout.railMinWidth}px)`);
   const openByDefault = useMediaQuery(`(min-width: ${config.layout.railOpenMinWidth}px)`);
   const [railUser, setRailUser] = useState<boolean | null>(() => (session.mode === 'recording' ? false : null));
@@ -287,8 +292,25 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     }
   }, [session.mode, railUser]);
 
+  // The side menu (account code) is told what it needs of the board, and may ask it to close the rail or open Settings; nothing here reaches a server.
+  useEffect(() => {
+    boardMenuActions.closeRail = () => setRailUser(false);
+    boardMenuActions.openSettings = () => setSettingsOpen(true);
+    return () => {
+      delete boardMenuActions.closeRail;
+      delete boardMenuActions.openSettings;
+    };
+  }, []);
+  const isRecording = session.mode === 'recording';
+  useEffect(() => {
+    boardMenu.set({ recording: isRecording, railOpen: showRail });
+  }, [isRecording, showRail]);
+  useEffect(() => () => boardMenu.set({ recording: false, railOpen: false }), []);
+
   const th = THEMES[theme];
-  const style = { ...themeCssVars(th), '--area-pad': `${areaPad}px`, '--frame-pad': `${framePad}px` } as CSSProperties;
+  // The rail is narrower while the menu's strip is beside it below the width where the rail opens by itself (design-rules N4): 300 - 56 = 244.
+  const railWidth = menu.on && wide && !openByDefault ? config.layout.railWidth - config.layout.menuStripWidth : config.layout.railWidth;
+  const style = { ...themeCssVars(th), '--area-pad': `${areaPad}px`, '--frame-pad': `${framePad}px`, '--rail-w': `${railWidth}px` } as CSSProperties;
   const ready = size.width > inner && size.height > inner;
   const mode = session.mode;
   const recording = mode === 'recording';
@@ -383,10 +405,11 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   const dismiss = useCallback(() => dispatch({ type: 'dismissNotice' }), []);
 
   return (
-    <div className="app" ref={appRef} style={style} data-theme={theme} data-mode={mode}>
+    <div className="app" ref={appRef} style={style} data-theme={theme} data-mode={mode} data-menu={menu.on ? '' : undefined}>
       <header className="topbar">
+        {menu.on ? <span className="menu-btn-slot" ref={setButtonSlot} /> : null}
         <h1>{t('app.title')}</h1>
-        <AppNav access={GUEST} />
+        {menu.on ? null : <AppNav access={GUEST} />}
         <OfflineChip />
         {recording ? (
           <span className="rec-indicator" data-testid="rec-indicator">
@@ -456,6 +479,7 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
       </header>
 
       <div className="workspace">
+        {menu.on ? <div className="menu-slot" ref={setPanelSlot} /> : null}
         {showRail ? positionsPanel('rail') : null}
         <div className="main-col">
           {hasRec && gifReason && steps.length > 0 ? <p className="warn" id="gif-reason" role="status" data-testid="gif-reason">{gifReason}</p> : null}

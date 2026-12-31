@@ -74,9 +74,19 @@ export const enPhase2 = {
   'join.checkFailed': 'We could not check the invitation. Try again.',
 
   // account menu and pages
-  'menu.open': 'Account menu: {name}',
-  'menu.teams': 'Teams',
   'menu.logout': 'Log out',
+  // side menu (STORY-150)
+  'side.open': 'Open menu',
+  'side.close': 'Close menu',
+  'side.collapse': 'Collapse menu',
+  'side.expand': 'Expand menu',
+  'side.title': 'Menu',
+  'side.board': 'Tactic board',
+  'side.team': 'Team',
+  'side.teamLibrary': 'Team Library',
+  'side.admin': 'Teams management',
+  'side.profile': 'Profile',
+  'side.recordingHint': 'The menu stays narrow while you record.',
   'page.back': 'Back to the board',
   'page.loading': 'Loading…',
   'page.error': 'Something went wrong. Try again.',

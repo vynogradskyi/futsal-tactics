@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { boardFraction, dragBy, expect, loginAs, openLogin, test } from './fixtures';
+import { boardFraction, dragBy, expect, loginAs, openLogin, test, signedInMarker, openMenu, menuGo } from './fixtures';
 
 const boardJson = (page: Page) => page.evaluate(() => localStorage.getItem('futsal.board'));
 
@@ -16,16 +16,16 @@ test('AC-S041-1 the board, the recording and the view come back unchanged after 
   const stored = await boardJson(page);
   const at = await boardFraction(page, 's1-1');
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   expect(await boardJson(page)).toBe(stored);
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await expect(page.getByTestId('rec-indicator')).toBeVisible();
   const after = await boardFraction(page, 's1-1');
-  expect(after.fx).toBeCloseTo(at.fx, 3);
-  expect(after.fy).toBeCloseTo(at.fy, 3);
+  expect(Math.abs(after.fx - at.fx)).toBeLessThan(0.002); // the strip gives half-pixel rounding: an explicit tolerance of 0.2% of the board
+  expect(Math.abs(after.fy - at.fy)).toBeLessThan(0.002); // the strip gives half-pixel rounding: an explicit tolerance of 0.2% of the board
 
   await page.reload();
-  await expect(page.getByTestId('account-button')).toBeVisible(); // AC-S042-2: the session survives a reload
+  await expect(signedInMarker(page)).toBeVisible(); // AC-S042-2: the session survives a reload
   expect(await boardJson(page)).toBe(stored);
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await expect(page.getByTestId('rec-indicator')).toBeVisible();
@@ -57,13 +57,12 @@ test('AC-S042-1 logout shows the guest board again, keeps it, and a protected pa
   await record(page);
   const stored = await boardJson(page);
   await loginAs(page, 'coachA');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await menuGo(page, 'Profile');
   await expect(page.getByTestId('profile-page')).toBeVisible();
   await page.getByTestId('profile-logout').click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId('login-button')).toBeVisible();
-  await expect(page.getByTestId('account-button')).toHaveCount(0);
+  await expect(signedInMarker(page)).toHaveCount(0);
   expect(await boardJson(page)).toBe(stored);
   await expect(page.getByTestId('step-count')).toHaveText('1 step');
   await page.goBack();
@@ -80,11 +79,10 @@ test('AC-S042-1 logout shows the guest board again, keeps it, and a protected pa
 test('AC-S042-3 after logout no team data is left in local storage, session storage or the caches of this browser', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Teams' }).click();
+  await menuGo(page, 'Teams');
   await expect(page.getByTestId('teams-page')).toContainText('Synthetic Falcons');
   await page.getByTestId('back-to-board').click();
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await expect(page.getByTestId('login-button')).toBeVisible();
   const markers = ['Synthetic Falcons', 'Synthetic Owls', 'Casey', 'Eli Player'];
@@ -115,15 +113,15 @@ test('AC-S042-3 after logout no team data is left in local storage, session stor
 test('AC-S042-2 a reload keeps the session; a new login after logout works', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerB1');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Account menu: Gus Player');
-  await page.getByTestId('account-button').click();
+  await expect(page.getByTestId('menu-user')).toContainText('Gus Player');
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await page.reload();
   await expect(page.getByTestId('login-button')).toBeVisible();
   await loginAs(page, 'playerA2');
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Account menu: Fran Player');
+  await expect(page.getByTestId('menu-user')).toContainText('Fran Player');
 });
 
 test('AC-S042-1 a protected page opened as a guest asks for login and returns to that page afterwards', async ({ page }) => {
@@ -152,15 +150,14 @@ test('a returning person whose account code cannot be loaded sees a visible aler
 });
 });
 
-test('the account control is in the board top bar after every trip to a full page and back', async ({ page }) => {
+test('the side menu is in its slots of the board after every trip to a full page and back', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
   for (let i = 0; i < 3; i++) {
-    await page.getByTestId('account-button').click();
-    await page.getByRole('link', { name: 'Teams', exact: true }).click();
+    await menuGo(page, 'Teams');
     await expect(page.getByTestId('teams-page')).toBeVisible();
     await page.getByTestId('back-to-board').click();
-    await expect(page.locator('.account-slot').getByTestId('account-button')).toBeVisible();
-    expect(await page.evaluate(() => [...document.querySelectorAll('.account-slot')].every((n) => n.isConnected && n.querySelector('[data-testid="account-button"]') !== null))).toBe(true);
+    await expect(signedInMarker(page)).toBeVisible();
+    expect(await page.evaluate(() => [...document.querySelectorAll('.menu-slot')].length === 1 && [...document.querySelectorAll('.menu-slot')].every((n) => n.isConnected && n.querySelector('[data-testid="menu-user"]') !== null))).toBe(true);
   }
 });

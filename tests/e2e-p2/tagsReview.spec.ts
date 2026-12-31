@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { dragBy, expect, signIn as loginAs, test } from './fixtures';
+import { dragBy, expect, signIn as loginAs, test, menuGo } from './fixtures';
 
 /** STORY-062 and STORY-066 review findings: IME composition, layout under a pressed pointer, live regions, legacy tags, library filter, comment edit. Synthetic data only. */
 
@@ -234,8 +234,7 @@ test('library: a chosen tag that leaves the list is forgotten (it does not filte
   await record(page);
   await saveWith(page, 'Alpha play', 'team', ['corner', 'caf\u00e9']);
   await saveWith(page, 'Secret play', 'private', ['secret']);
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-menu').getByRole('link', { name: 'My tactics', exact: true }).click();
+  await menuGo(page, 'My tactics');
   const options = page.getByTestId('tag-filter-option');
   await page.getByRole('button', { name: 'secret', exact: true }).click();
   await expect(page.getByTestId('library-count')).toHaveText('1 tactic');
@@ -277,8 +276,7 @@ test('a legacy tactic with more than 5 tags: the edit says so (not "changed else
 test('creating and renaming a team: a lost answer is "not saved, try again", the duplicate text is for a real duplicate only', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'admin');
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-menu').getByRole('link', { name: 'Admin', exact: true }).click();
+  await menuGo(page, 'Admin');
   await expect(page.getByTestId('admin-page')).toBeVisible();
   await page.evaluate(() => (window as unknown as { __futsalFake: { loseNextAnswer(x: string): void } }).__futsalFake.loseNextAnswer('teams.create'));
   await page.getByTestId('create-name-input').fill('Lost Answer FC');

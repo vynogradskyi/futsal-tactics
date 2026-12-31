@@ -87,6 +87,16 @@ export const config = {
     /** Positions menu: persistent left rail from this viewport width, open by default from the second one (DS R36). */
     railMinWidth: 1024,
     railOpenMinWidth: 1280,
+    /**
+     * Side menu of a signed-in person (STORY-139, 150; design-rules N1, N4): a persistent panel from `menuMinWidth` (a drawer below), expanded by default
+     * from `menuOpenMinWidth` (owner, 2026-12-29), else the icon strip. Widths in px. The Positions rail is `railWidth` minus the strip while the strip is
+     * beside it from `menuMinWidth` to `railOpenMinWidth` - 1 (derived in the board, not a number of its own).
+     */
+    menuMinWidth: 1024,
+    menuOpenMinWidth: 1440,
+    menuWidth: 232,
+    menuStripWidth: 56,
+    railWidth: 300,
     /** Label editor: gap between the piece and the popover. */
     popoverGap: 6,
     focusInset: 4,

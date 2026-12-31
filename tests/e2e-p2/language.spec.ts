@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { clippedIn, dragBy, expect, signIn, test } from './fixtures';
+import { clippedIn, dragBy, expect, signIn, test, signedInMarker, openMenu } from './fixtures';
 
 /**
  * STORY-142: Russian and Ukrainian in the account screens. A synthetic person of the fake build; the language is a per-device setting
@@ -59,7 +59,7 @@ for (const lang of ['ru', 'uk'] as const) {
     await expect(page.getByRole('dialog')).toBeVisible();
     await fits('[role="dialog"]', 'login dialog');
     await page.getByTestId('persona-coachA').click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
 
     // the board with the account control and the Save button
     await fits('#root', 'board with account');
@@ -110,15 +110,15 @@ for (const lang of ['ru', 'uk'] as const) {
 
     // the platform Admin console
     await page.goto('/');
-    await page.getByTestId('account-button').click();
+    await openMenu(page);
     await page.getByTestId('logout').click();
     await page.getByTestId('login-button').click();
     await page.getByTestId('persona-admin').click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
     await page.goto('/admin');
     await expect(page.getByTestId('admin-banner')).toBeVisible();
     await fits('#root', 'admin console');
-    await page.getByTestId('account-button').click();
-    await fits('#root', 'account menu');
+    await openMenu(page);
+    await fits('#root', 'side menu');
   });
 }

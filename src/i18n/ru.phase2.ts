@@ -81,9 +81,19 @@ export const ruPhase2: Readonly<Record<Phase2Key, string>> = {
   'join.checkFailed': 'Не удалось проверить приглашение. Попробуй ещё раз.',
 
   // account menu and pages
-  'menu.open': 'Меню аккаунта: {name}',
-  'menu.teams': 'Команды',
   'menu.logout': 'Выйти',
+  // side menu (STORY-150)
+  'side.open': 'Открыть меню',
+  'side.close': 'Закрыть меню',
+  'side.collapse': 'Свернуть меню',
+  'side.expand': 'Развернуть меню',
+  'side.title': 'Меню',
+  'side.board': 'Тактическая доска',
+  'side.team': 'Команда',
+  'side.teamLibrary': 'Библиотека команды',
+  'side.admin': 'Управление командами',
+  'side.profile': 'Профиль',
+  'side.recordingHint': 'Пока идёт запись, меню остаётся узким.',
   'page.back': 'Назад к доске',
   'page.loading': 'Загрузка…',
   'page.error': 'Что-то пошло не так. Попробуй ещё раз.',

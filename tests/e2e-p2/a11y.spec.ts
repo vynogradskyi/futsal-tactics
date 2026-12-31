@@ -1,4 +1,4 @@
-import { expect, loginAs, openLogin, smallTargets, test } from './fixtures';
+import { expect, loginAs, openLogin, smallTargets, test, signedInMarker, openMenu, menuGo } from './fixtures';
 
 test('AC-S084-1 the login dialog: named dialog, focus inside, Tab stays inside, Escape closes and focus returns', async ({ page }) => {
   await page.goto('/');
@@ -38,46 +38,52 @@ test('AC-S084-1 every control of the login dialog, the test tools and the profil
   await expect(page.getByTestId('dev-invite-link')).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
   await page.getByTestId('persona-playerA1').click();
-  await expect(page.getByTestId('account-button')).toBeVisible();
-  await page.getByTestId('account-button').click();
+  await expect(signedInMarker(page)).toBeVisible();
+  await openMenu(page);
   expect(await smallTargets(page)).toEqual([]);
   await page.getByRole('link', { name: 'Profile' }).click();
   await expect(page.getByTestId('profile-page')).toBeVisible();
   expect(await smallTargets(page)).toEqual([]);
 });
 
-test('AC-S084-1 the account menu works from the keyboard: opens, Escape closes and returns the focus, Tab leaving closes it', async ({ page }) => {
+// STORY-150: the account dropdown became the side menu; on a narrow screen it is a modal drawer (Tab stays inside it, so "Tab leaving closes it" no longer applies).
+test('AC-S084-1 the menu works from the keyboard: opens, the arrows walk the items, Escape closes and returns the focus, Tab stays inside', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
   await loginAs(page, 'playerA1');
-  const button = page.getByTestId('account-button');
+  const button = page.getByTestId('menu-button');
   await button.focus();
   await page.keyboard.press('Enter');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('ArrowDown'); // (WebKit does not Tab to links; the arrow keys work everywhere)
+  await expect(page.getByRole('link', { name: 'Tactic board' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('link', { name: 'My tactics' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('link', { name: 'Team tactics' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Team Library' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('link', { name: 'Teams', exact: true })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Team', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('link', { name: 'Profile' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('menu-settings')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('logout')).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(page.getByRole('link', { name: 'Profile' })).toBeFocused();
+  await expect(page.getByTestId('menu-settings')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab'); // through the menu and out of it
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Tab'); // round and round: the drawer is modal, focus never leaves it
+  await expect(page.getByTestId('menu-drawer')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="menu-drawer"]') !== null)).toBe(true);
 });
 
 test('AC-S084-1 a full page has one h1 that takes the focus, a main landmark and a way back; fields have labels', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Teams' }).click();
+  await menuGo(page, 'Teams');
   await expect(page.getByRole('heading', { level: 1, name: 'Teams' })).toBeFocused();
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('link', { name: /Back to the board/ })).toBeVisible();

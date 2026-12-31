@@ -1,16 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, loginAs, test } from './fixtures';
+import { expect, loginAs, test, signedInMarker, menuGo } from './fixtures';
 
 async function openProfile(page: Page): Promise<void> {
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await menuGo(page, 'Profile');
   await expect(page.getByTestId('profile-page')).toBeVisible();
 }
 
 test('AC-S043-1 the profile shows name, language, roles and teams, and never a Telegram id', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await openProfile(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeFocused();
   await expect(page.getByLabel('Display name')).toHaveValue('Casey Coach');
@@ -52,7 +51,8 @@ test('AC-S043-1 changing the display name and the language is saved, shown at on
   // The language field is the app's language (STORY-142): the whole screen is Ukrainian from here on.
   await expect(page.getByTestId('profile-note')).toHaveText('Збережено.');
   await expect(save).toBeDisabled();
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Меню акаунта: Eli P.');
+  await expect(page.getByTestId('menu-user')).toContainText('Eli P.');
+  await expect(page.getByTestId('menu-collapse')).toHaveAttribute('aria-label', 'Розгорнути меню');
   await page.reload();
   await expect(page.getByLabel("Відображуване ім'я")).toHaveValue('Eli P.');
   await expect(page.getByLabel('Мова')).toHaveValue('uk');
@@ -61,7 +61,7 @@ test('AC-S043-1 changing the display name and the language is saved, shown at on
   // The team lists show the new name too (AC-ID-6): the team admin of the same team sees it.
   await page.getByTestId('profile-logout').click();
   await loginAs(page, 'coachA');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
 });
 
 test('AC-S043-1 a name that is empty or over 30 characters cannot be saved', async ({ page }) => {
@@ -84,5 +84,5 @@ test('AC-S043-1 a name with an invisible control character is refused by the ser
   await page.getByLabel('Display name').fill('Eli\u202EX');
   await page.getByTestId('profile-save').click();
   await expect(page.getByTestId('profile-note')).toContainText('Could not save');
-  await expect(page.getByTestId('account-button')).toHaveAttribute('aria-label', 'Account menu: Eli Player');
+  await expect(page.getByTestId('menu-user')).toContainText('Eli Player');
 });

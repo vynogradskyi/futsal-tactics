@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { clippedIn, dragBy, expect, test } from './fixtures';
+import { clippedIn, dragBy, expect, test, signedInMarker, openMenu } from './fixtures';
 
 /**
  * QA of phase 2 completion (STORY-062, 066, 043/080/081, 079, 042, 142). Exploratory sweeps made repeatable: every account screen in Russian and
@@ -119,7 +119,7 @@ for (const lang of ['ru', 'uk'] as const) {
       await expect(page.getByRole('dialog')).toBeVisible();
       await check('login dialog', '[role="dialog"]');
       await page.getByTestId('persona-coachA').click();
-      await expect(page.getByTestId('account-button')).toBeVisible();
+      await expect(signedInMarker(page)).toBeVisible();
       await check('board with account');
 
       // tags field with a chip and a refusal, in the Save dialog
@@ -191,17 +191,16 @@ for (const lang of ['ru', 'uk'] as const) {
       await check('team tactics (tag filter)');
 
       // the platform Admin console (a second person on the same device)
-      await page.getByTestId('account-button').click();
+      await openMenu(page);
       await page.getByTestId('logout').click();
       await page.getByTestId('login-button').click();
       await page.getByTestId('persona-admin').click();
-      await expect(page.getByTestId('account-button')).toBeVisible();
+      await expect(signedInMarker(page)).toBeVisible();
       await page.goto('/admin');
       await expect(page.getByTestId('admin-banner')).toBeVisible();
       await check('admin console');
-      await page.getByTestId('account-button').click();
-      await check('account menu');
-      await page.keyboard.press('Escape');
+      await openMenu(page);
+      await check('side menu');
 
       // the expiry banner on the screens
       for (const path of ['/', '/teams', '/tactics', '/profile', '/privacy']) {
@@ -226,7 +225,7 @@ async function openSaveDialog(page: Page) {
   await page.goto('/');
   await page.getByTestId('login-button').click();
   await page.getByTestId('persona-playerA1').click();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.getByTestId('record').click();
   await dragBy(page, 's1-1', 80, 20);
   await page.getByTestId('stop').click();
@@ -364,7 +363,7 @@ async function startEditing(page: Page, persona: string, first: string) {
   await page.goto('/');
   await page.getByTestId('login-button').click();
   await page.getByTestId(`persona-${persona}`).click();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.getByTestId('record').click();
   await dragBy(page, 's1-1', 80, 20);
   await page.getByTestId('stop').click();
@@ -457,7 +456,7 @@ async function profileDialog(page: Page, persona: string) {
   await page.goto('/');
   await page.getByTestId('login-button').click();
   await page.getByTestId(`persona-${persona}`).click();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.goto('/profile');
   await page.getByTestId('delete-account-open').click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
@@ -480,7 +479,7 @@ test.describe('account deletion, exploratory', () => {
     await expect(dialog.getByTestId('delete-account-error')).toContainText('You are the only team admin of Synthetic Falcons. Make someone else team admin first, or delete the team.');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('delete-account-confirm')).toBeEnabled();
-    expect(await page.getByTestId('account-button').count()).toBe(1); // still signed in
+    expect(await signedInMarker(page).count()).toBe(1); // still signed in
     const { teamId, uid } = await teamAndUid(page, 'Eli Player');
     expect((await callAs(page, 'admin', 'members.promote', { teamId, uid })).ok).toBe(true);
     await dialog.getByTestId('delete-account-confirm').click();
@@ -502,7 +501,7 @@ test.describe('account deletion, exploratory', () => {
     await page.goto('/');
     await page.getByTestId('login-button').click();
     await page.getByTestId('persona-playerA2').click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
     await page.getByTestId('record').click();
     await dragBy(page, 's1-1', 80, 20);
     await expect(page.getByTestId('step-count')).toHaveText('1 step');
@@ -626,7 +625,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await page.getByTestId('login-button').click();
       await page.getByTestId('persona-coachA').click();
-      await expect(page.getByTestId('account-button')).toBeVisible();
+      await expect(signedInMarker(page)).toBeVisible();
       await page.getByTestId('record').click();
       await dragBy(page, 's1-1', 60, 20);
       await page.getByTestId('stop').click();
@@ -717,7 +716,7 @@ for (const [persona, path] of EXPIRY_SCREENS) {
     await page.goto('/');
     await page.getByTestId('login-button').click();
     await page.getByTestId(`persona-${persona}`).click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
     await page.goto(path);
     await expect(page.locator('#root')).not.toBeEmpty();
     await page.waitForTimeout(200);
@@ -733,9 +732,9 @@ for (const [persona, path] of EXPIRY_SCREENS) {
     await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); });
     await page.keyboard.press('Tab');
     await expect(page.getByTestId('session-expired-signin')).toBeFocused();
-    // the control that the banner might cover (the board's Record button, the page's back link, the account button) is fully below it
+    // the control that the banner might cover (the board's Record button, the page's back link, the menu button) is fully below it
     const b = (await banner.boundingBox())!;
-    for (const id of ['record', 'account-button']) {
+    for (const id of ['record', 'menu-button']) {
       const el = page.getByTestId(id);
       if (await el.count()) expect((await el.first().boundingBox())!.y, `${id} below the banner`).toBeGreaterThanOrEqual(b.y + b.height - 1);
     }
@@ -769,7 +768,7 @@ async function oneSavedTactic(page: Page, persona: string, visibility: 'private'
   await page.goto('/');
   await page.getByTestId('login-button').click();
   await page.getByTestId(`persona-${persona}`).click();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await page.getByTestId('record').click();
   await dragBy(page, 's1-1', 60, 20);
   await page.getByTestId('stop').click();
@@ -879,7 +878,7 @@ for (const lang of ['en', 'ru'] as const) {
     }
     await page.getByTestId('login-button').click();
     await page.getByTestId('persona-coachA').click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
     await page.getByTestId('record').click();
     await dragBy(page, 's1-1', 60, 20);
     await page.getByTestId('stop').click();

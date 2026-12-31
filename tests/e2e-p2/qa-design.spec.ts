@@ -15,7 +15,7 @@ test('Design 2: the account header is one row at 360 px (Back is an arrow with a
   const b = await back.boundingBox();
   expect(b!.width).toBeGreaterThanOrEqual(44);
   expect(b!.height).toBeGreaterThanOrEqual(44);
-  const a = await page.getByTestId('account-button').boundingBox();
+  const a = await page.getByTestId('menu-button').boundingBox();
   expect(a!.width).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

@@ -67,7 +67,7 @@ export function JoinPage() {
   const showAccount = state.status === 'in' || token === null || unavailable;
   const team = view.k === 'ready' || view.k === 'working' || view.k === 'already' || view.k === 'joinFailed' ? view.team : '';
   return (
-    <PageFrame title={tp('join.title')} testId="join-page" account={showAccount}>
+    <PageFrame title={tp('join.title')} testId="join-page" account={showAccount} menu={false}>
       {token === null && view.k !== 'already' && !malformed ? (
         <p data-testid="join-no-token">{tp('join.noToken')}</p>
       ) : view.k === 'checkFailed' ? (

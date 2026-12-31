@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { ACCOUNT_CHUNK, clippedIn, dragBy, expect, expectNoIds, expectNoTeamChip, menuGo, pageFits, signIn, smallTargets, test } from './fixtures';
+import { ACCOUNT_CHUNK, clippedIn, dragBy, expect, expectNoIds, expectNoTeamChip, menuGo, openMenu, pageFits, signIn, signedInMarker, smallTargets, test } from './fixtures';
 
 /**
  * STORY-143, the role view switcher (fake build, synthetic people only). The world of the fake backend runs in the page, so a test makes people
@@ -44,14 +44,20 @@ async function adminPlayerOfFalcons(page: Page): Promise<Ids> {
 }
 
 const chip = (page: Page) => page.getByTestId('team-chip');
-const menuLink = (page: Page, name: string) => page.getByTestId('account-menu').getByRole('link', { name, exact: true });
-const openMenu = async (page: Page): Promise<void> => {
-  await page.getByTestId('account-button').click();
-  await expect(page.getByTestId('account-menu')).toBeVisible();
-};
+/** Items were renamed by STORY-150: "Team tactics" is "Team Library", "Teams" is "Team", "Admin" is "Teams management" (the addresses are the same). */
+const RENAMED: Record<string, string> = { 'Team tactics': 'Team Library', Teams: 'Team', Admin: 'Teams management' };
+const menuLink = (page: Page, name: string) => page.getByTestId('side-menu').getByRole('link', { name: RENAMED[name] ?? name, exact: true });
+/** Below 1024 px the drawer is closed again with Escape; from 1024 px the panel stays. */
 const closeMenu = async (page: Page): Promise<void> => {
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('account-menu')).toHaveCount(0);
+  if (await page.getByTestId('menu-drawer').isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu-drawer')).toHaveCount(0);
+  }
+};
+/** The way back to the Admin view. Until STORY-152 the menu does not carry it (STORY-150 AC 2): it is the sheet of the view chip, which STORY-143 already had. */
+const backToAdmin = async (page: Page): Promise<void> => {
+  await chip(page).click();
+  await page.getByTestId('switch-back-admin').click();
 };
 
 /** What this device remembers of the person: the view and the active team, by the keys that hold his opaque id. */
@@ -100,11 +106,11 @@ test('TC-STORY-143-01 AC1 AC2 AC3 the Admin enters a team of which he is a membe
   expect(saved.view?.value).toMatch(/^team:/);
   expect(saved.active?.value).toBe(saved.view?.value?.replace('team:', ''));
 
-  // 3. The menu of the team view: the team items and the way back, no Admin entry.
+  // 3. The menu of the team view: the team items, no Admin entry. (STORY-150: the way back is no longer in the menu; it is in the view sheet, checked below.)
   await openMenu(page);
   for (const name of ['My tactics', 'Team tactics', 'Teams', 'Profile']) await expect(menuLink(page, name)).toBeVisible();
   await expect(menuLink(page, 'Admin')).toHaveCount(0);
-  await expect(page.getByTestId('view-back-admin')).toHaveText('Back to Admin view');
+  await expect(page.getByTestId('view-back-admin')).toHaveCount(0);
   await closeMenu(page);
 
   // The team page is one step from Team tactics.
@@ -114,9 +120,8 @@ test('TC-STORY-143-01 AC1 AC2 AC3 the Admin enters a team of which he is a membe
   await page.goBack();
   await expect(page.getByTestId('library-page')).toBeVisible();
 
-  // 4. Back to Admin view from the menu: the console, "Admin" in the header, the Admin items.
-  await openMenu(page);
-  await page.getByTestId('view-back-admin').click();
+  // 4. Back to Admin view (from the view sheet, STORY-150): the console, "Admin" in the header, the Admin items.
+  await backToAdmin(page);
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByTestId('admin-page')).toBeVisible();
   await expect(page.getByTestId('library-page')).toHaveCount(0);
@@ -212,24 +217,24 @@ test('TC-STORY-143-03 AC5 one view means no switcher: a non-Admin with one team,
   await expect(page.getByTestId('view-live')).toHaveText('');
   await openMenu(page);
   for (const name of ['My tactics', 'Team tactics', 'Teams', 'Profile']) await expect(menuLink(page, name)).toBeVisible();
-  await expect(page.getByTestId('account-menu').getByRole('link')).toHaveCount(4);
+  await expect(page.getByTestId('side-menu').getByRole('link')).toHaveCount(5); // STORY-150 adds "Tactic board" to the four he had
   await expect(page.getByTestId('view-back-admin')).toHaveCount(0);
   await closeMenu(page);
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await expect(page.getByTestId('login-button')).toBeVisible();
   // (b) an Admin with no team: no chip, the Admin items, the pages he had before.
   await signIn(page, 'admin');
   await expectNoTeamChip(page);
   await openMenu(page);
-  await expect(page.getByTestId('account-menu').getByRole('link')).toHaveCount(2);
+  await expect(page.getByTestId('side-menu').getByRole('link')).toHaveCount(2);
   await expect(menuLink(page, 'Admin')).toBeVisible();
   await expect(menuLink(page, 'Profile')).toBeVisible();
   await closeMenu(page);
   await page.goto('/tactics');
   await expect(page.getByTestId('admin-no-access')).toBeVisible(); // one view: nothing is redirected, the page says "no access" as before
   await page.goto('/');
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   // (c) a non-Admin with several teams: the team chip as before (STORY-053).
   await join(page, await teamOf(page, 'coachA'), 'playerB1');
@@ -271,25 +276,23 @@ test('TC-STORY-143-04 AC9 AC10 the first view is Admin, then the last view of th
   let device = await reopen(browser, page, baseURL!, true);
   await expect(device.getByTestId('team-chip')).toHaveAttribute('aria-label', `Current view: ${FALCONS}. Change view`);
   // 3. Back to Admin view, close the browser again: the Admin view.
-  await device.getByTestId('account-button').click();
-  await device.getByTestId('view-back-admin').click();
+  await backToAdmin(device);
   await expect(device.getByTestId('admin-page')).toBeVisible();
   const saved = await prefs(device);
   expect(saved.view?.value).toBe('admin');
   const again = await reopen(browser, device, baseURL!, true);
   await expect(again.getByTestId('team-chip')).toHaveAttribute('aria-label', 'Current view: Admin. Change view');
   // 5. Another device: nothing of the first device's choice, so the Admin view, even though the first device was in a team view when it left.
-  await again.getByTestId('account-button').click();
-  await again.getByRole('link', { name: 'Admin', exact: true }).click();
+  await menuGo(again, 'Admin');
   await again.locator(`[data-team-name="${FALCONS}"]`).getByTestId('team-enter').click();
   const second = await reopen(browser, again, baseURL!, false);
   expect((await prefs(second)).view).toBeNull();
   await second.getByTestId('login-button').click(); // a device with no marker of a session: he logs in there
   // (The copied world still holds the first device's token, so the account code may sign him in at once; either way he is signed in here.)
   const persona = second.getByTestId('persona-admin');
-  await expect(persona.or(second.getByTestId('account-button'))).toBeVisible();
+  await expect(persona.or(signedInMarker(second))).toBeVisible();
   if (await persona.isVisible()) await persona.click();
-  await expect(second.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(second)).toBeVisible();
   await expect(second.getByTestId('team-chip')).toHaveAttribute('aria-label', 'Current view: Admin. Change view');
   // 6. What is stored: an opaque id in the key, a view token and nothing else; it is in no document of the world, no tactic, no draft and no profile.
   const inFirst = await prefs(again);
@@ -303,16 +306,15 @@ test('TC-STORY-143-04 AC9 AC10 the first view is Admin, then the last view of th
   expect(world).not.toContain(inFirst.view!.key);
   // The pending-intent resume of STORY-041 lands on the same first view: asked for My tactics while signed out, he comes back to the page in the
   // view the device remembers (the team view of Falcons here), and with the Admin view remembered, to the console.
-  await again.getByTestId('account-button').click();
+  await openMenu(again);
   await again.getByTestId('logout').click();
   await again.goto('/tactics');
   await again.getByTestId('persona-admin').click();
   await expect(again.getByTestId('library-page')).toBeVisible();
   await expect(again).toHaveURL(/\/tactics$/);
-  await again.getByTestId('account-button').click();
-  await again.getByTestId('view-back-admin').click();
+  await backToAdmin(again);
   await expect(again.getByTestId('admin-page')).toBeVisible();
-  await again.getByTestId('account-button').click();
+  await openMenu(again);
   await again.getByTestId('logout').click();
   await again.goto('/tactics');
   await again.getByTestId('persona-admin').click();
@@ -320,7 +322,7 @@ test('TC-STORY-143-04 AC9 AC10 the first view is Admin, then the last view of th
   await expect(again).toHaveURL(/\/admin$/);
   // 4. A non-Admin: the view of his active team.
   await again.evaluate(() => sessionStorage.setItem('keep', '1'));
-  await again.getByTestId('account-button').click();
+  await openMenu(again);
   await again.getByTestId('logout').click();
   await join(again, await teamOf(again, 'coachA'), 'playerB1');
   await again.getByTestId('login-button').click();
@@ -329,8 +331,8 @@ test('TC-STORY-143-04 AC9 AC10 the first view is Admin, then the last view of th
   await again.getByRole('dialog', { name: 'Your teams' }).getByRole('radio', { name: new RegExp(FALCONS) }).click();
   device = await reopen(browser, again, baseURL!, true);
   await expect(device.getByTestId('team-chip')).toHaveAttribute('aria-label', `Active team: ${FALCONS}. Change team`);
-  await device.getByTestId('account-button').click();
-  await expect(device.getByRole('link', { name: 'Team tactics', exact: true })).toBeVisible();
+  await openMenu(device);
+  await expect(device.getByTestId('side-menu').getByRole('link', { name: 'Team Library', exact: true })).toBeVisible();
   await expect(device.getByTestId('view-back-admin')).toHaveCount(0);
   for (const p of [device, again, second]) await p.context().close();
 });
@@ -342,10 +344,10 @@ test('TC-STORY-143-05 AC10 a stored view that is no longer valid falls back with
   const login = async () => {
     await page.getByTestId('login-button').click();
     await page.getByTestId('persona-admin').click();
-    await expect(page.getByTestId('account-button')).toBeVisible();
+    await expect(signedInMarker(page)).toBeVisible();
   };
   const logoutNow = async () => {
-    await page.getByTestId('account-button').click();
+    await openMenu(page);
     await page.getByTestId('logout').click();
     await expect(page.getByTestId('login-button')).toBeVisible();
   };
@@ -415,7 +417,7 @@ test('TC-STORY-143-06 AC7 AC8 AC16 the Admin view shows no team content and its 
     await dialog.getByTestId(visibility === 'private' ? 'save-vis-private' : 'save-vis-team').check();
     await dialog.getByTestId('save-submit').click();
     await expect(page.getByTestId('save-done')).toContainText('Saved to');
-    await page.getByTestId('account-button').click();
+    await openMenu(page);
     await page.getByTestId('logout').click();
     await expect(page.getByTestId('login-button')).toBeVisible();
     await page.goto('/');
@@ -473,8 +475,7 @@ test('TC-STORY-143-06 AC7 AC8 AC16 the Admin view shows no team content and its 
   await page.goto('/tactics/team');
   await expect(page.locator('main')).toContainText('Falcons corner');
   await expect(page.locator('main')).not.toContainText('Owls press');
-  await openMenu(page);
-  await page.getByTestId('view-back-admin').click();
+  await backToAdmin(page);
   await expect(page.getByTestId('admin-page')).toBeVisible();
   for (const path of ['/tactics', '/tactics/team']) {
     await page.goto(path);
@@ -496,8 +497,12 @@ test('TC-STORY-143-06 AC7 AC8 AC16 the Admin view shows no team content and its 
   await openMenu(page);
   await expect(menuLink(page, 'Team tactics')).toBeVisible();
   await expect(menuLink(page, 'Admin')).toHaveCount(0);
-  await expect(page.getByTestId('view-back-admin')).toBeVisible();
+  await expect(page.getByTestId('view-back-admin')).toHaveCount(0);
   await closeMenu(page);
+  // The way back is in the sheet of the view chip (STORY-150; the menu carries it only from STORY-152).
+  await chip(page).click();
+  await expect(page.getByTestId('switch-back-admin')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expectNoIds(page);
 });
 
@@ -512,8 +517,9 @@ test('TC-STORY-143-07 AC6 the team view keeps the rights of the role; the switch
   await expect(page.getByRole('dialog', { name: 'Your views' }).getByRole('button', { name: /team admin|promote|Make myself/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await openMenu(page);
-  await expect(page.getByTestId('account-menu').getByText(/promote|make myself/i)).toHaveCount(0);
-  await page.getByTestId('view-back-admin').click();
+  await expect(page.getByTestId('side-menu').getByText(/promote|make myself/i)).toHaveCount(0);
+  await closeMenu(page);
+  await backToAdmin(page);
   // The one way to promote himself is the console's own control, with its confirmation notice.
   await page.getByRole('button', { name: `Manage ${FALCONS}` }).click();
   await page.getByRole('button', { name: 'Make myself team admin' }).click();
@@ -531,7 +537,7 @@ test('TC-STORY-143-07 AC6 the team view keeps the rights of the role; the switch
   expect(audit.ok).toBe(true);
   expect(JSON.stringify(audit.value)).toMatch(/"op":"promote"[^}]*"selfPromotion":true/);
   // ...and the team admin's own screen names who did it, when and in which team.
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await signIn(page, 'coachA');
   await page.goto(`/teams/${falcons}`);
@@ -554,7 +560,7 @@ for (const lang of ['en', 'ru', 'uk'] as const) {
         await page.evaluate((l) => localStorage.setItem('futsal.settings', JSON.stringify({ language: l })), lang);
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
-        await expect(page.getByTestId('account-button')).toBeVisible();
+        await expect(signedInMarker(page)).toBeVisible();
       }
       const fits = async (what: string) => {
         expect((await pageFits(page)).h, `${what}: sideways scroll`).toBeLessThanOrEqual(0);
@@ -612,9 +618,9 @@ test('TC-STORY-143-09 AC13 the view texts are in English, Russian and Ukrainian,
     await expect(page.getByTestId('team-enter')).toHaveText(words[lang]!.enter);
     await page.getByTestId('team-enter').click();
     await expect(page.getByTestId('view-live')).toHaveText(words[lang]!.announce);
-    await page.getByTestId('account-button').click();
-    await expect(page.getByTestId('view-back-admin')).toHaveText(words[lang]!.back);
-    await page.getByTestId('view-back-admin').click();
+    await chip(page).click();
+    await expect(page.getByTestId('switch-back-admin')).toHaveText(words[lang]!.back);
+    await page.getByTestId('switch-back-admin').click();
     await expect(page.getByTestId('admin-page')).toBeVisible();
   }
 });
@@ -650,7 +656,7 @@ test('TC-STORY-143-10 AC14 AC15 a guest has no view control and no backend reque
   expect(await page.evaluate(() => localStorage.getItem('futsal.settings'))).toBe(settings);
 
   // A person who is not Admin changes his team on the board: nothing is asked of the backend by the switch itself (the lists it reads are loaded).
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await join(page, await teamOf(page, 'coachA'), 'playerB1');
   await signIn(page, 'playerB1');
@@ -686,8 +692,7 @@ test('TC-STORY-143-11 AC11 the browser Back brings back the page, its view and t
   await expect(page.getByTestId('admin-page')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Team tactics' })).toBeFocused();
   await expect(live).toHaveText(`Team view: ${FALCONS}`);
-  await openMenu(page);
-  await page.getByTestId('view-back-admin').click();
+  await backToAdmin(page);
   await expect(page.getByTestId('admin-page')).toBeVisible();
   await expect(page.getByTestId('library-page')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Admin' })).toBeFocused();
@@ -737,13 +742,13 @@ test('TC-STORY-143-11 AC11 part 4: a non-Admin whose view of the history entry i
   await join(page, falcons, 'playerB1');
   await signIn(page, 'playerB1');
   await expect(chip(page)).toHaveAttribute('aria-label', `Active team: ${OWLS}. Change team`);
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await menuLink(page, 'Team tactics').click();
   await expect(page.getByTestId('library-page')).toBeVisible();
   await chip(page).click();
   await page.getByRole('radio', { name: new RegExp(FALCONS) }).click();
   await expect(chip(page)).toHaveAttribute('aria-label', `Active team: ${FALCONS}. Change team`);
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await menuLink(page, 'Profile').click();
   await expect(page.getByTestId('profile-page')).toBeVisible();
   const uid = (await call(page, 'playerB1', 'session.get')).value!.uid!;
@@ -774,8 +779,7 @@ test('TC-STORY-143-11 AC11 pressing the view that is already open changes nothin
   expect(await page.evaluate(() => window.history.length)).toBe(before);
   expect(await stamp()).toBe(`team:${falcons}`);
   // 2. To the Admin view and Back: the team page of the team view, not a wrong entry.
-  await openMenu(page);
-  await page.getByTestId('view-back-admin').click();
+  await backToAdmin(page);
   await expect(page.getByTestId('admin-page')).toBeVisible();
   await expect(chip(page)).toHaveAttribute('aria-label', 'Current view: Admin. Change view');
   await page.goBack();
@@ -784,8 +788,7 @@ test('TC-STORY-143-11 AC11 pressing the view that is already open changes nothin
   await expect(chip(page)).toHaveAttribute('aria-label', `Current view: ${FALCONS}. Change view`);
   expect((await prefs(page)).view?.value).toBe(`team:${falcons}`);
   // 3. The same from the Admin view: its own entry again does not stack a copy.
-  await openMenu(page);
-  await page.getByTestId('view-back-admin').click();
+  await backToAdmin(page);
   await expect(page.getByTestId('admin-page')).toBeVisible();
   const inAdmin = await page.evaluate(() => window.history.length);
   await chip(page).click();
@@ -832,7 +835,7 @@ test('TC-STORY-143-04 AC9 logout keeps the view and the active team for the next
   await expect.poll(async () => (await prefs(page)).view?.value).toBe(`team:${falcons}`);
   expect((await prefs(page)).active?.value).toBe(falcons);
   // Logout: the choice stays for the next login on this device (AC 9).
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await expect(page.getByTestId('login-button')).toBeVisible();
   const kept = await prefs(page);

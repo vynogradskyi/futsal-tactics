@@ -44,17 +44,62 @@ export async function loginAs(page: Page, persona: string): Promise<void> {
   await page.getByTestId(`persona-${persona}`).click();
 }
 
-/** Log out through the account menu; returns when the Log in button is back on the board. */
+/**
+ * The mark of a signed-in person: the top block of the side menu (the panel, from 1024 px) or the menu button (the drawer, below it). STORY-150 replaced the
+ * avatar button of the account menu; exactly one of the two is in the page at a time, so the locator is strict-mode safe.
+ */
+export const signedInMarker = (page: Page): Locator => page.getByTestId('menu-user').or(page.getByTestId('menu-button'));
+
+/** Makes the side menu reachable: below 1024 px the menu button opens the drawer; from 1024 px the panel is already there. Returns the menu. */
+export async function openMenu(page: Page): Promise<Locator> {
+  await expect(signedInMarker(page)).toBeVisible(); // the session is restored and the menu is drawn: the button is not looked for before it exists
+  const button = page.getByTestId('menu-button');
+  if (await button.isVisible()) {
+    if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+    await expect(page.getByTestId('menu-drawer')).toBeVisible();
+  }
+  const menu = page.getByTestId('side-menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Go to an address the way a link in the page does (history, no reload): for pages the menu does not list (`/teams`, the list a person with no team lands on). */
+export async function goInApp(page: Page, path: string): Promise<void> {
+  await page.evaluate((p) => {
+    window.history.pushState({}, '', p);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
+
+/** Log out through the side menu; returns when the Log in button is back on the board. */
 export async function logout(page: Page): Promise<void> {
-  await page.getByTestId('account-button').click();
+  await openMenu(page);
   await page.getByTestId('logout').click();
   await expect(page.getByTestId('login-button')).toBeVisible();
 }
 
-/** Open a page of the account menu (Teams, Admin, Profile). */
-export async function menuGo(page: Page, name: 'Teams' | 'Admin' | 'Profile'): Promise<void> {
-  await page.getByTestId('account-button').click();
-  await page.getByRole('link', { name, exact: true }).click();
+const MENU_ITEM: Record<string, string> = {
+  'My tactics': 'menu-myTactics',
+  'Team tactics': 'menu-teamLibrary',
+  'Team Library': 'menu-teamLibrary',
+  Team: 'menu-team',
+  Admin: 'menu-admin',
+  'Teams management': 'menu-admin',
+  Profile: 'menu-profile',
+  'Tactic board': 'menu-board',
+  Settings: 'menu-settings',
+};
+
+/** Open a destination of the side menu by its label (the old labels "Team tactics" and "Admin" are accepted: they are the same items, renamed). "Teams" is the Teams list page, which is no longer an item: it is opened by address. */
+export async function menuGo(page: Page, name: string): Promise<void> {
+  if (name === 'Teams') {
+    await expect(signedInMarker(page)).toBeVisible();
+    return goInApp(page, '/teams');
+  }
+  const id = MENU_ITEM[name];
+  if (!id) throw new Error(`no menu item ${name}`);
+  await openMenu(page);
+  await page.getByTestId(id).click();
 }
 
 /** Open one of my teams from the Teams page by its name. */
@@ -108,8 +153,8 @@ export async function adminTeamId(page: Page, name: string): Promise<string> {
   return id!.replace('admin-team-', '');
 }
 
-/** `loginAs` and wait until the session is there (the account button of the signed-in person), so the next step cannot cut the login short. */
+/** `loginAs` and wait until the session is there (the mark of the signed-in person), so the next step cannot cut the login short. */
 export async function signIn(page: Page, persona: string): Promise<void> {
   await loginAs(page, persona);
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
 }

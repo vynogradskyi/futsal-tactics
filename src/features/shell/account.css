@@ -4,3 +4,19 @@
 @media (orientation: landscape) and (max-height: 500px) { .account-slot { align-self: stretch; } }
 .account-failed { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; color: #8a4b00; }
 .test-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1px dashed #b26a00; border-radius: 999px; background: #fff8e6; color: #5c3b00; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+
+/* The side menu of a signed-in person is drawn into two slots of the board (STORY-150): the button first in the header, the panel first in the workspace. Nothing is drawn for a guest. */
+.menu-btn-slot { order: 0; display: inline-flex; align-items: center; }
+.menu-btn-slot:empty { display: none; }
+.menu-slot { display: flex; flex: none; min-height: 0; }
+.menu-slot:empty { display: none; }
+/* Narrow: the gear stays on the title's row at the right edge; what does not fit (the view chip, until STORY-152) wraps after it, never the gear (design-rules N3). */
+@media (max-width: 1023px) { .app[data-menu] .topbar > .icon-btn { order: 1; } .app[data-menu] .topbar > :not(h1, .icon-btn, .menu-btn-slot, .toolbar) { order: 2; } }
+/* Short landscape (the header is the 140 px column): the menu button and the gear share the first row, the rest follows. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app[data-menu] .topbar { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; }
+  .app[data-menu] .topbar > .icon-btn { order: 1; align-self: auto; margin-left: auto; }
+  .app[data-menu] .topbar h1 { order: 2; flex: 1 1 100%; }
+  .app[data-menu] .topbar .rec-indicator, .app[data-menu] .topbar .account-slot { order: 3; flex: 1 1 100%; }
+  .app[data-menu] .topbar .toolbar { order: 4; flex: 1 1 100%; }
+}

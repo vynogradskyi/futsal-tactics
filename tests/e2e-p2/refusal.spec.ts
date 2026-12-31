@@ -1,4 +1,4 @@
-import { dragBy, expect, loginAs, test } from './fixtures';
+import { dragBy, expect, loginAs, test, signedInMarker, openMenu } from './fixtures';
 
 test('AC-S054-2 a person without an invitation gets the friendly message, no session, and the board stays usable', async ({ page }) => {
   await page.goto('/');
@@ -25,7 +25,7 @@ test('AC-S054-4 refusing again and again never creates an account', async ({ pag
   await page.getByTestId('refusal-back').click();
   await loginAs(page, 'stranger');
   await expect(page.getByTestId('not-invited')).toBeVisible();
-  await expect(page.getByTestId('account-button')).toHaveCount(0);
+  await expect(signedInMarker(page)).toHaveCount(0);
 });
 
 test('AC-S054-1 a former member gets the no-team page: board as a guest, ask for an invitation, no Create a team', async ({ page }) => {
@@ -48,9 +48,9 @@ test('AC-S054-1 an Admin with no team is told teams are managed in the Admin are
   await page.goto('/');
   await loginAs(page, 'admin');
   await expect(page).toHaveURL(/\/$/);
-  await page.getByTestId('account-button').click();
-  await expect(page.getByRole('link', { name: 'Admin' })).toBeVisible();
-  await page.getByRole('link', { name: 'Admin' }).click();
+  await openMenu(page);
+  await expect(page.getByRole('link', { name: 'Teams management' })).toBeVisible();
+  await page.getByRole('link', { name: 'Teams management' }).click();
   await expect(page.getByTestId('admin-page')).toContainText('Synthetic Falcons');
   await expect(page.getByTestId('admin-page')).toContainText('Synthetic Owls');
 });
@@ -58,9 +58,8 @@ test('AC-S054-1 an Admin with no team is told teams are managed in the Admin are
 test('AC-S054-1 a player has no Admin entry and cannot open the Admin page', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
-  await page.getByTestId('account-button').click();
-  await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await openMenu(page);
+  await expect(page.getByRole('link', { name: 'Teams management' })).toHaveCount(0);
   await page.goto('/admin');
   await expect(page.getByTestId('not-found')).toBeVisible();
 });

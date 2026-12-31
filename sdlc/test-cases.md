@@ -93,4 +93,10 @@ Added by QA in this pass (synthetic data only; IDs are the `AC-Sxxx-n` of `docs/
 
 Open (not automated, kept visible): AC-S084-4 VoiceOver and TalkBack pass; AC-S110-2 and -5 golden frames of the six presets in three themes (need a designer-approved baseline) and the owner's look at the three nudged positions; BD-12 drop precision, real finger and Pencil, rubber band and pinch (AC-S116); the real iOS keyboard, notch and home indicator, real Split View (STORY-122); M1 p75, frame rate and memory on real phones (STORY-087); the whole manual pass of STORY-089 and the iPad and iPhone runs of STORY-119; Firefox (no project in the config); the 260 ms glide of the pieces and the tablet-portrait three-column grid (DS items, not acceptance).
 
+## 5. Side menu shell: QA pass of 31.12.2026 (STORY-150)
+
+Cases `TC-STORY-150-01` to `-14` are in `sdlc/backlog.md` under STORY-150 together with the result per case. Automated in `tests/e2e-p2/sideMenu.spec.ts` (Chromium and WebKit, 106 runs) and `tests/unit/phase2/sideMenu.test.ts`; the BUG-002 dismiss cases run on the modal drawer in `tests/e2e-p2/accountMenuDismiss.spec.ts`; the STORY-143 cases that used the account dropdown were moved to the menu helpers in `tests/e2e-p2/fixtures.ts` (`openMenu`, `menuGo`, `logout`) with the same assertions.
+
+Open (not automated): TC-STORY-150-12 (real iPhone, iPad, VoiceOver, designer sign-off); axe smoke (no axe dependency); the strip Tab walk over links in WebKit (Safari setting). Known flake, pre-existing on `main`: `tags.spec.ts` AC5.4 on WebKit under heavy parallel load.
+
 ## Только вручную

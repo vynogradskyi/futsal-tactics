@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ACCOUNT_CHUNK, expect, expectNoIds, menuGo, signIn as loginAs, logout, smallTargets, test } from './fixtures';
+import { ACCOUNT_CHUNK, expect, expectNoIds, menuGo, signIn as loginAs, logout, smallTargets, test, signedInMarker } from './fixtures';
 
 /**
  * The privacy notice (STORY-079; PM ruling 3, AC3.1 to AC3.4): the static page `/privacy` and the first-login notice. Synthetic people of the fake build
@@ -32,7 +32,7 @@ test('AC3.1 /privacy opens for a guest with no request at all, shows the draft l
   expect(await fake(page)).toBe(0);
   expect(requests.filter((p) => p.startsWith('/v1/'))).toEqual([]);
   // a guest has no account control and no footer link to the page he is on
-  await expect(page.getByTestId('account-button')).toHaveCount(0);
+  await expect(signedInMarker(page)).toHaveCount(0);
   await expect(page.getByTestId('privacy-footer')).toHaveCount(0);
   await page.getByTestId('back-to-board').click();
   await expect(page.getByTestId('board')).toBeVisible();
@@ -62,7 +62,7 @@ test('AC3.1 linked from Settings (a new tab, the board stays), from Profile and 
   await expect(page.getByTestId('privacy-page')).toBeVisible();
   await expect(page.getByTestId('privacy-footer')).toHaveCount(0);
   // a signed-in person keeps his account menu on the page
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   for (const path of ['/teams', '/tactics', '/no-such-page']) {
     await page.goto(path);
     await expect(page.getByTestId('privacy-footer')).toBeVisible();
@@ -98,7 +98,7 @@ test('AC3.2 the first-login notice: once after login, only "I understand" closes
   expect(acks[0]!.at).toBeGreaterThan(1_600_000_000_000); // the server's time
   // not again: after a reload, after logging out and in again
   await page.reload();
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await readDone(page);
   await expect(dialog).toHaveCount(0);
   await logout(page);
@@ -139,7 +139,7 @@ test('AC3.2 a failed read shows no notice and blocks nothing; the next session s
   await logout(page);
   await loseNext(page, 'privacy.read');
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   await readDone(page);
   await expect(noticeDialog(page)).toHaveCount(0);
   await expect(page.locator('#root')).not.toHaveAttribute('inert', '');

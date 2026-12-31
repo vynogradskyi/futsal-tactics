@@ -23,6 +23,8 @@ import { SessionProvider, useAccount } from './session';
 import { useKnownTeams } from './knownTeams';
 import { useView, useViewSync } from './view';
 import { AccountMenu } from './ui/AccountMenu';
+import { MenuButton, SideMenu } from './menu/SideMenu';
+import { boardMenu, useBoardMenu } from '@/features/shell/menuBridge';
 import { Modal } from './ui/Modal';
 import { ExpiryBanner } from './ui/ExpiryBanner';
 import { PrivacyNotice } from './ui/PrivacyNotice';
@@ -160,6 +162,29 @@ function Announcer({ session }: { readonly session: Session }) {
   return <p className="sr-only" role="status" aria-live="polite" data-testid="view-live">{text}</p>;
 }
 
+/**
+ * The side menu on the board (STORY-150): the board (guest code) keeps two empty slots while it is told the menu is there, and the menu is drawn into
+ * them, so the board stays mounted and nothing of it is rebuilt. On the full pages the page frame draws the menu itself. Only the board address has
+ * it here: `/login` is a dialog over the board and has no menu (AC 1). A guest sets nothing, so the board draws no slot.
+ */
+function BoardMenu() {
+  const { state } = useAccount();
+  const [path] = useLocation();
+  const slots = useBoardMenu();
+  const on = state.status === 'in' && path === '/';
+  useEffect(() => {
+    boardMenu.set({ on });
+    return () => boardMenu.set({ on: false });
+  }, [on]);
+  if (!on) return null;
+  return (
+    <>
+      {slots.buttonSlot ? createPortal(<MenuButton />, slots.buttonSlot) : null}
+      {slots.panelSlot ? createPortal(<SideMenu onBoard />, slots.panelSlot) : null}
+    </>
+  );
+}
+
 export function Shell({ services, ...props }: ShellProps & { readonly services: Services | null }) {
   const [path] = useLocation();
   if (path === '/privacy' && (services === null || !hasSessionMarker())) return <StandalonePrivacy onShowBoard={props.onShowBoard} />;
@@ -190,6 +215,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
   return (
     <>
       {slot ? createPortal(<AccountMenu flush={flush} />, slot) : null}
+      <BoardMenu />
       <ExpiryBanner />
       <DeletedNotice />
       <PrivacyNotice />

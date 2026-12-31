@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { dragBy, expect, freshLinkPath, openLinkAs, openTeam, signIn as loginAs, logout, test } from './fixtures';
+import { dragBy, expect, freshLinkPath, openLinkAs, openTeam, signIn as loginAs, logout, test, signedInMarker } from './fixtures';
 
 /**
  * Phase 2 QA pass (22.12.2026): acceptance criteria that had no UI test. Synthetic people and teams of the fake build only.
@@ -36,8 +36,10 @@ async function freshBoard(page: Page): Promise<void> {
 async function notFoundText(page: Page, path: string): Promise<string> {
   await page.goto(path);
   await expect(page.getByTestId('not-found')).toBeVisible();
-  // The account initials of the person (a bubble in the header) are not part of the page's words.
-  return (await page.getByTestId('not-found').innerText()).split('\n').filter((l) => l.trim().length > 2).join('\n');
+  // The person's own name and initials (the top of the side menu, STORY-150) are not part of the page's words: the header and the page column are compared.
+  const page_ = page.getByTestId('not-found');
+  const words = `${await page_.locator('.p2-head').innerText()}\n${await page_.locator('.p2-col').innerText()}`;
+  return words.split('\n').filter((l) => l.trim().length > 2).join('\n');
 }
 
 test('AC-S060-2 every tactic that cannot be read is the one identical "not found" page: nonexistent, deleted, long id, another draft, another team', async ({ page }) => {
@@ -176,7 +178,7 @@ test('AC-S064-6 a long thread (the 200-comment cap) shows the newest 50 and fold
 test('AC-S042-2 a session token that is no longer accepted shows the expiry banner (STORY-042, no silent redirect), never a broken page; signing in again returns to the same screen', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(signedInMarker(page)).toBeVisible();
   const token = await page.evaluate(() => {
     const k = Object.keys(sessionStorage).find((x) => /token/i.test(x))!;
     const v = sessionStorage.getItem(k)!;
