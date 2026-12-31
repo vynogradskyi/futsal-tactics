@@ -86,7 +86,7 @@ Settings opens as today (right panel 400 px at 1024 and wider, bottom sheet belo
 
 ### N6. Settings sheet on a phone in portrait (QA finding on STORY-151, 2026-12-31)
 
-Status: designer decision of 2026-12-31 under the owner delegation for EPIC-018 (technical and visual question, no product trade-off); PM-confirmation pending. It makes N5 true on phones: the owner's request of 2026-12-25 is "Settings opens over the current screen so that theme and colours are previewed on the board". Found: at 360x640 the bottom sheet starts at y = 96 and covers the board (starts at y = 170) completely, and on the tactic page only the title stays visible.
+Status: designer decision of 2026-12-31 under the owner delegation for EPIC-018 (technical and visual question, no product trade-off); PM-confirmed 2026-12-31 under the delegation (PD-37, PD-38; STORY-153). It makes N5 true on phones: the owner's request of 2026-12-25 is "Settings opens over the current screen so that theme and colours are previewed on the board". Found: at 360x640 the bottom sheet starts at y = 96 and covers the board (starts at y = 170) completely, and on the tactic page only the title stays visible.
 
 Scope: width below 1024 and portrait (height greater than width): phones at 360x640, 390x844, 320x568 and the portrait tablets below 1024. The short landscape layouts (667x375, 844x390) and 1024 and wider are not changed by N6 (the landscape sheet is to be re-checked by QA in the follow-up; if it also covers the board it gets its own finding).
 
