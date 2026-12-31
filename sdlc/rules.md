@@ -749,6 +749,8 @@ Added after the architect pass (2026-12-31), all PM-confirmed under the delegati
 - PD-32 (size budget) A separate `size-limit` entry per lazy feature (PDF chunk, library chunk). The existing budgets (guest entry 200 kB gzip, phase 2 chunks 150 kB, now 113.55 kB) are not raised by any story of this epic.
 - PD-33 (STORY-144) "Keep" is an explicit action of the draft (it clears `auto` without editing); saving, renaming, editing step texts or changing visibility clears it too; a draft with the flag cleared is never pruned and counts in the 100.
 - PD-34 (STORY-145) The Admin sees the library like any signed-in person; the `libraryOwners` record is closed to every client.
+- PD-35 (STORY-151, 2026-12-31, PM-confirmed under the delegation; confirms the developer's decision 1) The piece style group of Settings is drawn on the board only, as today. The N5 table says "same" for the tactic page, but the piece style is a one-value choice (Discs) until phase 4, and on the tactic page it would be a control with no visible effect; a group that does not apply is absent, never disabled (N5, STORY-151 AC 3). STORY-151 AC 3 now says so. When phase 4 adds Photos and Stickers, the designer and the PM decide again whether the tactic page shows the choice (it would then have an effect). The designer aligns the N5 wording in `design-rules.md` (the PM does not edit that file). No new right, no request, no Costs.
+- PD-36 (STORY-153, 2026-12-31, PM) The phone-in-portrait behaviour of the Settings sheet (the board preview stays visible, the owner's request of 25.12.2026) is split from STORY-151 into STORY-153 (Draft, EPIC-018); the behaviour is the designer's decision and goes into `sdlc/design-rules.md`; it is a design choice with no new right, request or Costs, so it is inside the delegation. STORY-151 is not held back by it (the geometry is the same as on `main`).
 
 ## Architect-confirmed, EPIC-018 pass (Plan agent, 2026-12-31; recorded here as the answers to A-1 to A-12)
 
@@ -775,7 +777,7 @@ The owner's separate Costs and production go is needed for each row; he gets thi
 
 ### Owner-only list for EPIC-018 (final, 2026-12-31)
 
-1. STORY-150: the real-device pass TC-12 and the designer sign-off.
+1. STORY-150: the real-device pass TC-12 and the designer sign-off. STORY-151: the real-device pass TC-151-04 and the designer sign-off. Both are NOT blocking (look-list in `sdlc/backlog.md`, EPIC-018 delivery plan).
 2. Every deploy of any story (Hosting or otherwise).
 3. The Costs and production go for the switch-on of STORY-144 (server slice C and the flag), STORY-113 and STORY-145, each with the numbers of the table above (and the budget alert on the project, which is the owner's to set).
 4. The review of: PD-7 (rights: who edits team positions), PD-19 (rights: the platform Admin removes any public copy; conflicts with decision 21; PM recommendation yes), PD-20 (rights: who publishes), the privacy notice text changes (PD-16, PD-26), and the caps (PD-13: 20 auto drafts and 30 days; PD-22: 20 per team, about 500 total, 5 publishes an hour; PD-7: 20 positions).
