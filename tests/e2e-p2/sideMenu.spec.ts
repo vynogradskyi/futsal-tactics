@@ -42,7 +42,7 @@ async function inLanguage(page: Page, lang: string): Promise<void> {
 const items = (page: Page): Promise<(string | null)[]> => page.getByTestId('side-menu').locator('[data-menu-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
 const marked = (page: Page): Promise<string[]> => page.getByTestId('side-menu').locator('[aria-current="page"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid') ?? ''));
 const lastOf = <T,>(a: readonly T[]): T | undefined => a[a.length - 1];
-const chip = (page: Page): Locator => page.getByTestId('team-chip');
+const chip = (page: Page): Locator => page.getByTestId('view-control');
 const mainCol = async (page: Page): Promise<number> => Math.round((await page.locator('.main-col').boundingBox())!.width);
 const stored = (page: Page): Promise<string | null> => page.evaluate((k) => localStorage.getItem(k), KEY);
 const PLAYER = ['menu-board', 'menu-myTactics', 'menu-teamLibrary', 'menu-team', 'menu-profile'];
@@ -82,20 +82,27 @@ test.describe('items and the current page (TC-STORY-150-01, 09, 14)', () => {
     await expect(page.getByTestId('side-menu').getByRole('link', { name: 'Teams management', exact: true })).toBeVisible();
   });
 
-  test('TC-STORY-150-01 AC2 the items follow the view at once when the view changes through the chip (an Admin who is a Player of a team)', async ({ page }) => {
+  test('TC-STORY-150-01 AC2 the items follow the view at once when the view changes through the view control (an Admin who is a Player of a team)', async ({ page }) => {
+    // Moved by STORY-152: the control is the first item of the menu (it was the chip of the header, "until STORY-152"), and in a team view the menu now carries
+    // "Back to Admin view" between Settings and Log out (these two lines asserted its absence).
     await adminPlayerOfFalcons(page);
-    await expect(chip(page)).toBeVisible(); // two views: the chip stays in the header until STORY-152
+    await expect(chip(page)).toBeVisible(); // two views: the control is at the top of the menu
     await goInApp(page, '/admin');
-    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', ...TAIL]);
+    expect(await items(page)).toEqual(['view-control', 'menu-admin', 'menu-profile', ...TAIL]);
     await chip(page).click();
     await page.getByTestId(/^switch-(?!admin|back)/).first().click();
     await expect(page.getByTestId('library-page')).toBeVisible();
-    expect(await items(page)).toEqual([...PLAYER, ...TAIL]);
-    await expect(page.getByTestId('side-menu').getByText('Back to Admin view')).toHaveCount(0); // the way back is the chip's sheet until STORY-152
-    await chip(page).click();
-    await page.getByTestId('switch-back-admin').click();
+    expect(await items(page)).toEqual(['view-control', ...PLAYER, 'menu-settings', 'view-back-admin', 'logout']);
+    await expect(page.getByTestId('view-back-admin')).toHaveAccessibleName('Back to Admin view');
+    await page.getByTestId('view-back-admin').click();
     await expect(page.getByTestId('admin-page')).toBeVisible();
-    expect(await items(page)).toEqual(['menu-admin', 'menu-profile', ...TAIL]);
+    expect(await items(page)).toEqual(['view-control', 'menu-admin', 'menu-profile', ...TAIL]);
+    await chip(page).click();
+    await page.getByTestId(/^switch-(?!admin|back)/).first().click();
+    await page.getByTestId('view-control').click();
+    await page.getByTestId('switch-back-admin').click(); // the sheet keeps its own way back (STORY-143 AC 3)
+    await expect(page.getByTestId('admin-page')).toBeVisible();
+    expect(await items(page)).toEqual(['view-control', 'menu-admin', 'menu-profile', ...TAIL]);
   });
 
   test('TC-STORY-150-01 AC3 AC14 each item opens its address and marks it with a shape, not colour alone; a tactic page and /privacy mark nothing; an address typed shows the menu with the right item', async ({ page }) => {
@@ -167,6 +174,8 @@ test.describe('items and the current page (TC-STORY-150-01, 09, 14)', () => {
     await page.getByTestId(/^switch-(?!admin|back)/).first().click();
     await expect(page.getByTestId('library-page')).toBeVisible();
     await check('team view');
+    // The view control itself: the name of the view and nothing more, in both views (STORY-152 AC 7).
+    await expect(chip(page)).toHaveAttribute('aria-label', 'View: Synthetic Falcons. Change view');
   });
 });
 

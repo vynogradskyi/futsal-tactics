@@ -46,6 +46,7 @@ const boardStore = localBoardStore();
 const GUEST: Access = { kind: 'guest' };
 /** The two slots of the side menu of a signed-in person (STORY-150): stable, so the ref is not torn down and set again on every render. */
 const setButtonSlot = (el: HTMLElement | null): void => boardMenu.set({ buttonSlot: el });
+const setContextSlot = (el: HTMLElement | null): void => boardMenu.set({ contextSlot: el });
 const setPanelSlot = (el: HTMLElement | null): void => boardMenu.set({ panelSlot: el });
 
 /**
@@ -399,7 +400,14 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     <div className="app" ref={appRef} style={style} data-theme={theme} data-mode={mode} data-menu={menu.on ? '' : undefined}>
       <header className="topbar">
         {menu.on ? <span className="menu-btn-slot" ref={setButtonSlot} /> : null}
-        <h1>{t('app.title')}</h1>
+        {menu.on ? (
+          <div className="title-cell">
+            <h1>{t('app.title')}</h1>
+            <div className="context-slot" ref={setContextSlot} />
+          </div>
+        ) : (
+          <h1>{t('app.title')}</h1>
+        )}
         {menu.on ? null : <AppNav access={GUEST} />}
         <OfflineChip />
         {recording ? (

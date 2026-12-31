@@ -13,11 +13,12 @@ import { useAccount } from '../session';
 import { useView } from '../view';
 import { Icon, type IconName } from '../ui/Icon';
 import { FOCUSABLE, expiryControls, holdInert, lockScroll, releaseInert, unlockScroll } from '@/features/shell/pageLock';
+import { chipName } from '@/core/teams';
+import { pickView } from '../viewPick';
 import { drawerState, menuButton, useDrawerOpen } from './drawerState';
 import { useMenuLayout } from './useMenuLayout';
-
-const initials = (name: string): string =>
-  Array.from(name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? '').join('')).join('').toUpperCase();
+import { teamInitials as initials, useViewName } from './ViewParts';
+import { viewSheet } from './viewSheet';
 
 /** The id of the panel or the drawer, for `aria-controls` of the collapse control and of the menu button. */
 const PANEL_ID = 'p2-menu';
@@ -35,6 +36,14 @@ interface Entry {
   /** Gets the element that was pressed: where focus goes back to when what it opened closes (Safari does not focus a pressed button). */
   readonly onPress?: (el: HTMLElement) => void;
   readonly testId: string;
+  /** The accessible name when it is not the label (the view control names the full view and the action; the label is the cut name). */
+  readonly ariaLabel?: string;
+  /** Two initials in a rounded square instead of an icon: a team in the view control (N2). */
+  readonly mark?: string;
+  /** The press opens a dialog (the sheet of views). */
+  readonly popup?: boolean;
+  /** The whole name when the label shows it cut (WCAG 2.5.3: the accessible name holds what is shown; the rest is the description). */
+  readonly description?: string;
 }
 
 const LABEL: Record<MenuId, () => string> = {
@@ -122,6 +131,26 @@ function Menu({ session }: { readonly session: Session }) {
       void signOut().then(() => navigate('/', { replace: true }));
     },
   };
+  // The view control (STORY-152, N1, N2): only a person with two or more views has one. The sheet it opens is the shell's, so it outlives this drawer: the
+  // drawer closes first and the sheet comes back to the menu button, or (panel, strip) to this control.
+  const named = useViewName(session);
+  const viewEntry: Entry | null = named
+    ? {
+        key: 'view', icon: named.kind === 'admin' ? 'shield' : 'team', ...(named.kind === 'team' ? { mark: initials(named.name) } : {}),
+        label: chipName(named.name), ariaLabel: tp('view.control', { name: chipName(named.name) }), ...(chipName(named.name) !== named.name ? { description: named.name } : {}), popup: true, testId: 'view-control',
+        onPress: (el) => {
+          if (layout.wide) viewSheet.open('panel', el);
+          else act(() => viewSheet.open('drawer'));
+        },
+      }
+    : null;
+  // An Admin in a team view has the way back to the Admin view before Log out; the sheet keeps its own entry (STORY-143 AC 3).
+  const back: Entry | null = session.isAdmin && view?.kind === 'team'
+    ? {
+        key: 'back', icon: 'shield', label: tp('view.back'), testId: 'view-back-admin',
+        onPress: () => act(() => void pickView(session, 'admin', { inAdmin: false, activeId: undefined }, navigate)),
+      }
+    : null;
   const groups: readonly (readonly Entry[])[] = [dest, [...profile, ...settings]].filter((g) => g.length > 0);
 
   const close = (returnFocus: boolean): void => {
@@ -130,7 +159,7 @@ function Menu({ session }: { readonly session: Session }) {
   };
   const body = (strip: boolean): ReactNode => (
     <MenuBody
-      session={session} groups={groups} bottom={logout} strip={strip} layout={layout}
+      session={session} groups={groups} view={viewEntry} bottom={back ? [back, logout] : [logout]} strip={strip} layout={layout}
       onNavigate={(same) => { if (!layout.wide) close(same); }}
     />
   );
@@ -162,10 +191,11 @@ function walkItems(root: HTMLElement | null, e: KeyboardEvent<HTMLElement>): voi
   all[next]?.focus();
 }
 
-function MenuBody({ session, groups, bottom, strip, layout, onNavigate }: {
+function MenuBody({ session, groups, view, bottom, strip, layout, onNavigate }: {
   readonly session: Session;
   readonly groups: readonly (readonly Entry[])[];
-  readonly bottom: Entry;
+  readonly view: Entry | null;
+  readonly bottom: readonly Entry[];
   readonly strip: boolean;
   readonly layout: ReturnType<typeof useMenuLayout>;
   readonly onNavigate: (same: boolean) => void;
@@ -215,6 +245,11 @@ function MenuBody({ session, groups, bottom, strip, layout, onNavigate }: {
           <span className={strip ? 'sr-only' : 'p2-menu-person'}>{name}</span>
         </div>
       </div>
+      {view ? (
+        <ul className="p2-menu-group p2-menu-viewgroup">
+          <li><Item entry={view} strip={strip} onNavigate={onNavigate} /></li>
+        </ul>
+      ) : null}
       <div className="p2-menu-scroll">
         {groups.map((g, i) => (
           <ul key={i} className="p2-menu-group">
@@ -225,7 +260,9 @@ function MenuBody({ session, groups, bottom, strip, layout, onNavigate }: {
         ))}
       </div>
       <ul className="p2-menu-group p2-menu-bottom">
-        <li><Item entry={bottom} strip={strip} onNavigate={onNavigate} /></li>
+        {bottom.map((e) => (
+          <li key={e.key}><Item entry={e} strip={strip} onNavigate={onNavigate} /></li>
+        ))}
       </ul>
     </nav>
   );
@@ -261,8 +298,9 @@ function Item({ entry, strip, onNavigate }: { readonly entry: Entry; readonly st
   const tipProps = strip ? { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide, 'data-tip-off': dismissed ? '' : undefined } : {};
   const inner = (
     <>
-      <Icon name={entry.icon} size={20} />
+      {entry.mark !== undefined ? <span className="p2-view-mark" aria-hidden="true">{entry.mark}</span> : <Icon name={entry.icon} size={20} />}
       <span className={strip ? 'sr-only' : 'p2-menu-label'}>{entry.label}</span>
+      {entry.popup && !strip ? <span className="p2-menu-caret" aria-hidden="true">▾</span> : null}
       {strip ? <span ref={tip} className="p2-menu-tip" aria-hidden="true">{entry.label}</span> : null}
     </>
   );
@@ -284,7 +322,9 @@ function Item({ entry, strip, onNavigate }: { readonly entry: Entry; readonly st
     );
   }
   return (
-    <button type="button" className="p2-menu-item" data-menu-item data-testid={entry.testId} onClick={(e) => entry.onPress?.(e.currentTarget)} ref={(n) => { el.current = n; }} {...tipProps}>
+    <button
+      type="button" className="p2-menu-item" data-menu-item data-testid={entry.testId} aria-label={entry.ariaLabel} aria-description={entry.description} aria-haspopup={entry.popup ? 'dialog' : undefined}
+      data-view-control={entry.popup ? '' : undefined} onClick={(e) => entry.onPress?.(e.currentTarget)} ref={(n) => { el.current = n; }} {...tipProps}>
       {inner}
     </button>
   );

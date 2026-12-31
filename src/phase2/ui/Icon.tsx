@@ -16,11 +16,13 @@ const PATHS = {
   menu: 'M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z',
   close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4 6.4 5z',
   chevronLeft: 'M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12l6.6-6.6z',
+  // The Admin view (STORY-152, design-rules N2): a solid shield with a notch, so it differs from the team icon by shape.
+  shield: 'M12 2 4 5v6c0 5.2 3.4 9.7 8 11 4.6-1.3 8-5.8 8-11V5l-8-3zm-1 13-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4L11 15z',
   chevronRight: 'M8.6 5.4 10 4l8 8-8 8-1.4-1.4 6.6-6.6-6.6-6.6z',
 } as const;
 
 /** Icons whose outline and hole are drawn as overlapping shapes: they need the even-odd rule. */
-const EVENODD: ReadonlySet<IconName> = new Set<IconName>(['board']);
+const EVENODD: ReadonlySet<IconName> = new Set<IconName>(['board', 'shield']);
 
 export type IconName = keyof typeof PATHS;
 

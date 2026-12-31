@@ -118,3 +118,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-29 feat: side menu shell, drawer, strip, avatar dropdown removed (STORY-150, on review)
 2026-12-31 release: client 1310f03eac74 live, side menu shell (STORY-150, on review)
 2026-12-31 feat: one shell-level Settings panel, groups per page, one settings store (STORY-151, on review)
+2026-12-31 feat: context line, view control in the menu, Back to Admin view in the menu (STORY-152, on review)

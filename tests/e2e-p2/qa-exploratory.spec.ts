@@ -318,7 +318,7 @@ test('AC-S047-2 two roles in one account: team admin of one team and player of a
   await expect(page.getByTestId('invite-panel')).toBeVisible();
   await page.goto(`/tactics/${mine}`);
   await expect(page.getByTestId('tactic-stage')).toBeVisible();
-  await expect(page.getByTestId('team-chip')).toBeVisible();
+  await expect(page.getByTestId('view-control')).toBeVisible();
   // Not the Admin: the Admin entry is absent for both roles.
   await openMenu(page);
   await expect(page.getByTestId('side-menu').getByRole('link', { name: 'Teams management', exact: true })).toHaveCount(0);

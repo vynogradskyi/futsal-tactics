@@ -4,6 +4,7 @@ import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { MenuButton, SideMenu } from '../menu/SideMenu';
 import { useMenuLayout } from '../menu/useMenuLayout';
+import { ContextLine } from '../menu/ViewParts';
 import { useAccount } from '../session';
 import { AccountMenu } from './AccountMenu';
 
@@ -28,6 +29,19 @@ function useHeading(): RefObject<HTMLHeadingElement> {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return heading;
+}
+
+/**
+ * The page title cell: the heading is the first line and, for a signed-in person with two or more views, the context line (his view) the second (STORY-152,
+ * N2). The cell is there while the session is still loading too, so the heading is not rebuilt (and does not lose the focus it took on arrival) when it arrives.
+ */
+function Title({ heading, title }: { readonly heading: RefObject<HTMLHeadingElement>; readonly title: string }) {
+  return (
+    <div className="p2-title-cell">
+      <h1 ref={heading} tabIndex={-1} title={title}>{title}</h1>
+      <ContextLine />
+    </div>
+  );
 }
 
 function Back() {
@@ -58,7 +72,7 @@ function Frame({ title, children, testId, wide, account = true, footer = true }:
     <div className="p2-page" data-testid={testId}>
       <header className="p2-head">
         <Back />
-        <h1 ref={heading} tabIndex={-1} title={title}>{title}</h1>
+        {account ? <Title heading={heading} title={title} /> : <h1 ref={heading} tabIndex={-1} title={title}>{title}</h1>}
         {account ? <AccountMenu flush={() => undefined} /> : null}
       </header>
       <Offline />
@@ -79,7 +93,7 @@ function MenuFrame({ title, children, testId, wide, footer = true }: Props) {
       <header className="p2-head">
         {signedIn ? <MenuButton /> : null}
         <Back />
-        <h1 ref={heading} tabIndex={-1} title={title}>{title}</h1>
+        <Title heading={heading} title={title} />
         <AccountMenu flush={() => undefined} />
       </header>
       <Offline />

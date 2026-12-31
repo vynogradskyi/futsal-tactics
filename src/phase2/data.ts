@@ -21,12 +21,12 @@ export function useMyTeams(session: Session) {
 
 /**
  * The active team of this account (STORY-053): the remembered one while he still belongs to it, else the first. `teams` is the list in the
- * order of the server. Library lists (slice 7) read `active` and call `setActive`; the chip in the top bar does the same.
+ * order of the server. Library lists (slice 7) read `active` and call `setActive`; the sheet of views does the same.
  */
 export function useActiveTeam(session: Session, keepLast = false) {
   const live = useMyTeams(session).mine;
   const last = useKnownTeams(session.uid);
-  // `keepLast`: only the header chip asks for it, so that it does not vanish while the rebuilt page waits for its list.
+  // `keepLast`: only the view host (the sheet of views) asks for it, so that it does not vanish while the rebuilt page waits for its list.
   const mine = live ?? (keepLast ? last?.filter((t) => session.teamIds.includes(t.id)) : undefined);
   const stored = useSyncExternalStore(activeTeamStore.subscribe, () => activeTeamStore.read(session.uid), () => null);
   // In a team view that team is the active one at once (STORY-143): a page that opens by Back must not read the team of the view it left.

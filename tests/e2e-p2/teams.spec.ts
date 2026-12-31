@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectNoIds, expectNoTeamChip, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test } from './fixtures';
+import { expect, expectNoIds, expectNoViewControl, freshLinkPath, signIn as loginAs, logout, menuGo, openLinkAs, openTeam, smallTargets, test } from './fixtures';
 
 const FALCONS = 'Synthetic Falcons';
 
@@ -208,17 +208,17 @@ test('AC-S056-1 AC-S052-3 the only team admin cannot leave: the button is off an
 test('AC-S053-1 the team switcher shows only for two or more teams, remembers the choice per account, and says the role in words', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachB');
-  await expectNoTeamChip(page);
+  await expectNoViewControl(page);
   const link = await newPlayerLink(page, 'Synthetic Owls');
   await logout(page);
   await loginAs(page, 'playerA1');
-  await expectNoTeamChip(page);
+  await expectNoViewControl(page);
   await logout(page);
   await openLinkAs(page, link, 'playerA1');
   await page.getByTestId('join-accept').click();
-  const chip = page.getByTestId('team-chip');
+  const chip = page.getByTestId('view-control');
   await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute('aria-label', 'Active team: Synthetic Falcons. Change team');
+  await expect(chip).toHaveAttribute('aria-label', 'View: Synthetic Falcons. Change view');
   await chip.click();
   const sheet = page.getByRole('dialog', { name: 'Your teams' });
   await expect(sheet.getByRole('radio')).toHaveCount(2);
@@ -227,20 +227,20 @@ test('AC-S053-1 the team switcher shows only for two or more teams, remembers th
   await expect(page.getByTestId('team-switcher-count')).toHaveText('2 of 5 teams');
   expect(await smallTargets(page)).toEqual([]);
   await sheet.getByRole('radio', { name: /Synthetic Owls/ }).click();
-  await expect(chip).toHaveAttribute('aria-label', 'Active team: Synthetic Owls. Change team');
+  await expect(chip).toHaveAttribute('aria-label', 'View: Synthetic Owls. Change view');
   await page.reload();
-  await expect(page.getByTestId('team-chip')).toHaveAttribute('aria-label', 'Active team: Synthetic Owls. Change team');
+  await expect(page.getByTestId('view-control')).toHaveAttribute('aria-label', 'View: Synthetic Owls. Change view');
   // Remembered per account: logging out and in as the same person keeps it, another person starts with his first team.
   await logout(page);
   await loginAs(page, 'playerA1');
-  await expect(page.getByTestId('team-chip')).toHaveAttribute('aria-label', 'Active team: Synthetic Owls. Change team');
+  await expect(page.getByTestId('view-control')).toHaveAttribute('aria-label', 'View: Synthetic Owls. Change view');
   // Escape closes the sheet and the focus returns to the chip.
-  await page.getByTestId('team-chip').focus();
+  await page.getByTestId('view-control').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Your teams' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByTestId('team-chip')).toBeFocused();
+  await expect(page.getByTestId('view-control')).toBeFocused();
   await expectNoIds(page);
 });
 
@@ -258,7 +258,7 @@ test('AC-S053-3 an Admin who is also in teams has the Admin console as one more 
     await logout(page);
   }
   await loginAs(page, 'admin');
-  await page.getByTestId('team-chip').click();
+  await page.getByTestId('view-control').click();
   await page.getByTestId('switch-admin').click();
   await expect(page.getByTestId('admin-page')).toBeVisible();
   await expect(page.getByTestId('admin-page')).not.toContainText('Open invitations');

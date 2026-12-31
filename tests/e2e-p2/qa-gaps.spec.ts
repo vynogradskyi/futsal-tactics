@@ -104,12 +104,12 @@ test('AC-S053-2 a link to a tactic of another own team opens it (the switch of t
   await logout(page);
   await openLinkAs(page, link, 'playerB1');
   await page.getByTestId('join-accept').click();
-  await expect(page.getByTestId('team-chip')).toBeVisible();
-  const chip = page.getByTestId('team-chip');
+  await expect(page.getByTestId('view-control')).toBeVisible();
+  const chip = page.getByTestId('view-control');
   // The first team is the active one; choose Owls, then open the Falcons tactic by its address.
   await chip.click();
   await page.getByRole('dialog', { name: 'Your teams' }).getByRole('radio', { name: new RegExp(OWLS) }).click();
-  await expect(chip).toHaveAttribute('aria-label', `Active team: ${OWLS}. Change team`);
+  await expect(chip).toHaveAttribute('aria-label', `View: ${OWLS}. Change view`);
   await page.goto(`/tactics/${tacticInFalcons}`);
   await expect(page.getByTestId('tactic-stage')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Falcons corner' })).toBeVisible();

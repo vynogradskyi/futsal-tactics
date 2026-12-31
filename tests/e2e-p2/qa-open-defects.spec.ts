@@ -38,14 +38,14 @@ test('QA-D1 (Major, AC-S053-2) a link to a tactic of another own team switches t
   await logout(page);
   await openLinkAs(page, link, 'playerB1'); // Gus: Owls first, then Falcons
   await page.getByTestId('join-accept').click();
-  const chip = page.getByTestId('team-chip');
+  const chip = page.getByTestId('view-control');
   await chip.click();
   await page.getByRole('dialog', { name: 'Your teams' }).getByRole('radio', { name: new RegExp(OWLS) }).click();
-  await expect(chip).toHaveAttribute('aria-label', `Active team: ${OWLS}. Change team`);
+  await expect(chip).toHaveAttribute('aria-label', `View: ${OWLS}. Change view`);
   await page.goto(`/tactics/${inFalcons}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Falcons corner' })).toBeVisible();
   // Expected: the context follows the tactic (so "Team tactics" and Save act on Falcons). Actual: the chip still says Owls.
-  await expect(page.getByTestId('team-chip')).toHaveAttribute('aria-label', `Active team: ${FALCONS}. Change team`);
+  await expect(page.getByTestId('view-control')).toHaveAttribute('aria-label', `View: ${FALCONS}. Change view`);
 });
 
 test('QA-D2 (Minor, AC-S115-3 spirit) the join page, the Teams page and the Profile have no horizontal scroll at 360 px with a 40-character team name without spaces', async ({ page }) => {

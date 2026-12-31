@@ -24,6 +24,8 @@ import { useKnownTeams } from './knownTeams';
 import { useView, useViewSync } from './view';
 import { AccountMenu } from './ui/AccountMenu';
 import { MenuButton, SideMenu } from './menu/SideMenu';
+import { ContextLine } from './menu/ViewParts';
+import { ViewHost } from './ui/ViewHost';
 import { boardMenu, useBoardMenu } from '@/features/shell/menuBridge';
 import { setSettingsScope } from '@/features/shell/settingsBridge';
 import { settingsPageOf } from '@/core/nav';
@@ -136,6 +138,13 @@ function ViewSync() {
   return null;
 }
 
+/** The sheet of views and the live list of teams behind it (STORY-152): the shell's, outside the boundary, so it outlives the pages a view change rebuilds. */
+function ViewSheetHost() {
+  const { state } = useAccount();
+  if (state.status !== 'in') return null;
+  return <ViewHost session={state.session} />;
+}
+
 /** The live region that says which view is open after a change (AC 11). Not spoken for the view a session starts in. */
 function ViewAnnouncer() {
   const { state } = useAccount();
@@ -145,7 +154,7 @@ function ViewAnnouncer() {
 
 function Announcer({ session }: { readonly session: Session }) {
   const { view, token } = useView(session);
-  // The name comes from the teams the header chip already loaded: the announcer opens no listener of its own.
+  // The name comes from the teams `ViewHost` already loaded: the announcer opens no listener of its own.
   const known = useKnownTeams(session.uid);
   const seen = useRef<string | null>(null);
   const [text, setText] = useState('');
@@ -182,6 +191,7 @@ function BoardMenu() {
   return (
     <>
       {slots.buttonSlot ? createPortal(<MenuButton />, slots.buttonSlot) : null}
+      {slots.contextSlot ? createPortal(<ContextLine />, slots.contextSlot) : null}
       {slots.panelSlot ? createPortal(<SideMenu />, slots.panelSlot) : null}
     </>
   );
@@ -235,6 +245,7 @@ function Routes({ services, slot, flush, openLogin, onShowBoard, saveRequest, ge
       <PrivacyNotice />
       <ViewSync />
       <ViewAnnouncer />
+      <ViewSheetHost />
       <SaveFlow saveRequest={saveRequest} getSession={getSession} onSaved={onSaved} />
       <ViewBoundary>
       <Switch>

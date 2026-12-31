@@ -30,7 +30,7 @@ async function twoTeamsPlayer(page: Page): Promise<void> {
   await logout(page);
   await openLinkAs(page, link, 'playerB1');
   await page.getByTestId('join-accept').click();
-  await expect(page.getByTestId('team-chip')).toBeVisible();
+  await expect(page.getByTestId('view-context')).toBeVisible(); // two views now: the context line (STORY-152; the chip was the sign before)
   await page.getByTestId('back-to-board').click();
   await expect(page.getByTestId('board')).toBeVisible();
 }
@@ -71,7 +71,8 @@ test('TC-BUG-002-03 AC3 Escape closes the drawer wherever focus is, and the menu
   // 3. Focus inside an item.
   await openByClick(page);
   await page.keyboard.press('ArrowDown');
-  await expect(menu(page).getByRole('link').first()).toBeFocused();
+  // Moved by STORY-152: this person has two views, so the first item the arrow reaches is the view control at the top of the menu (it was the first link).
+  await expect(menu(page).getByTestId('view-control')).toBeFocused();
   await page.keyboard.press('Escape');
   await expectClosed(page);
   await expect(avatar(page)).toBeFocused();
@@ -157,9 +158,9 @@ test.describe('touch at 360x640', () => {
       await expect(avatar(page)).toHaveAttribute('aria-expanded', 'true');
       await expect(menu(page)).toBeVisible();
     };
-    // 1. A tap on the scrim over the board (the header has settled: the view chip is in it).
+    // 1. A tap on the scrim over the board (the header has settled: the context line is in it).
     const piece = page.locator('[data-piece="s1-2"]');
-    await expect(page.getByTestId('team-chip')).toBeVisible();
+    await expect(page.getByTestId('view-context')).toBeVisible();
     await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300))))); // the layout has settled
     const before = await piece.boundingBox();
     await tapOpen();
@@ -214,21 +215,30 @@ test('TC-BUG-002-06 AC6 the keyboard flows: Enter opens, the arrow keys walk the
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('TC-BUG-002-07 AC7 the team sheet and Settings close by scrim and Escape and return focus to the chip and the gear; the drawer is closed first', async ({ page }) => {
+test('TC-BUG-002-07 AC7 the sheet of views and Settings close by scrim and Escape and return focus to the view control (or the menu button when it was opened from the drawer) and the gear; the drawer is closed first', async ({ page }) => {
+  // Moved by STORY-152: the control that opens the sheet is in the menu now (the chip of the header is gone). From 1024 px it is in the panel or the strip and
+  // focus returns to it; below it, it is in the drawer, which closes first, and focus returns to the menu button (AC 12).
   await twoTeamsPlayer(page);
-  const chip = page.getByTestId('team-chip');
+  const control = page.getByTestId('view-control');
   const gear = page.getByTestId('open-settings');
   for (const size of [{ width: 1280, height: 720 }, { width: 360, height: 640 }]) {
     await page.setViewportSize(size);
-    // 1. The sheet: scrim, then Escape. In Chromium focus reaches the chip a moment after a scrim press, so it is waited for, not read at once.
+    const drawer = size.width < 1024;
+    // 1. The sheet: scrim, then Escape.
     for (const how of ['scrim', 'Escape'] as const) {
-      await chip.click();
+      if (drawer) {
+        await openByClick(page);
+        await control.click();
+        await expectClosed(page); // the drawer closed first
+      } else await control.click();
       const sheet = page.getByTestId('team-switcher');
       await expect(sheet).toBeVisible();
+      await expect(page.locator('#root')).toHaveAttribute('inert', '');
       if (how === 'scrim') await page.locator('.scrim').click({ position: { x: 4, y: 4 } });
       else await page.keyboard.press('Escape');
       await expect(sheet).toHaveCount(0);
-      await expect(chip, `${size.width}px, ${how}: focus returns to the chip`).toBeFocused();
+      await expect(page.locator('#root'), `${size.width}px, ${how}: the page is live again`).not.toHaveAttribute('inert', '');
+      await expect(drawer ? avatar(page) : control, `${size.width}px, ${how}: focus returns to the opener`).toBeFocused();
     }
     // 2. Settings: scrim, then Escape; focus is on the gear.
     for (const how of ['scrim', 'Escape'] as const) {
@@ -240,18 +250,6 @@ test('TC-BUG-002-07 AC7 the team sheet and Settings close by scrim and Escape an
       await expect(settings).toHaveCount(0);
       await expect(gear, `${size.width}px, ${how}: focus returns to the gear`).toBeFocused();
     }
-    // 3. Below 1024 px: the drawer is modal, so the chip behind it is reached after the drawer is closed, and then only the sheet is open.
-    if (size.width < 1024) {
-      await openByClick(page);
-      await page.keyboard.press('Escape');
-      await expectClosed(page);
-      await chip.click();
-      await expect(page.getByTestId('team-switcher')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('team-switcher')).toHaveCount(0);
-      await expectClosed(page);
-      await expect(chip).toBeFocused();
-    }
   }
 });
 
@@ -259,7 +257,7 @@ test('TC-BUG-002-07 AC8 part 4: a guest has no side menu and no backend request;
   await page.goto('/');
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(page.getByTestId('login-button')).toBeVisible();
-  for (const id of ['menu-button', 'side-menu', 'menu-drawer', 'account-button', 'account-menu', 'team-chip']) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ['menu-button', 'side-menu', 'menu-drawer', 'account-button', 'account-menu', 'view-control']) await expect(page.getByTestId(id)).toHaveCount(0);
   await page.getByTestId('board').click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Escape');
   expect(requests.filter((path) => ACCOUNT_CHUNK.test(path))).toEqual([]);

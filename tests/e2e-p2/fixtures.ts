@@ -111,15 +111,27 @@ export async function openTeam(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId('my-role')).toBeVisible();
 }
 
-/** Wait until the account area has loaded the person's teams (a chip or the "settled" marker), so an absence assertion cannot pass before the data is in. */
+/** Wait until the account area has loaded the person's teams (the "settled" marker of the view host), so an absence assertion cannot pass before the data is in. */
 export async function teamsSettled(page: Page): Promise<void> {
-  await expect(page.getByTestId('teams-settled').or(page.getByTestId('team-chip'))).toBeAttached();
+  await expect(page.getByTestId('teams-settled')).toBeAttached();
 }
 
-/** The team chip is absent, checked after the teams have loaded. */
-export async function expectNoTeamChip(page: Page): Promise<void> {
+/**
+ * The view control and the context line are absent (a person with one view), checked after the teams have loaded. The control is in the menu, so the
+ * menu is opened first where there is one (below 1024 px it is the drawer: a closed drawer would make the absence trivially true).
+ */
+export async function expectNoViewControl(page: Page): Promise<void> {
   await teamsSettled(page);
-  await expect(page.getByTestId('team-chip')).toHaveCount(0);
+  if ((await page.getByTestId('menu-user').or(page.getByTestId('menu-button')).count()) > 0) await openMenu(page);
+  await expect(page.getByTestId('view-control')).toHaveCount(0);
+  await expect(page.getByTestId('view-context')).toHaveCount(0);
+}
+
+/** Opens the sheet of views from the view control in the menu (the drawer first, below 1024 px: the drawer then closes and the sheet takes over). */
+export async function openViewSheet(page: Page): Promise<void> {
+  await openMenu(page);
+  await page.getByTestId('view-control').click();
+  await expect(page.getByTestId('team-switcher')).toBeVisible();
 }
 
 /** The `/join#<token>` path of the link that was just made (read from the "ready to send" block, shown once). */

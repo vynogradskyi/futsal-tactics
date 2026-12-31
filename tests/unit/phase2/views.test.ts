@@ -145,7 +145,7 @@ describe('the view texts (AC 13)', () => {
   const keys = Object.keys(enPhase2).filter((k) => k.startsWith('view.')) as (keyof typeof enPhase2)[];
   it('are in all three catalogues, the same keys with the same arguments, and Russian and Ukrainian are not English', () => {
     expect(keys.sort()).toEqual(
-      ['view.admin', 'view.admin.note', 'view.announce.admin', 'view.announce.team', 'view.back', 'view.enter', 'view.enter.aria', 'view.open', 'view.title'].sort(),
+      ['view.admin', 'view.admin.note', 'view.context', 'view.control', 'view.announce.admin', 'view.announce.team', 'view.back', 'view.enter', 'view.enter.aria', 'view.title'].sort(),
     );
     const args = (m: string): string[] => [...m.matchAll(/\{(\w+)\}/g)].map((x) => x[1]!).sort();
     for (const k of keys) {
