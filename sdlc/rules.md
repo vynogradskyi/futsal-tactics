@@ -670,3 +670,76 @@ Code and local tests only (fake build, Node, emulator); nothing deployed. The `t
 - **QA-D8** Create link: the in-flight guard already existed; the second click of a double press came AFTER the first answer. The button now stays shut for 700 ms after the answer (UI guard only; Revoke is not held back). No `requestId` on the invitation route: it would be a request field the live server rejects. 20 runs in each browser pass.
 - Tag chips (editor and read-only) carry `dir="auto"`.
 - A 503 on the team delete shows "The team is still being deleted. Try again in a moment to finish." (`admin.delete.stillDeleting`, en, ru, uk); the dialog stays and a repeat finishes. Fake build: `__futsalFake.loseNextAnswer('teams.delete.unavailable')` answers a 503 without running the call (fake chunk only, covered by the `realBuild` guard).
+
+## Roadmap page (owner decision 31.12.2026)
+
+- `/Users/vvinogradskiy/Private/roadmap/index.html` (tab "Futsal Tactics") must reflect the backlog. Whenever a story, bug or epic is created, changes status, is implemented, merged to `main` or deployed, update the page in the same working session:
+  1. the backlog status in `sdlc/backlog.md` and the story blocks (`Status X.`); the release is detected by a commit on `origin/main` whose subject matches `^release:|release (record|note)`;
+  2. `git fetch origin`, then `node /Users/vvinogradskiy/Private/roadmap/build.mjs` (it reads `origin/main`, so a change that is not pushed to `main` does not show);
+  3. commit the rebuilt `index.html` and `data/` in the roadmap repo.
+- Do not leave the page behind: the developer does this at the end of "implement", devops after a deploy, product-manager after creating or re-statusing a backlog item.
+
+## Owner delegation, EPIC-018 (owner-confirmed 2026-12-31)
+
+Owner instruction, 2026-12-31: "work on the whole EPIC-018 without bothering me; all questions go to the PM and the architect; if they can't answer, then ask me."
+
+What it means (PM reading, to be corrected by the owner if wrong):
+- The owner hands the whole of EPIC-018 (STORY-139 with 150, 151, 152; STORY-144, 145, 146, 149; STORY-113 as the backend half of 149) to the working agents. Business questions are answered by the product manager; technical questions by the architect pass (there is no `architect` role: it is the Plan agent pass used on 22.12.2026, its answers are recorded here as "architect-confirmed"). Only what neither can answer, and every item under "Limits" below, goes to the owner.
+- The product manager may set a story whose business questions are all answered, and which is client-only, to "Ready to implement (owner delegation 2026-12-31)". That is still not a command to start work; the developer takes stories in the order of the delivery plan at the top of EPIC-018 in `sdlc/backlog.md`.
+- Every answer given under this delegation is marked "PM-confirmed under the owner's delegation 2026-12-31" (list below). They are NOT owner-confirmed: the owner can overturn any of them later, and the list exists so he can review it in one place.
+- The designer's navigation rule N5 (`sdlc/design-rules.md`) is approved by the PM under this delegation (reasons in the list below, item PD-1).
+
+Limits that still hold (the delegation does NOT cover them; each needs the owner's separate go in the chat):
+- No deploy of any kind (Hosting preview, live, domain), and no push that is meant to deploy. Releases stay manual (PP-5 still open).
+- No production change: nothing in the live `vynogradskyi-platform` project, no Rules or index deploy, no Cloud Run revision switch, no traffic change.
+- No Costs step: nothing that adds Firestore writes or reads in production (STORY-144 switched on, STORY-145 public reads, team positions of STORY-113), no new Cloud Run service, no IAM change, no Secret Manager change, no scheduler or background job. Building and testing locally (fake backend, emulator `demo-futsal`) is allowed; switching on is the owner's Costs go, reported with numbers first (the architect supplies the model).
+- No change to the default branch of the `platform` repository. Work for the platform repo is a separate task on a branch, prepared and tested locally; merging, deploying and switching it on are the owner's.
+- No start of postponed work: STORY-147 stays "Postponed by owner (25.12.2026)" and phase 4 (EPIC-009) stays paused (25.12.2026) until the owner lifts them in words.
+- Not negotiable by any agent, with or without delegation: Admin blindness (the Admin never sees tactics, drafts, comments, roster, photos, stickers or counts of them, nor team content of any new kind such as team positions); the guest board makes zero backend requests (M4); a Telegram ID is never shown to anyone; no quality-reducing GIF fallback without the owner; no secrets or private data in Git.
+- A decision that would change who may do what (a new right for a role) is recorded as PM-confirmed with a "rights" tag in the list below, so it is easy to find.
+
+Also recorded (reference only, no new decision): decision 4 above ("no public viewing, no gallery") is superseded for ONE library only by the owner's decision of 25.12.2026 (a public library of general futsal moves, no private team data; text in STORY-145). Team tactics stay visible to their team alone. `docs/01` rows F2, F7, X12 and OQ-T1 still say "no public gallery"; updating them is a PM task before STORY-145 starts (listed in STORY-145, not edited yet).
+
+### PM-confirmed under the owner's delegation 2026-12-31 (review list)
+
+Not owner-confirmed. Each item can be overturned. "rights" marks a decision about who may do what.
+
+Navigation and Settings (STORY-151, 152):
+- PD-1 N5 approved (Settings on pages other than the board, groups per page). Checked against the owner's earlier answers: 25.12.2026 "Settings opens on the board with the board visible behind it" (kept: on the board the panel is today's whole panel, preview 824 px at 1280 with the strip); decision 12 "theme only in Settings" (kept: Theme stays in Settings and now also reaches Settings on the pages that show it); docs/01 F8 "Settings reachable on the tactic detail" (kept); owner's draft "Settings is an action of the menu" (kept); Q2, Q3, Q5, Q6 (no conflict). No new right, no request, no Costs. One pre-existing deviation, left as it is: the tactic page has its own theme radios (slice 7), which decision 12 literally forbids; N5 and STORY-151 AC 4 keep them; removing them is a later small change if the owner wants it.
+- PD-2 D8: the gear stays on the board for everyone (it is the guest's only entry and an iPad habit); the Settings item and the gear open the same panel.
+- PD-3 The Public Library page (STORY-145), when it exists, gets the N5 row of My tactics and Team Library (Language and Theme; thumbnails use the viewer's theme). The designer adds the row then.
+- PD-4 Changes in Settings on any page apply at once, with no Save button, as on the board today.
+
+Positions (STORY-149, 113):
+- PD-5 STORY-149 is split by where the work lives: STORY-149 = client-only move of the Positions panel to the right with the six built-in positions; team positions = STORY-113 (moved up from v1 into EPIC-018 as the backend half). A guest and a person in the Admin view get built-in positions only.
+- PD-6 The right column holds one thing at a time: the Positions panel while idle, the step list from the moment a recording starts. The panel closes when Record is pressed and comes back to the person's own choice when the board is idle again (the AC-S109-8 rule carries over; presets stay allowed only before the first step, decision 18).
+- PD-7 Team positions (rights): everyone in the team sees them; only team admins add, rename or delete (as STORY-113); cap 20 per team; name up to 30 characters; per court type (a Full position shows on Full, a Half position on Half; decision 2); geometry only (the 11 pieces and the ball in integer centimetres), no numbers, names, colours or photos; hard-deleted with the team; shown only in the team view, never in the Admin view; no count shown to the Admin.
+
+My Tactics drafts (STORY-144):
+- PD-8 The auto-draft is made when a signed-in person with an active team presses Stop on a recording with at least one step. A guest, a person with no team and an Admin in the Admin view get nothing saved and no request (the Save dialog explains, as today).
+- PD-9 The Save dialog stays. After the auto-draft it edits the SAME tactic (name, tags, step titles and descriptions, visibility) with `expectedVersion`; it never makes a second copy. Sharing = changing the visibility of the draft (P-3: Players may still share to the Team Library; kept).
+- PD-10 Discard on a finished recording (with its existing confirmation, whose text now says the draft in My Tactics is removed too) deletes the draft. Recording again over a finished one keeps the earlier draft (it is already saved). When offline, Discard clears the board only: the draft stays in My Tactics and the text says it can be deleted there (no queue of deletions).
+- PD-11 Automatic name: "Tactic <date>, <time>" in the viewer's language, so several drafts of one day differ; the person renames it in the Save dialog or in My Tactics.
+- PD-12 P-4: a person with two teams saves to the active team; after the save the snackbar says which team.
+- PD-13 Caps do not change: 100 own tactics per author per team, drafts included (existing). When the cap is hit the recording stays on the device, the person is told "My Tactics is full (100 tactics). Delete one to keep this recording", and NOTHING is deleted automatically. No scheduled clean-up of old drafts (that would be new infrastructure and new deletion of data: the owner's).
+- PD-14 Offline or a failed call: the recording stays on the device (the board snapshot already keeps it) and is saved when the connection returns, with the same request id, so it is never saved twice. One pending auto-draft at most (the board holds one recording; recording again over a pending one asks first, as it does today).
+- PD-15 A recording made as a guest is not saved automatically after login: only a Stop pressed while signed in saves; the existing Save dialog and `save` intent still cover the guest recording.
+- PD-16 Privacy notice: a sentence is added ("a finished recording made while signed in is stored as a private draft; only you see it") and the notice version is bumped (everybody sees it again). The wording is the owner's to read at release (OQ-9 wording item stays open).
+- PD-17 The feature is built behind `config.features.autoDraft`, OFF in the live build; switching it on is a Costs go (writes per recording). No server change is needed (the existing save route and the live-compatibility rule hold).
+
+Public Library (STORY-145):
+- PD-18 P-5: the user-published copies are readable by SIGNED-IN users only. A guest makes zero backend requests (M4, not negotiable); PP-2 (guest read path) stays unneeded. Guests get the owner's built-in ready-made set (22.12.2026) only as static content shipped with the app (STORY-138, parked), which costs no request.
+- PD-19 P-7 (rights): the platform Admin may delete any public copy and nothing else about it. The Admin sees public copies like any signed-in person and never sees which team published one (the link to the source team is a closed server-side record). A team admin removes copies of his own team. There is still no report feature (decision 21).
+- PD-20 Who publishes (rights): a team admin of the tactic's team, for a shared tactic of his team (any author) or for his own draft; never a player, never someone else's draft. The author is not named anywhere in the copy.
+- PD-21 A public copy is a snapshot built by the server from an allow-list: court type, side colours, pieces (id, side, role, DEFAULT numbers), initial layout, steps (title, description, actions). Not copied: names, photos, stickers, roster or sticker ids, comments, tags, author, team, source id, dates of the source. The title and step texts are shown in the publish confirmation and can be edited there (the copy only; the source is not changed); a generated step title stays generated.
+- PD-22 The copy is independent of its source (editing or deleting the source changes nothing). Publishing the same tactic twice makes two copies; the team admin sees and removes his team's copies in a list ("Published by your team"). Cap: 20 copies per team; a platform-wide cap is a `config` number (PM proposal 500; the owner sees it in the Costs report).
+- PD-23 Lifecycle: deleting a team deletes its copies too (decision: "everything in the team"); deleting a person's account leaves copies (they hold nothing of his).
+- PD-24 Addresses and menu: `/library` (list) and `/library/<id>` (read-only page); menu label "Public Library", between Team Library and Team, drawn for every signed-in person including the Admin view (a copy holds no team data). The page offers play, Download GIF, PDF and "Edit a copy" (the existing flow that opens it on the board as an unsaved recording). No comments, likes, search or tags in this version; newest first, 12 per page.
+- PD-25 STORY-145 no longer waits for STORY-138 (the page leaves room for a built-in section) or for STORY-144 (publishing needs a saved tactic, which STORY-057 gives); both are order, not dependency.
+- PD-26 Privacy notice: a sentence on publishing (what a public copy holds and does not hold) and a version bump when STORY-145 is built; `docs/01` rows updated first.
+
+PDF (STORY-146):
+- PD-27 P-8: guests may export PDF (it is local, like the GIF, with no backend call).
+- PD-28 Defaults for the designer to confirm: A4 portrait; fixed print-friendly White-with-lines look, whatever the viewer's theme; a header (title, court type, step count), the start position, then one diagram per step (pieces at the start of the step, an arrow to each end position, the ball) with the step title and description; footer "Futsal Tactics" and page number; the viewer's language; bundled Latin and Cyrillic fonts only (as the GIF); piece names only when the viewer's label mode shows names (as the GIF).
+- PD-29 Entry points: the board after Stop (beside Download GIF), the tactic page, the public copy page. Any person who can read a tactic can export it. No step warning (the 100-step cap is the only limit).
+- PD-30 Built on the device only, lazy chunk with its own size budget (proposal 60 KB gzip), same-origin, cached for offline at first use; the guest entry budget is unchanged.

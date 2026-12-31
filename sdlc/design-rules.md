@@ -20,7 +20,7 @@ Updated: 2026-12-29. Mandatory for every agent that designs, builds or checks th
 
 ## Navigation and side menu (STORY-139)
 
-Status: designer decisions of 2026-12-29 for D1, D3, D5, D6 and D7 of STORY-139. They are the layout the developer builds on. N1 to N4 were approved by the owner on 2026-12-29 and are final rules. N5 (Settings off the board, STORY-151) is not covered by that approval: it stays a designer decision pending the owner's sign-off. The owner questions OQ-1 and OQ-2 are answered (below). Numbers are `config.layout` values (one module; CSS reads them through custom properties; tests read them from config). Widths below are the viewport widths of the verification matrix.
+Status: designer decisions of 2026-12-29 for D1, D3, D5, D6 and D7 of STORY-139. They are the layout the developer builds on. N1 to N4 were approved by the owner on 2026-12-29 and are final rules. N5 (Settings off the board, STORY-151) was not covered by that approval; it is approved on 2026-12-31 by the product manager under the owner's delegation for EPIC-018 (`sdlc/rules.md`, "Owner delegation, EPIC-018", item PD-1), PM-confirmed and not owner-confirmed: the owner can still change it. The owner questions OQ-1 and OQ-2 are answered (below). Numbers are `config.layout` values (one module; CSS reads them through custom properties; tests read them from config). Widths below are the viewport widths of the verification matrix.
 
 Terms: the menu is the signed-in person's navigation (STORY-139 table of items). The panel is the menu at 1024 px and wider; the drawer is the menu below 1024 px; the strip is the collapsed panel. A guest has no menu (owner, Q1): nothing in this section applies to a guest, whose header and board do not change.
 
