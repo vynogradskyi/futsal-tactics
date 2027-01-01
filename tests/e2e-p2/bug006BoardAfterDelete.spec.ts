@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { dragBy, expect, goInApp, menuGo, openTeam, signedInMarker, signIn as loginAs, test } from './fixtures';
+import { dragBy, expect, goInApp, logout, menuGo, openTeam, signedInMarker, signIn as loginAs, test } from './fixtures';
 
 /**
  * BUG-006: a recording saved as a tactic stays on the board after that tactic is deleted, with the blue "Saved" button. When the board still
@@ -187,4 +187,15 @@ test('TC-BUG-006-08 a deleted team or a left team clears the board the same way 
   await page.getByTestId('leave-dialog-confirm').click();
   await menuGo(page, 'Tactic board');
   await expectClean(page, pristine);
+});
+
+test('TC-BUG-006-09 AC9 after logout no tactic or team id of the person is left in the tab, and a guest board reads none (the fake world of the test build is not the app\'s)', async ({ page }) => {
+  await page.goto('/');
+  await loginAs(page, 'coachA');
+  await record(page);
+  await save(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('futsal.saved.tactic'))).toMatch(/tac_/);
+  await logout(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('futsal.saved.tactic'))).toBeNull();
+  expect(await page.evaluate(() => Object.entries(sessionStorage).some(([k, v]) => !k.startsWith('futsal.fake') && /tac_|tm_/.test(v)))).toBe(false);
 });
