@@ -299,7 +299,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   readonly onSaved: () => void;
 }) {
   const { tactics } = useServices();
-  const ids = { title: useId(), name: useId(), vis: useId() };
+  const ids = { title: useId(), name: useId(), vis: useId(), nameErr: useId() };
   const [name, setName] = useState(tactic.title);
   const [visibility, setVisibility] = useState(tactic.visibility);
   const [tags, setTags] = useState<readonly string[]>(tactic.tags);
@@ -360,7 +360,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   return (
     <FormDialog
         titleId={ids.title} title={tp('edit.title')} testId="edit-dialog" cancelTestId="edit-cancel" saveTestId="edit-save" errorTestId="edit-error"
-        error={shownError ? tp(shownError) : null} busy={busy} saveDisabled={!valid || !plain} onCancel={requestClose} onSubmit={() => void submit()}
+        error={shownError ? tp(shownError) : null} busy={busy} saveDisabled={!valid || !plain} saveReason={title.length < 1 ? { field: ids.nameErr } : !plain ? 'strip' : null} onCancel={requestClose} onSubmit={() => void submit()}
         extra={asking ? (
           <ConfirmDialog
             testId="edit-discard" title={tp('edit.discard.title')} confirmLabel={tp('edit.discard.yes')} cancelLabel={tp('edit.discard.keep')} danger
@@ -377,8 +377,9 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
       >
         <div className="p2-field">
           <label htmlFor={ids.name}>{tp('edit.name')}</label>
-          <input id={ids.name} value={name} maxLength={teamsConfig.tacticTitleMax} onChange={(e) => setName(e.target.value)} aria-invalid={!valid} autoComplete="off" data-autofocus data-testid="edit-name" />
+          <input id={ids.name} value={name} maxLength={teamsConfig.tacticTitleMax} onChange={(e) => setName(e.target.value)} aria-invalid={!valid} aria-describedby={title.length < 1 ? ids.nameErr : undefined} autoComplete="off" data-autofocus data-testid="edit-name" />
           <small>{tp('save.name.counter', { used: name.length, max: teamsConfig.tacticTitleMax })}</small>
+          <small id={ids.nameErr} className="p2-warn" data-testid="edit-name-error">{title.length < 1 ? tp('save.name.required') : ''}</small>
         </div>
         <fieldset className="p2-radios" aria-labelledby={ids.vis}>
           <legend id={ids.vis}>{tp('edit.vis')}</legend>

@@ -1,5 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { config } from '../../src/core/config';
+import { enPhase2 } from '../../src/i18n/en.phase2';
+import { ruPhase2 } from '../../src/i18n/ru.phase2';
+import { ukPhase2 } from '../../src/i18n/uk.phase2';
 import { dragBy, expect, goInApp, menuGo, signedInMarker, signIn as loginAs, test } from './fixtures';
 
 /**
@@ -403,3 +406,48 @@ test('TC-STORY-156-13 AC15 AC16 only the three form dialogs get the frame: a con
   await menuGo(page, 'Settings');
   await expect(page.locator('.p2-dialog-form')).toHaveCount(0); // the Settings panel and sheet keep their own frame
 });
+
+for (const [lang, cat] of [['en', enPhase2], ['ru', ruPhase2], ['uk', ukPhase2]] as const) {
+  test(`TC-STORY-156-23 AC7 ${lang}: Edit keeps Save disabled while invalid, the reason is on screen, and the Save button is described by it (and by nothing when valid)`, async ({ page }) => {
+    await page.goto('/');
+    if (lang === 'en') {
+      await loginAs(page, 'coachA');
+    } else {
+      await page.evaluate((l) => localStorage.setItem('futsal.settings', JSON.stringify({ language: l })), lang);
+      await page.reload();
+      await page.getByTestId('login-button').click();
+      await page.getByTestId('persona-coachA').click();
+      await expect(signedInMarker(page)).toBeVisible();
+    }
+    const id = await savedTactic(page, 2);
+    const d = await openEdit(page, id);
+    const save = d.getByTestId('edit-save');
+    const described = async (): Promise<string> => (await save.getAttribute('aria-describedby')) === null ? '' : ((await save.evaluate((el) => el.getAttribute('aria-describedby')!.split(' ').map((i) => document.getElementById(i)?.textContent ?? '').join(' '))) as string).trim();
+    // valid: nothing
+    await expect(save).toBeEnabled();
+    expect(await save.getAttribute('aria-describedby')).toBeNull();
+    // an empty Name: the field message, in view, is the description
+    await d.getByTestId('edit-name').fill('');
+    await expect(save).toBeDisabled();
+    const msg = d.getByTestId('edit-name-error');
+    await expect(msg).toHaveText(cat['save.name.required']);
+    await expect(msg).toBeInViewport();
+    expect(await described()).toBe(cat['save.name.required']);
+    await d.getByTestId('edit-name').press('Enter');
+    await expect(d).toBeVisible(); // Enter does nothing while Save is disabled
+    // text the backend refuses: the strip is the description
+    await d.getByTestId('edit-name').fill('Bad\u200Bname');
+    await expect(save).toBeDisabled();
+    await expect(d.getByTestId('edit-error')).toHaveText(cat['edit.badText']);
+    await expect(msg).toHaveText('');
+    expect(await described()).toBe(cat['edit.badText']);
+    await d.getByTestId('edit-name').fill('Fine name');
+    await d.getByTestId('edit-step-title-0').fill('Step\u200Btitle');
+    await expect(save).toBeDisabled();
+    expect(await described()).toBe(cat['edit.badText']);
+    // valid again: no description
+    await d.getByTestId('edit-step-title-0').fill('Step title');
+    await expect(save).toBeEnabled();
+    expect(await save.getAttribute('aria-describedby')).toBeNull();
+  });
+}

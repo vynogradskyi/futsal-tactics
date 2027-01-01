@@ -24,6 +24,11 @@ interface Props {
   readonly busy: boolean;
   /** Save is disabled for a reason the form itself shows (an invalid field). */
   readonly saveDisabled?: boolean;
+  /**
+   * Why Save is disabled right now, so the disabled button points at a reason that is on screen (`aria-describedby`): `'strip'` when the message strip shows it,
+   * `{ field }` for the id of a field message, null (or nothing) when Save is not disabled by the form. Nothing is set while the form is valid.
+   */
+  readonly saveReason?: 'strip' | { readonly field: string } | null;
   /** The x, Escape and a press on the scrim; never called while busy. */
   readonly onCancel: () => void;
   readonly onSubmit: () => void;
@@ -38,8 +43,9 @@ interface Props {
  * scrolling body that holds the `<form>`. Save is a `type="submit"` button of the form by its `form` attribute, outside the `<form>`, so Enter in a
  * single-line field submits exactly as pressing Save. DOM order equals the visual order: x, title, Save, strip, body.
  */
-export function FormDialog({ titleId, title, testId, cancelTestId, saveTestId, errorTestId, error, busy, saveDisabled, onCancel, onSubmit, returnFocus, children, extra }: Props) {
+export function FormDialog({ titleId, title, testId, cancelTestId, saveTestId, errorTestId, error, busy, saveDisabled, saveReason, onCancel, onSubmit, returnFocus, children, extra }: Props) {
   const formId = useId();
+  const stripId = useId();
   return (
     <Modal titleId={titleId} onClose={busy ? () => undefined : onCancel} testId={testId} className="p2-dialog-form" style={FRAME_VARS} {...(returnFocus ? { returnFocus } : {})}>
       <header className="p2-dialog-head">
@@ -47,12 +53,12 @@ export function FormDialog({ titleId, title, testId, cancelTestId, saveTestId, e
           <Icon name="close" />
         </button>
         <h2 id={titleId}>{title}</h2>
-        <button type="submit" form={formId} className="btn primary p2-dialog-save" disabled={busy || saveDisabled === true} aria-busy={busy} data-testid={saveTestId}>
+        <button type="submit" form={formId} className="btn primary p2-dialog-save" disabled={busy || saveDisabled === true} aria-busy={busy} aria-describedby={saveReason === 'strip' ? stripId : saveReason ? saveReason.field : undefined} data-testid={saveTestId}>
           <span aria-hidden={busy || undefined}>{tp('dialog.save')}</span>
           <span aria-hidden={!busy || undefined}>{tp('dialog.working')}</span>
         </button>
       </header>
-      <p role="alert" className="p2-dialog-strip" data-testid={errorTestId}>{error ? <><Icon name="warn" /><span>{error}</span></> : null}</p>
+      <p id={stripId} role="alert" className="p2-dialog-strip" data-testid={errorTestId}>{error ? <><Icon name="warn" /><span>{error}</span></> : null}</p>
       <div className="p2-dialog-body">
         <form
           id={formId}
