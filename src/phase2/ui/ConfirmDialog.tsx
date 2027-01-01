@@ -3,27 +3,40 @@ import { tp } from '@/i18n/phase2';
 import { FormDialog } from './FormDialog';
 import { Modal } from './Modal';
 
-interface Props {
+interface Common {
   readonly title: string;
   readonly children?: ReactNode;
-  readonly confirmLabel: string;
-  readonly danger?: boolean;
   /** Disables the confirm button (for example until the team name is typed). */
   readonly disabled?: boolean;
   /** Returns an error text to show inside the dialog, or null when it worked (the dialog is then closed by the caller). */
   readonly onConfirm: () => Promise<string | null>;
   readonly onClose: () => void;
   readonly testId: string;
+  readonly returnFocus?: () => HTMLElement | null;
+}
+
+/** A confirmation: Cancel has the focus, Cancel and Confirm at the bottom. */
+interface ConfirmMode extends Common {
+  readonly confirmLabel: string;
+  readonly danger?: boolean;
   /** Replaces "Cancel" where the question is "keep going or stop" (for example "Keep editing"). */
   readonly cancelLabel?: string;
-  readonly returnFocus?: () => HTMLElement | null;
-  /**
-   * Form mode (STORY-156, design-rules N9): the children are a form whose submit runs `onConfirm`; the frame has the x at the left, the title and Save at the
-   * right (`dialog.save`, `confirmLabel` is not used); no bottom row, and focus starts in the field marked `data-autofocus`. For a dialog whose point is to type
-   * (Rename team); every confirmation leaves it off and is unchanged.
-   */
-  readonly form?: boolean;
+  readonly form?: false;
 }
+
+/**
+ * Form mode (STORY-156, design-rules N9): the children are a form whose submit runs `onConfirm`; the frame has the x at the left, the title and Save at the
+ * right (`dialog.save`), no bottom row, and focus starts in the field marked `data-autofocus`. For a dialog whose point is to type (Rename team). The
+ * bottom-row props do not exist here, so a caller cannot pass a label or `danger` that would be ignored.
+ */
+interface FormMode extends Common {
+  readonly form: true;
+  readonly confirmLabel?: never;
+  readonly danger?: never;
+  readonly cancelLabel?: never;
+}
+
+type Props = ConfirmMode | FormMode;
 
 /** A named confirmation (DS 8.11): the object is in the title, Cancel has the focus, errors stay in the dialog with the next step. */
 export function ConfirmDialog({ title, children, confirmLabel, danger, disabled, onConfirm, onClose, testId, returnFocus, cancelLabel, form }: Props) {

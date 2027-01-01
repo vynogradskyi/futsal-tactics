@@ -218,7 +218,6 @@ function RenameDialog({ team, onClose, onRename }: { readonly team: Team; readon
       testId="rename-dialog"
       form
       title={tp('admin.rename.title', { name: team.name })}
-      confirmLabel={tp('dialog.save')}
       disabled={!v.ok}
       onClose={onClose}
       onConfirm={async () => {

@@ -42,6 +42,19 @@ async function openRename(page: Page): Promise<Locator> {
   return dialog;
 }
 
+/** WCAG contrast ratio of two `rgb(...)` strings. */
+function contrast(a: string, b: string): number {
+  const lum = (c: string): number => {
+    const [r, g, bl] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 const box = async (l: Locator) => (await l.boundingBox())!;
 const head = (d: Locator) => d.locator('.p2-dialog-head');
 const toEnd = (d: Locator) => d.locator('.p2-dialog-body').evaluate((el) => void (el.scrollTop = el.scrollHeight));
@@ -211,6 +224,12 @@ test('TC-STORY-156-07 AC7 AC18 the message strip sits directly under the header,
   expect(s.height).toBeGreaterThan(20);
   const body = await box(d.locator('.p2-dialog-body'));
   expect(body.height).toBeGreaterThanOrEqual(config.layout.dialogBodyMin);
+  // N9 (e): the strip's text on its tint is at least 4.5:1 (measured from the computed colours, not estimated).
+  const [fg, bg] = await strip.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.color, s.backgroundColor];
+  });
+  expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   await context.setOffline(false);
   await d.getByTestId('save-submit').click();
   await expect(page.getByTestId('save-done')).toBeVisible();
@@ -376,7 +395,7 @@ test('TC-STORY-156-13 AC15 AC16 only the three form dialogs get the frame: a con
     const s = getComputedStyle(el);
     return { bg: s.backgroundColor, border: s.borderBottomWidth, shadow: s.boxShadow, filter: s.backdropFilter };
   });
-  expect(css.bg).toBe('rgb(255, 255, 255)');
+  expect(css.bg).toBe('rgb(255, 255, 255)'); // var(--surface)
   expect(css.border).toBe('1px');
   expect(css.shadow).toBe('none');
   expect(css.filter === 'none' || css.filter === '').toBe(true);

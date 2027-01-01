@@ -3,6 +3,11 @@
   --ink-muted: #5b6168;
   --surface: #ffffff;
   --app-bg: #eef0f3;
+  /* Dialog chrome (STORY-156, N9): the hairline under a header, the hover tint of a quiet button, the warning ink and its tint. */
+  --line: #d9dde3;
+  --hover: #eef0f3;
+  --warn-ink: #8a4b00;
+  --warn-bg: #fff4e0;
   --accent: #1456c8;
   --focus: 0 0 0 2px #fff, 0 0 0 4px #1456c8;
   /* Safe areas (rounded corners, home indicator) and the on-screen keyboard height (STORY-117, 118). Tests can override these. */
