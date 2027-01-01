@@ -45,6 +45,14 @@ export const savedMarker = {
       /* the board simply warns again after a reload */
     }
   },
+  /** Ends only the ids (the person is gone: logout, a session that ended, a deleted account); the fingerprint of the recording stays, it names no person. */
+  clearRef(storage?: Storage3): void {
+    try {
+      (storage ?? window.sessionStorage).removeItem(REF_KEY);
+    } catch {
+      /* nothing to clear */
+    }
+  },
   clear(storage?: Storage3): void {
     try {
       const s = storage ?? window.sessionStorage;

@@ -1,3 +1,4 @@
+import { savedMarker } from '@/adapters/savedMarker';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ApiError, OnData, OnError, Result, Services, Session, Unsubscribe } from '@/core/ports';
 import { viewStore } from '@/adapters/viewStore';
@@ -54,7 +55,10 @@ export function SessionProvider({ services, children }: { readonly services: Ser
       services.auth.watchSession((session) => {
         if (session && deletePhase() === 'done') setDeletePhase(null); // somebody logged in: the confirmation of the deleted account is no longer his business
         if (session) setSessionMarker();
-        else if (!expiredNow.current) clearSessionMarker(); // an expired session keeps the marker: a reload restores the banner, not a guest
+        else if (!expiredNow.current) {
+          clearSessionMarker(); // an expired session keeps the marker: a reload restores the banner, not a guest
+          savedMarker.clearRef(); // the ids of the saved tactic are the last person's own: a guest tab holds none (BUG-006 AC 9)
+        }
         setState(session ? { status: 'in', session } : { status: 'out' });
       }),
     [services],
@@ -69,6 +73,7 @@ export function SessionProvider({ services, children }: { readonly services: Ser
         if (state.status === 'in') forgetKnownTeams(state.session.uid);
         await services.auth.signOut();
         clearSessionMarker();
+        savedMarker.clearRef();
         sessionPendingStore().clear();
         inviteVault.clear();
       },
@@ -84,6 +89,7 @@ export function SessionProvider({ services, children }: { readonly services: Ser
             forgetKnownTeams(uid);
           }
           clearSessionMarker();
+          savedMarker.clearRef();
           sessionPendingStore().clear();
           inviteVault.clear();
         }

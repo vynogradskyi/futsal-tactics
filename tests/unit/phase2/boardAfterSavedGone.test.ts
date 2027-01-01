@@ -41,6 +41,15 @@ describe('the saved marker carries the tactic and team ids', () => {
   });
 });
 
+describe('savedMarker.clearRef', () => {
+  it('ends the tactic and team ids and keeps the fingerprint', () => {
+    const st = memory();
+    savedMarker.write('fp', st, { tactic: 'tac_a', team: 'tm_a' });
+    savedMarker.clearRef(st);
+    expect([savedMarker.read(st), savedMarker.readRef(st)]).toEqual(['fp', null]);
+  });
+});
+
 describe('boardAfterSavedGone keeps the look', () => {
   it('Discard plus Reset: numbers, names, goalkeeper, colours and the court view stay; recording, layouts and stacking order go back to the start', () => {
     const custom = run(
