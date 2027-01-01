@@ -35,7 +35,13 @@ export function Modal({ titleId, onClose, children, testId, returnFocus, classNa
     // Controls inside a closed <details> cannot take focus (only its summary can), so they are not part of the Tab ring.
     const own = (): HTMLElement[] => (el ? [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => !n.closest('details:not([open])') || n.tagName === 'SUMMARY') : []);
     // The expiry banner (STORY-042) sits outside the page that is held inert and above the scrim: its controls are part of the Tab ring, so a dialog never hides them from the keyboard.
-    const items = (): HTMLElement[] => [...expiryControls(), ...own()];
+    // A radio group is ONE tab stop (the checked radio, or the first when none is checked): the ring wraps at the last tab stop, not at the last element.
+    const stop = (n: HTMLElement): boolean => {
+      if (!(n instanceof HTMLInputElement) || n.type !== 'radio' || n.name === '') return true;
+      const group = [...(n.form ?? el ?? document).querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((r) => r.name === n.name && !r.disabled);
+      return (group.find((r) => r.checked) ?? group[0]) === n;
+    };
+    const items = (): HTMLElement[] => [...expiryControls(), ...own()].filter(stop);
     (el?.querySelector<HTMLElement>('[data-autofocus]') ?? own()[0] ?? el)?.focus();
     const onKey = (e: KeyboardEvent): void => {
       if (!isTopLayer(me)) return;

@@ -262,6 +262,9 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
       titleId={ids.title} title={tp('save.title')} testId="save-dialog" cancelTestId="save-cancel" saveTestId="save-submit" errorTestId="save-error"
       error={error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error, { max: teamsConfig.maxTacticsPerAuthor, team: teamsConfig.maxTacticsPerTeam }) : null}
       busy={busy} onCancel={close} onSubmit={() => void submit()}
+      // The dialog first shows a "loading" box and then this frame (another component, so another Modal instance whose opener would be the page body): name the
+      // Save button of the board as the place focus returns to, as it did before the frame.
+      returnFocus={() => document.querySelector<HTMLElement>('[data-testid="save-button"]')}
     >
       <div className="p2-field">
         <label htmlFor={ids.name}>{tp('save.name')}</label>

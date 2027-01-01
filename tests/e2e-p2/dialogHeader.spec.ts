@@ -154,10 +154,13 @@ for (const size of [{ width: 1280, height: 500 }, { width: 667, height: 375 }]) 
     await record(page, 3);
     await page.getByTestId('save-button').click();
     const d = page.getByTestId('save-dialog');
-    await toEnd(d);
-    await headerInView(page, d);
     const preview = d.locator('.p2-preview');
-    await expect(preview).toBeInViewport({ ratio: 1 });
+    // The preview is drawn after the dialog opens: scroll again until it is laid out and in view (no sleeps).
+    await expect(async () => {
+      await toEnd(d);
+      await expect(preview).toBeInViewport({ ratio: 1 });
+    }).toPass();
+    await headerInView(page, d);
     expect((await box(preview)).y).toBeGreaterThanOrEqual((await box(head(d))).y + (await box(head(d))).height - 0.5);
     await d.getByTestId('save-submit').click();
     await expect(page.getByTestId('save-done')).toBeVisible();
