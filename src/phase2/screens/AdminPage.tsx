@@ -8,6 +8,7 @@ import { useOnline } from '@/features/shell/useOnline';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
 import { webRand } from '../requestKey';
+import { boardAfterSavedGone } from '../library/boardState';
 import { useServices, useWatch } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
@@ -196,7 +197,10 @@ function TeamCard({ team, session, online, onNote }: { readonly team: Team; read
           onClose={() => setDeleting(false)}
           onDelete={async (typed) => {
             const r = await teams.deleteTeam(team.id, typed);
-            if (r.ok) onNote(tp('admin.delete.done'));
+            if (r.ok) {
+              boardAfterSavedGone({ team: team.id });
+              onNote(tp('admin.delete.done'));
+            }
             // A 503: the delete runs in rounds and this call ran out of time; a repeat finishes it (docs/04 6.6). Say that, not a generic failure.
             return r.ok ? null : r.error instanceof TransportFailure && r.error.reason === 'unavailable' ? tp('admin.delete.stillDeleting') : tp(errorKey(r.error.code));
           }}

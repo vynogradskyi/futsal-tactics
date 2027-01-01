@@ -37,7 +37,7 @@ import { VisibilityPill } from '../ui/VisibilityPill';
 import { CommentsSection } from './Comments';
 import { authorName, fmtDate } from './format';
 import { lookupTactic } from './lookup';
-import { boardContent, type BoardContent } from './boardState';
+import { boardAfterSavedGone, boardContent, type BoardContent } from './boardState';
 import { usePrefs } from './prefs';
 
 type Found = { readonly tactic: Tactic; readonly team: Team };
@@ -251,7 +251,7 @@ function TacticView({ session, team, tactic, onChanged }: { readonly session: Se
       {dialog === 'edit' ? (
         <EditDialog team={team} tactic={tactic} pieces={pieces} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged(); }} />
       ) : null}
-      {dialog === 'delete' ? <DeleteDialog team={team} tactic={tactic} former={former} onClose={() => setDialog(null)} onDeleted={() => navigate(tactic.visibility === 'team' ? '/tactics/team' : '/tactics', { replace: true })} /> : null}
+      {dialog === 'delete' ? <DeleteDialog team={team} tactic={tactic} former={former} onClose={() => setDialog(null)} onDeleted={() => { boardAfterSavedGone({ tactic: tactic.id }); navigate(tactic.visibility === 'team' ? '/tactics/team' : '/tactics', { replace: true }); }} /> : null}
       {dialog === 'copy' ? (
         <ConfirmDialog
           title={tp('tactic.copy.title')} confirmLabel={tp('tactic.copy.yes')} danger testId="copy-confirm" onClose={() => setDialog(null)}

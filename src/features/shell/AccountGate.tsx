@@ -4,7 +4,7 @@ import { isAccountPath } from '@/core/nav';
 import type { SessionState } from '@/core/session';
 import { sessionPendingStore } from '@/adapters/pendingStore';
 import { hasSessionMarker } from '@/adapters/sessionMarker';
-import { savedMarker } from '@/adapters/savedMarker';
+import { savedMarker, type SavedRef } from '@/adapters/savedMarker';
 // Imported as a string and injected by the gate itself: a plain CSS import would put these rules into the stylesheet of the production
 // build (`off`) even though the gate is removed from it, and that build must stay free of every phase 2 byte it can.
 import accountCss from './account.css?inline';
@@ -41,8 +41,8 @@ export interface ShellProps {
   /** Counts the presses of Save on the board; the module opens login or the Save dialog for each new value. */
   readonly saveRequest: number;
   readonly getSession: () => SessionState;
-  /** The module saved the recording: the fingerprint is kept so the board stops warning about leaving with it. */
-  readonly onSaved: (fingerprint: string) => void;
+  /** The module saved the recording: the fingerprint is kept so the board stops warning about leaving with it; `ref` names the tactic it was saved as (BUG-006). */
+  readonly onSaved: (fingerprint: string, ref?: SavedRef) => void;
 }
 export interface AccountModule {
   readonly Shell: ComponentType<ShellProps>;
@@ -105,14 +105,19 @@ export function AccountGate({ renderBoard, load, labels }: Props) {
   const getSession = useCallback(() => sessionRef.current(), []);
   const [saveRequest, setSaveRequest] = useState(0);
   const [saved, setSavedState] = useState<string | null>(() => savedMarker.read());
-  const setSaved = useCallback((fingerprint: string) => {
-    savedMarker.write(fingerprint);
+  const setSaved = useCallback((fingerprint: string, ref?: SavedRef) => {
+    savedMarker.write(fingerprint, undefined, ref);
     setSavedState(fingerprint);
   }, []);
   const forget = useCallback(() => {
     savedMarker.clear();
     setSavedState(null);
   }, []);
+  // The marker lives in this tab's storage and is also cleared while the board is not on screen (a delete of the saved tactic, BUG-006): take it
+  // again before the board is drawn, so a cleared marker is never shown as "Saved" for a frame.
+  useLayoutEffect(() => {
+    if (showBoard) setSavedState(savedMarker.read());
+  }, [showBoard]);
   const started = useRef(false);
   useEffect(() => {
     const style = document.createElement('style');

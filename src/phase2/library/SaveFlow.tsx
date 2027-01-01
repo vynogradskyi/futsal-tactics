@@ -6,7 +6,7 @@ import { recFingerprint } from '@/core/recording';
 import { cleanLine, createRequestKey, isPlainText, toTacticContent } from '@/core/teams';
 import { teamsConfig } from '@/core/teams/config';
 import { sessionPendingStore } from '@/adapters/pendingStore';
-import { savedMarker } from '@/adapters/savedMarker';
+import { savedMarker, type SavedRef } from '@/adapters/savedMarker';
 import { useOnline } from '@/features/shell/useOnline';
 import { tp, type Phase2Key } from '@/i18n/phase2';
 import { useActiveTeam } from '../data';
@@ -22,7 +22,7 @@ import { Thumb } from './Thumb';
 interface Props {
   readonly saveRequest: number;
   readonly getSession: () => SessionState;
-  readonly onSaved: (fingerprint: string) => void;
+  readonly onSaved: (fingerprint: string, ref: SavedRef) => void;
 }
 
 /** What a pending Save should do now (pure, so every edge is tested). */
@@ -45,6 +45,7 @@ export function saveStep(i: { readonly status: 'loading' | 'out' | 'in'; readonl
 
 interface Done {
   readonly id: string;
+  readonly teamId: string;
   readonly teamName: string;
 }
 
@@ -137,7 +138,7 @@ export function SaveFlow({ saveRequest, getSession, onSaved }: Props) {
           onClose={() => setOpen(false)}
 
           onSaved={(d, fingerprint) => {
-            onSaved(fingerprint);
+            onSaved(fingerprint, { tactic: d.id, team: d.teamId });
             setOpen(false);
             setDone(d);
           }}
@@ -250,7 +251,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
       return void setError(r.error.code === 'quota' ? (visibility === 'private' ? 'save.err.quotaOwn' : 'save.err.quota') : (ERR[r.error.code] ?? 'save.err.generic'));
     }
     reqKey.clear();
-    onSaved({ id: r.value.id, teamName: team.name }, recFingerprint(board.rec!));
+    onSaved({ id: r.value.id, teamId: team.id, teamName: team.name }, recFingerprint(board.rec!));
   };
 
   return (

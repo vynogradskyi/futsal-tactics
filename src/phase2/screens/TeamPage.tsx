@@ -6,6 +6,7 @@ import { useOnline } from '@/features/shell/useOnline';
 import { appLocale } from '@/i18n';
 import { tp } from '@/i18n/phase2';
 import { errorKey, useMyTeams } from '../data';
+import { boardAfterSavedGone } from '../library/boardState';
 import { useServices, useWatch } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { InvitePanel } from '../ui/InvitePanel';
@@ -142,6 +143,7 @@ function TeamView({ session, team }: { readonly session: Session; readonly team:
           onConfirm={async () => {
             const r = await teams.leaveTeam(team.id);
             if (!r.ok) return r.error.code === 'invalid' ? tp('team.lastAdmin.refused') : tp(errorKey(r.error.code));
+            boardAfterSavedGone({ team: team.id });
             navigate('/teams', { replace: true });
             return null;
           }}
