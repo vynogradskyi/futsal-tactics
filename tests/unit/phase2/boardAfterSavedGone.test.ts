@@ -41,13 +41,37 @@ describe('the saved marker carries the tactic and team ids', () => {
   });
 });
 
+describe('boardAfterSavedGone keeps the look', () => {
+  it('Discard plus Reset: numbers, names, goalkeeper, colours and the court view stay; recording, layouts and stacking order go back to the start', () => {
+    const custom = run(
+      initialSession(),
+      { type: 'editLabel', id: 's1-2', number: '9', name: 'Synthetic Nine' },
+      { type: 'setColor', which: 'side1', hex: '#1166C4' },
+      { type: 'setView', view: 'half' },
+    );
+    const s = run(custom, { type: 'startRecording' }, { type: 'move', id: 's1-2', to: { x: 1500, y: 900 } }, { type: 'move', id: 's2-1', to: { x: 3000, y: 800 } }, { type: 'stop' });
+    const w = world(s, { tactic: 'tac_a', team: 'tm_a' });
+    expect(boardAfterSavedGone({ tactic: 'tac_a' }, w.store, w.session)).toBe('cleared');
+    const after = w.store.load();
+    expect(after).not.toBeNull();
+    expect(after!.rec).toBeNull();
+    expect(after!.mode).toBe('idle');
+    expect(after!.board.look).toEqual(s.board.look);
+    expect(after!.board.look).not.toEqual(initialSession().board.look);
+    expect(after!.board.view).toBe('half');
+    expect(after!.board.layouts.full).toEqual(initialSession().board.layouts.full);
+    expect(after!.board.layouts.half).not.toBeNull(); // the current (half) view is on its default slots
+    expect(after!.board.order).toEqual(initialSession().board.order);
+  });
+});
+
 describe('boardAfterSavedGone', () => {
   const ref = { tactic: 'tac_a', team: 'tm_a' };
 
   it('the board holds exactly the saved recording and its tactic is deleted: the stored board is cleared and the marker ends', () => {
     const w = world(recorded(), ref);
     expect(boardAfterSavedGone({ tactic: 'tac_a' }, w.store, w.session)).toBe('cleared');
-    expect(w.store.load()).toBeNull(); // nothing stored: the board opens as a fresh start
+    expect(w.store.load()).toMatchObject({ rec: null, mode: 'idle' }); // a board with no recording, at its starting layout
     expect([savedMarker.read(w.session), savedMarker.readRef(w.session)]).toEqual([null, null]);
   });
 
@@ -88,6 +112,6 @@ describe('boardAfterSavedGone', () => {
     const w = world(recorded(), ref);
     expect(boardAfterSavedGone({ team: 'tm_other' }, w.store, w.session)).toBe('none');
     expect(boardAfterSavedGone({ team: 'tm_a' }, w.store, w.session)).toBe('cleared');
-    expect(w.store.load()).toBeNull();
+    expect(w.store.load()).toMatchObject({ rec: null });
   });
 });

@@ -1,6 +1,7 @@
 import { localBoardStore, type BoardStore } from '@/adapters/boardStore';
 import { savedMarker } from '@/adapters/savedMarker';
 import { recFingerprint } from '@/core/recording';
+import { initialBoard, resetView } from '@/core/board';
 import { initialSession, stepsOf, type SessionState } from '@/core/session';
 import { serialize } from '@/core/persist';
 
@@ -50,7 +51,9 @@ export function boardAfterSavedGone(gone: SavedGone, store: BoardStore = localBo
   const cur = store.load();
   savedMarker.clear(storage);
   if (cur?.rec && fingerprint !== null && recFingerprint(cur.rec) === fingerprint) {
-    store.clear();
+    // Discard recording plus Reset: no recording, both views and the stacking order back at the start; the look (numbers, names, goalkeeper, colours) and the
+    // court view stay, as they do after those two buttons.
+    if (store.save(initialSession(resetView({ ...initialBoard(), view: cur.board.view, look: cur.board.look }))) !== 'ok') store.clear();
     return 'cleared';
   }
   return 'forgot';

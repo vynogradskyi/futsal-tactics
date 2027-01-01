@@ -45,10 +45,20 @@ async function expectClean(page: Page, pristine: string | null): Promise<void> {
   expect(await page.evaluate(() => sessionStorage.getItem('futsal.saved'))).toBeNull();
 }
 
-test('TC-BUG-006-01 AC1 AC2 a draft saved and deleted from My tactics: the board is clean when opened, and after a reload', async ({ page }) => {
+test('TC-BUG-006-01 AC1 AC2 a draft saved and deleted from My tactics: the board is clean when opened, and after a reload; the look (colour, number, name) stays', async ({ page }) => {
   await page.goto('/');
   await loginAs(page, 'coachA');
-  const pristine = await board(page);
+  // A look of the person's own: a colour for side 1, a number and a name for one piece. Discard plus Reset keep these, so the delete does too.
+  await menuGo(page, 'Settings');
+  await page.locator('[data-swatches="side1"] [data-hex="#2E9E4F"]').click();
+  await page.keyboard.press('Escape');
+  const piece = (await page.locator('[data-piece="s1-2"]').boundingBox())!;
+  await page.mouse.click(piece.x + piece.width / 2, piece.y + piece.height / 2);
+  await page.getByTestId('piece-number').fill('9');
+  await page.getByTestId('piece-name').fill('Synthetic Nine');
+  await page.getByTestId('piece-done').click();
+  const pristine = await board(page); // the board at its starting layout with this look
+  expect(JSON.parse(pristine!)).toMatchObject({ board: { look: { colors: { side1: '#2E9E4F' } } } });
   await record(page);
   await expect(page.getByTestId('step-count')).toHaveText('3 steps');
   const id = await save(page);
@@ -61,6 +71,7 @@ test('TC-BUG-006-01 AC1 AC2 a draft saved and deleted from My tactics: the board
   expect(id).toBeTruthy();
   await menuGo(page, 'Tactic board');
   await expectClean(page, pristine);
+  expect(await page.locator('[data-piece="s1-2"] text').first().textContent()).toBe('9');
   await page.reload();
   await expectClean(page, pristine);
 });
