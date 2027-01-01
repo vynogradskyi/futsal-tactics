@@ -9,10 +9,20 @@ import type { Layout, Point, ViewKind } from './types';
  *
  * Piece ids per side: `gk` is the goalkeeper (number 1); `-1` to `-4` are the field players 2 to 5 of the DS table.
  */
-export type PresetId = 'corner' | 'out' | 'startAttack' | 'startDefence' | 'attack5' | 'defence5';
+export type BuiltinPresetId = 'corner' | 'out' | 'startAttack' | 'startDefence' | 'attack5' | 'defence5';
+
+/**
+ * What the panel, the apply operation and the Undo offer carry (STORY-149 AC 9): the id of a built-in position or, later (STORY-113), of a team position.
+ * Only `builtin` is resolved here; a `team` reference resolves to nothing until the account code supplies team positions.
+ */
+export type PresetId =
+  | { readonly kind: 'builtin'; readonly id: BuiltinPresetId }
+  | { readonly kind: 'team'; readonly id: string };
+
+export const builtinId = (id: BuiltinPresetId): PresetId => ({ kind: 'builtin', id });
 
 export interface Preset {
-  readonly id: PresetId;
+  readonly id: BuiltinPresetId;
   /** The one court the preset exists on (decision 21, OQ-P2). */
   readonly view: ViewKind;
   /** Corner and Out have a Left/Right option (STORY-112). */
@@ -87,12 +97,17 @@ export const PRESETS: readonly Preset[] = [
   },
 ];
 
-const byId = new Map<PresetId, Preset>(PRESETS.map((p) => [p.id, p]));
+const byId = new Map<BuiltinPresetId, Preset>(PRESETS.map((p) => [p.id, p]));
 
-export function presetById(id: PresetId): Preset {
+export function presetById(id: BuiltinPresetId): Preset {
   const p = byId.get(id);
   if (!p) throw new Error(`Unknown preset ${id}`);
   return p;
+}
+
+/** The preset a reference names, or undefined (a team position has no source yet, STORY-113). */
+export function presetOf(ref: PresetId): Preset | undefined {
+  return ref.kind === 'builtin' ? byId.get(ref.id) : undefined;
 }
 
 /** Mirror across the long axis of the court: canonical y becomes height - y. An involution; x never changes. */

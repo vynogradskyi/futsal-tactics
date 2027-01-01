@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { currentLayout } from '@/core/board';
 import { DEFAULT_LAYOUTS, PIECES } from '@/core/pieces';
-import { presetById, presetLayout } from '@/core/presets';
+import { builtinId, presetById, presetLayout } from '@/core/presets';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, type Intent, type SessionState } from '@/core/session';
 
 const run = (s: SessionState, ...i: Intent[]) => i.reduce(reduce, s);
-const apply = (id: Parameters<typeof presetById>[0], mirrored = false): Intent => ({ type: 'applyPreset', id, mirrored });
+const apply = (id: Parameters<typeof presetById>[0], mirrored = false): Intent => ({ type: 'applyPreset', id: builtinId(id), mirrored });
 const mv = (x: number, y: number): Intent => ({ type: 'move', id: 's1-1', to: { x, y } });
 
 describe('applying a preset (STORY-109, 111)', () => {
@@ -47,7 +47,7 @@ describe('applying a preset (STORY-109, 111)', () => {
   it('AC-S109-4 offers one Undo that returns the previous positions exactly', () => {
     const before = run(initialSession(), mv(1000, 900));
     const s = run(before, apply('startAttack'));
-    expect(s.offer?.kind === 'preset' && s.offer.preset).toBe('startAttack');
+    expect(s.offer?.kind === 'preset' && s.offer.preset).toEqual({ kind: 'builtin', id: 'startAttack' });
     expect(run(s, { type: 'undoOffer' }).board).toEqual(before.board);
   });
 

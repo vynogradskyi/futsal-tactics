@@ -80,7 +80,7 @@ export function StepPanel({ steps, pieces, active, editable, onSelect, onText, o
   }, [sheetOpen, onSheet]);
   return (
     <section ref={ref} className="steps" aria-labelledby="steps-title" data-sheet={sheetOpen ? 'expanded' : 'peek'} data-testid="step-panel">
-      <h2 id="steps-title">{t('steps.title')}</h2>
+      <h2 id="steps-title" tabIndex={-1}>{t('steps.title')}</h2>
       <button type="button" className="btn sheet-handle" aria-expanded={sheetOpen} aria-controls="step-body" onClick={() => onSheet(!sheetOpen)} data-testid="sheet-handle">
         <span className="grip" aria-hidden="true" />
         {sheetOpen ? t('steps.collapse') : t('steps.expand')}

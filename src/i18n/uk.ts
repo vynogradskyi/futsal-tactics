@@ -225,7 +225,6 @@ export const uk: Readonly<Record<MessageKey, string>> = {
   "presets.court.half": "Половина майданчика",
   "presets.court.full": "Весь майданчик",
   "presets.reason.afterStep": "Шаблони розстановки можна застосовувати лише до першого кроку",
-  "presets.reason.panel": "Шаблони доступні лише до першого кроку",
   "presets.reason.otherCourt": "Зупини запис, щоб застосувати",
   "presets.applied": "Шаблон застосовано.",
   "presets.undo": "Відмінити",

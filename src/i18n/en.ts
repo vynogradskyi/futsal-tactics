@@ -218,7 +218,6 @@ export const en = {
   'presets.court.half': 'Half court',
   'presets.court.full': 'Full court',
   'presets.reason.afterStep': 'Presets can only be used before the first step',
-  'presets.reason.panel': 'Presets are only available before the first step',
   'presets.reason.otherCourt': 'Stop recording to use',
   'presets.applied': 'Preset applied.',
   'presets.undo': 'Undo',

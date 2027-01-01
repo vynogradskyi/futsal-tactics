@@ -1,38 +1,48 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { PRESETS, type PresetId } from '@/core/presets';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { builtinId, PRESETS, type PresetId } from '@/core/presets';
 import type { PresetBlock } from '@/core/session';
 import type { LookColors } from '@/core/palette';
 import type { ThemeKey } from '@/core/types';
 import { t, type MessageKey } from '@/i18n';
+import { setTeamPositionsSlot } from '../shell/menuBridge';
 import { PresetThumb } from './PresetThumb';
 
 interface Props {
-  /** `rail`: persistent, not modal (1024 px and wider). `overlay`: side drawer or bottom sheet, a modal dialog. */
-  readonly variant: 'rail' | 'overlay';
+  /** `panel`: persistent, not modal, in the right slot (1024 px and wider). `overlay`: right drawer or bottom sheet, a modal dialog. */
+  readonly variant: 'panel' | 'overlay';
   readonly theme: ThemeKey;
   /** Thumbnails use the board's colours, so a colour change shows at once (AC-S014-6). */
   readonly colors: LookColors;
   readonly mirrored: boolean;
   readonly onMirror: (mirrored: boolean) => void;
-  /** Every card is disabled with the panel line (a step exists). */
-  readonly locked: boolean;
   /** Per card: why it cannot be applied now, or null. */
   readonly blockOf: (id: PresetId) => PresetBlock | null;
   readonly onApply: (id: PresetId) => void;
-  /** Close the dialog or collapse the rail. */
+  /** Close the dialog or collapse the panel. */
   readonly onClose: () => void;
+  /** The persistent panel is replaced (the first step brings the step list into its place) while focus is inside it: the owner moves focus on (STORY-149 AC 4). */
+  readonly onReplacedWithFocus?: () => void;
 }
 
-const REASON_ID = 'presets-locked-reason';
-
-/** The Positions side menu (STORY-109, DS 8.17 and R36). */
-export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, locked, blockOf, onApply, onClose }: Props) {
+/** The Positions panel (STORY-109, DS 8.17, R36; STORY-149, design-rules N7): the right slot, a right drawer or a bottom sheet. */
+export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, blockOf, onApply, onClose, onReplacedWithFocus }: Props) {
   const ref = useRef<HTMLElement>(null);
   const overlay = variant === 'overlay';
 
   // A dialog moves focus to Close when it opens; the owner gives focus back to the Positions button once the page is no longer inert.
   useEffect(() => {
     if (overlay) ref.current?.querySelector<HTMLElement>('[data-close]')?.focus();
+  }, [overlay]);
+
+  // The step list takes this place at the first step: when focus was inside, it must not fall to the page (the layout cleanup still sees the node).
+  const replaced = useRef(onReplacedWithFocus);
+  replaced.current = onReplacedWithFocus;
+  useLayoutEffect(() => {
+    if (overlay) return undefined;
+    const el = ref.current;
+    return () => {
+      if (el && el.contains(document.activeElement)) replaced.current?.();
+    };
   }, [overlay]);
 
   useEffect(() => {
@@ -45,6 +55,12 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
   }, [overlay, onClose]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // The persistent panel is not modal: Escape with focus inside closes it (the owner returns focus to the Positions button).
+    if (!overlay && e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
     if (!overlay || e.key !== 'Tab') return;
     const f = Array.from(ref.current?.querySelectorAll<HTMLElement>('button')  ?? []).filter((n) => n.tabIndex >= 0);
     const first = f[0];
@@ -71,13 +87,13 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
   const body = (
     <>
       <div className="positions-head">
-        <h2 id="positions-title">{t('presets.title')}</h2>
+        <h2 id="positions-title" tabIndex={overlay ? undefined : -1}>{t('presets.title')}</h2>
         <button type="button" className="icon-btn" data-close aria-label={t(overlay ? 'presets.close' : 'presets.collapse')} onClick={onClose} data-testid="positions-close">
-          <span aria-hidden="true">{overlay ? '×' : '‹'}</span>
+          <span aria-hidden="true">{overlay ? '×' : '›'}</span>
         </button>
       </div>
+      <div className="positions-scroll">
       <p className="note positions-intro">{t('presets.intro')}</p>
-      {locked ? <p className="warn positions-locked" id={REASON_ID} data-testid="positions-locked">{t('presets.reason.panel')}</p> : null}
       <div className="mirror-row">
         <span id="mirror-label">{t('presets.mirror.label')}</span>
         <div role="radiogroup" aria-labelledby="mirror-label" className="mirror-group">
@@ -96,7 +112,8 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
       </div>
       <ul className="preset-grid" data-testid="preset-list">
         {PRESETS.map((p) => {
-          const block = locked ? 'afterStep' : blockOf(p.id);
+          const ref = builtinId(p.id);
+          const block = blockOf(ref);
           const key = (suffix: 'name' | 'idea') => `presets.${p.id}.${suffix}` as MessageKey;
           const reasonId = `preset-reason-${p.id}`;
           return (
@@ -104,9 +121,9 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
               <button
                 type="button" className="preset-card" aria-disabled={block !== null}
                 aria-label={t('presets.card', { name: t(key('name')), court: t(p.view === 'half' ? 'presets.court.half' : 'presets.court.full'), idea: t(key('idea')) })}
-                aria-describedby={block === 'otherCourt' ? reasonId : block === 'afterStep' ? REASON_ID : undefined}
+                aria-describedby={block === 'otherCourt' ? reasonId : undefined}
                 data-testid={`preset-${p.id}`} data-court={p.view}
-                onClick={() => onApply(p.id)}
+                onClick={() => onApply(ref)}
               >
                 <PresetThumb preset={p} mirrored={mirrored} theme={theme} colors={colors} />
                 <span className="preset-name">{t(key('name'))}</span>
@@ -118,6 +135,9 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
           );
         })}
       </ul>
+      {/* The team's positions (STORY-113) are drawn into this element by the account code through the bridge; empty it has no size, heading or border. */}
+      <div className="team-slot" data-slot="team-positions" ref={setTeamPositionsSlot} />
+      </div>
     </>
   );
 
@@ -129,7 +149,7 @@ export function PositionsPanel({ variant, theme, colors, mirrored, onMirror, loc
       </section>
     </>
   ) : (
-    <aside ref={ref} className="positions positions-rail" id="positions-panel" aria-labelledby="positions-title" data-testid="positions-panel">
+    <aside ref={ref} className="positions positions-aside" id="positions-panel" aria-labelledby="positions-title" onKeyDown={onKeyDown} data-testid="positions-panel">
       {body}
     </aside>
   );

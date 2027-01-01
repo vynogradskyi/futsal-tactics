@@ -684,6 +684,7 @@ for (const lang of ['ru', 'uk'] as const) {
       const panel = page.getByTestId('positions-panel');
       if (!(await panel.isVisible())) await page.getByTestId('positions').click(); // on a wide screen the panel is docked
       await expect(panel).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // the drawer slides in for 150 ms (STORY-149): measure it in place
       await check('positions');
       if (width < 1024) await page.keyboard.press('Escape');
       await page.getByTestId('record').click();

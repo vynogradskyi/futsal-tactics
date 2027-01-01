@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { currentLayout } from '@/core/board';
 import { parseStored, serialize } from '@/core/persist';
 import { boundsOf, DEFAULT_LAYOUTS, PIECE_IDS } from '@/core/pieces';
-import { PRESETS } from '@/core/presets';
+import { builtinId, PRESETS } from '@/core/presets';
 import { initialSession, reduce, stepsOf, type Intent, type SessionState } from '@/core/session';
 import type { Layout, PieceId, Point } from '@/core/types';
 
@@ -106,7 +106,7 @@ describe('per-view state and the first entry into Half (STORY-007)', () => {
   it('AC-S007-7 the first-entry Undo is a different offer from the recording Undo and from the preset Undo', () => {
     const entered = run(initialSession(), toHalf);
     expect(entered.offer?.kind).toBe('view');
-    expect(run(initialSession(), { type: 'applyPreset', id: 'startAttack', mirrored: false }).offer?.kind).toBe('preset');
+    expect(run(initialSession(), { type: 'applyPreset', id: builtinId('startAttack'), mirrored: false }).offer?.kind).toBe('preset');
     // The first-entry offer is gone as soon as anything else happens, so the two Undos never act on each other.
     expect(run(entered, mv('s1-1', 3000, 900)).offer).toBeNull();
     expect(run(entered, { type: 'startRecording' }).offer).toBeNull();
@@ -160,7 +160,7 @@ describe('Reset per view (STORY-008)', () => {
 
   it('AC-S109-5 Reset after any preset returns the default formation of the view, not the preset', () => {
     for (const p of PRESETS) {
-      const s = run(initialSession(), { type: 'applyPreset', id: p.id, mirrored: false }, { type: 'reset' });
+      const s = run(initialSession(), { type: 'applyPreset', id: builtinId(p.id), mirrored: false }, { type: 'reset' });
       expect(s.board.view).toBe(p.view);
       expect(currentLayout(s.board)).toEqual(DEFAULT_LAYOUTS[p.view]);
     }

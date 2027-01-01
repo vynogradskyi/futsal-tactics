@@ -23,7 +23,7 @@ for (const type of kinds) {
     await expect(page.getByTestId('piece-popover')).toBeVisible(); // a tap
     await page.keyboard.press('Escape');
     await page.getByTestId('record').click();
-    const before = await settled(page, 's1-2'); // starting a recording closes the Positions rail and re-lays out the board
+    const before = await settled(page, 's1-2'); // starting a recording re-lays out the board (the step list takes the right slot, STORY-149)
     await pointerDrag(page, 's1-2', start + 1, 0, { type, pointerId: 42 });
     await expect(page.getByTestId('toast')).toContainText('Move too short');
     await expect(page.getByTestId('piece-popover')).toHaveCount(0);

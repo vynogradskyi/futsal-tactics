@@ -45,6 +45,9 @@ test('AC-S102-1 loading: the page shows a text placeholder until the app has sta
 
 test('AC-S102-1 empty: a recording without steps says so and what to do next', async ({ page }) => {
   await page.goto('/');
+  // STORY-149: the open Positions panel keeps the right slot while a recording has no step (the first step brings the step list in), so the note shows when the panel is closed (the documented exception).
+  await page.getByTestId('positions').click();
+  await expect(page.getByTestId('positions-panel')).toHaveCount(0);
   await page.getByTestId('record').click();
   await expect(page.getByTestId('steps-empty')).toHaveText('No steps yet. Move a piece to record the first step.');
   await dragBy(page, 's1-1', 60, 20);

@@ -120,3 +120,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2026-12-31 feat: one shell-level Settings panel, groups per page, one settings store (STORY-151, on review)
 2026-12-31 feat: context line, view control in the menu, Back to Admin view in the menu (STORY-152, on review)
 2026-12-31 feat: Settings short sheet, peek, clear scrim (STORY-153, AC 1 met)
+2027-01-01 feat: Positions panel in the one right slot with the step list (STORY-149, on review)

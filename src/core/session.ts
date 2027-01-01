@@ -2,7 +2,7 @@ import { chooseColor, editLabel, setGoalkeeper, type ColorChoice } from './look'
 import { commitMove, currentLayout, enterView, initialBoard, resetView, type BoardState } from './board';
 import { config } from './config';
 import { clampToView } from './pieces';
-import { presetById, presetLayout, type Preset, type PresetId } from './presets';
+import { presetLayout, presetOf, type Preset, type PresetId } from './presets';
 import {
   apply, canUndo, foldSteps, newRecording, positionsAfter, undo, type Op, type Recording, type Refusal, type Step,
 } from './recording';
@@ -145,7 +145,8 @@ export function presetsLocked(s: SessionState): boolean {
 }
 
 function applyPreset(s: SessionState, id: PresetId, mirrored: boolean): SessionState {
-  const p = presetById(id);
+  const p = presetOf(id);
+  if (!p) return s; // an unknown or not yet available reference changes nothing
   const block = presetBlock(s, p);
   if (block) return { ...s, notice: { kind: block === 'afterStep' ? 'presetAfterStep' : 'presetOtherCourt' } };
   const layout = presetLayout(p, mirrored);

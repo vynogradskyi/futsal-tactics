@@ -1,3 +1,4 @@
+import { builtinId } from '@/core/presets';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { contrast, deltaE2000 } from '@/core/color';
@@ -71,7 +72,7 @@ describe('choosing side and goalkeeper colours (STORY-014)', () => {
     const s = run(initialSession(), { type: 'setColor', which: 'side2', hex: hex('cyan') });
     const colors = s.board.look.colors;
     expect(run(s, { type: 'reset' }).board.look.colors).toBe(colors);
-    expect(run(s, { type: 'applyPreset', id: 'corner', mirrored: false }).board.look.colors).toBe(colors);
+    expect(run(s, { type: 'applyPreset', id: builtinId('corner'), mirrored: false }).board.look.colors).toBe(colors);
     expect(run(s, { type: 'setView', view: 'half' }).board.look.colors).toBe(colors);
   });
 

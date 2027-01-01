@@ -98,12 +98,12 @@ describe('the collapse choice (one boolean, per device)', () => {
   });
 });
 
-describe('the menu numbers are config values (design-rules N1, N4)', () => {
-  it('match the owner decisions and the rail rule', () => {
+describe('the menu numbers are config values (design-rules N1, N7)', () => {
+  it('match the owner decisions and the right-slot rule', () => {
     const l = config.layout;
     expect([l.menuMinWidth, l.menuOpenMinWidth, l.menuWidth, l.menuStripWidth]).toEqual([1024, 1440, 232, 56]);
-    expect(l.menuMinWidth).toBe(l.railMinWidth); // the width the Positions rail already uses
-    expect(l.railWidth - l.menuStripWidth).toBe(244); // the rail beside the strip below railOpenMinWidth
+    expect(l.menuMinWidth).toBe(l.railMinWidth); // the width from which the Positions panel is persistent
+    expect(l.sideSlotWidth).toBe(300); // STORY-149: the one right slot (Positions panel or step list); the 244 px rail beside the strip is gone
     expect(l.menuOpenMinWidth).toBeGreaterThan(l.railOpenMinWidth);
   });
 });

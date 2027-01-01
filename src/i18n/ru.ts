@@ -224,7 +224,6 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   'presets.court.half': 'Половина площадки',
   'presets.court.full': 'Вся площадка',
   'presets.reason.afterStep': 'Шаблоны расстановки можно применять только до первого шага',
-  'presets.reason.panel': 'Шаблоны доступны только до первого шага',
   'presets.reason.otherCourt': 'Останови запись, чтобы применить',
   'presets.applied': 'Шаблон применён.',
   'presets.undo': 'Отменить',

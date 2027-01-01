@@ -97,7 +97,7 @@ test('AC-S014-4 low contrast with the viewed board is advisory text that names t
 
 test('AC-S014-6 colours apply without reload, reach the Positions thumbnails, survive Reset and a reload', async ({ page }) => {
   await swatchFlow(page);
-  await expect(page.locator('.preset-thumb circle[fill="#2E9E4F"]').first()).toBeAttached(); // the rail is open at 1280 px
+  await expect(page.locator('.preset-thumb circle[fill="#2E9E4F"]').first()).toBeAttached(); // the panel is open at 1280 px
   await page.getByTestId('reset').click();
   expect(await discFill(page, 's1-1')).toBe(GREEN);
   await page.reload();

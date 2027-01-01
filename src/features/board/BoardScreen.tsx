@@ -3,7 +3,7 @@ import { config } from '@/core/config';
 import type { Access } from '@/core/nav';
 import { clampToView } from '@/core/pieces';
 import { displayedLayout, initialSession, presetBlock, presetsLocked, reduce, stepsOf, viewSwitchable } from '@/core/session';
-import { presetById, type PresetId } from '@/core/presets';
+import { presetOf, type PresetId } from '@/core/presets';
 import { positionsAfter, recFingerprint } from '@/core/recording';
 import { positionsAt } from '@/core/timeline';
 import type { PieceId, Spot } from '@/core/types';
@@ -73,11 +73,11 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   const sw = useServiceWorker();
   useKeyboardInset();
 
-  // Positions menu (DS 8.17, R36): a persistent rail from 1024 px, a modal drawer or sheet below. Left/Right is kept for the session only.
+  // Positions (DS 8.17, R36, design-rules N7): a persistent panel in the right slot from 1024 px, a modal right drawer or bottom sheet below. Left/Right is kept for the session only.
   const menu = useBoardMenu();
   const wide = useMediaQuery(`(min-width: ${config.layout.railMinWidth}px)`);
   const openByDefault = useMediaQuery(`(min-width: ${config.layout.railOpenMinWidth}px)`);
-  const [railUser, setRailUser] = useState<boolean | null>(() => (session.mode === 'recording' ? false : null));
+  const [panelUser, setPanelUser] = useState<boolean | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [mirrored, setMirrored] = useState(false);
   const positionsRef = useRef<HTMLButtonElement>(null);
@@ -249,7 +249,8 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   // The background is inert while a dialog is open (focus and screen readers stay in the dialog).
   const locked = presetsLocked(session);
   const hidden = session.mode === 'review' || session.mode === 'playing'; // the menu is hidden in review and playback
-  const showRail = wide && !hidden && (railUser ?? openByDefault);
+  // The panel needs presets to be allowed: no recording, or a recording with no step yet. The first step hands its place to the step list (the one right slot, N7).
+  const showPanel = wide && !locked && (panelUser ?? openByDefault);
   const showOverlay = !wide && !hidden && overlayOpen;
   const modalOpen = settingsOpen || confirm !== null || gifJob !== null || showOverlay;
   useEffect(() => {
@@ -264,25 +265,19 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     wasOverlay.current = showOverlay;
   }, [showOverlay]);
 
-  // Recording start collapses the rail to make room for the step list; leaving the recording restores it (AC-S109-8).
-  const prevMode = useRef(session.mode);
-  const railBefore = useRef<boolean | null>(null);
+  // Focus follows the swap of the panel for the step list only when it was inside the panel (N7 a); a keyboard open of the panel puts focus on its heading.
+  const headingFocus = useRef<'steps' | 'positions' | null>(null);
   useEffect(() => {
-    const prev = prevMode.current;
-    prevMode.current = session.mode;
-    if (prev !== 'recording' && session.mode === 'recording') {
-      railBefore.current = railUser;
-      setRailUser(false);
-    } else if (prev !== 'idle' && session.mode === 'idle') {
-      setRailUser(railBefore.current);
-    }
-  }, [session.mode, railUser]);
+    if (headingFocus.current === 'steps' && !showPanel) document.getElementById('steps-title')?.focus();
+    else if (headingFocus.current === 'positions' && showPanel) document.getElementById('positions-title')?.focus();
+    headingFocus.current = null;
+  }, [showPanel, steps.length]);
 
-  // The side menu (account code) is told what it needs of the board, and may ask it to close the rail; nothing here reaches a server.
+  // The side menu (account code) is told what it needs of the board, and may ask it to close the Positions panel; nothing here reaches a server.
   useEffect(() => {
-    boardMenuActions.closeRail = () => setRailUser(false);
+    boardMenuActions.closePositions = () => setPanelUser(false);
     return () => {
-      delete boardMenuActions.closeRail;
+      delete boardMenuActions.closePositions;
     };
   }, []);
   const isRecording = session.mode === 'recording';
@@ -297,14 +292,16 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
   }, [lookColors, isRecording]);
   useEffect(() => () => boardSettings.set(null), []);
   useEffect(() => {
-    boardMenu.set({ recording: isRecording, railOpen: showRail });
-  }, [isRecording, showRail]);
-  useEffect(() => () => boardMenu.set({ recording: false, railOpen: false }), []);
+    boardMenu.set({ recording: isRecording, positionsOpen: showPanel });
+  }, [isRecording, showPanel]);
+  useEffect(() => () => boardMenu.set({ recording: false, positionsOpen: false }), []);
 
   const th = THEMES[theme];
-  // The rail is narrower while the menu's strip is beside it below the width where the rail opens by itself (design-rules N4): 300 - 56 = 244.
-  const railWidth = menu.on && wide && !openByDefault ? config.layout.railWidth - config.layout.menuStripWidth : config.layout.railWidth;
-  const style = { ...themeCssVars(th), '--area-pad': `${areaPad}px`, '--frame-pad': `${framePad}px`, '--rail-w': `${railWidth}px` } as CSSProperties;
+  const { sideSlotWidth, positionsDrawerWidth, positionsDrawerMaxVw } = config.layout;
+  const style = {
+    ...themeCssVars(th), '--area-pad': `${areaPad}px`, '--frame-pad': `${framePad}px`,
+    '--slot-w': `${sideSlotWidth}px`, '--drawer-w': `${positionsDrawerWidth}px`, '--drawer-vw': positionsDrawerMaxVw,
+  } as CSSProperties;
   const ready = size.width > inner && size.height > inner;
   const mode = session.mode;
   const recording = mode === 'recording';
@@ -330,27 +327,33 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
     </button>
   ) : null;
 
-  const onPositions = () => {
+  const onPositions = (byKeyboard: boolean) => {
     if (locked) dispatch({ type: 'presetsRefused' });
-    else if (wide) setRailUser(!(railUser ?? openByDefault));
-    else setOverlayOpen(true);
+    else if (wide) {
+      const open = !(panelUser ?? openByDefault);
+      if (open && byKeyboard) headingFocus.current = 'positions';
+      setPanelUser(open);
+    } else setOverlayOpen(true);
   };
   const onApplyPreset = (id: PresetId) => {
     dispatch({ type: 'applyPreset', id, mirrored });
-    if (!wide && presetBlock(session, presetById(id)) === null) setOverlayOpen(false); // the drawer or sheet closes on apply; a persistent rail stays
+    const p = presetOf(id);
+    if (!wide && p && presetBlock(session, p) === null) setOverlayOpen(false); // the drawer or sheet closes on apply; the persistent panel stays
   };
   const closePositions = () => {
     if (wide) {
-      setRailUser(false);
+      setPanelUser(false);
       positionsRef.current?.focus();
     } else setOverlayOpen(false);
   };
   const undoOffer = useCallback(() => dispatch({ type: 'undoOffer' }), []);
   const dismissOffer = useCallback(() => dispatch({ type: 'dismissOffer' }), []);
-  const positionsPanel = (variant: 'rail' | 'overlay') => (
+  const positionsPanel = (variant: 'panel' | 'overlay') => (
     <PositionsPanel
-      variant={variant} theme={theme} colors={session.board.look.colors} mirrored={mirrored} onMirror={setMirrored} locked={locked}
-      blockOf={(id) => presetBlock(session, presetById(id))} onApply={onApplyPreset} onClose={closePositions}
+      variant={variant} theme={theme} colors={session.board.look.colors} mirrored={mirrored} onMirror={setMirrored}
+      blockOf={(id) => { const p = presetOf(id); return p ? presetBlock(session, p) : null; }} onApply={onApplyPreset} onClose={closePositions}
+      // only the swap at the first step moves focus on (not a resize or a review that unmounts the panel)
+      onReplacedWithFocus={() => { if (latest.current.mode === 'recording' && stepsOf(latest.current).length > 0) headingFocus.current = 'steps'; }}
     />
   );
 
@@ -426,10 +429,10 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
             {t('reset.button')}
           </button>
           <button
-            type="button" className="btn" ref={positionsRef} aria-disabled={locked}
-            aria-expanded={wide ? showRail : showOverlay} aria-controls={showRail || showOverlay ? 'positions-panel' : undefined}
+            type="button" className="btn positions-btn" ref={positionsRef} aria-disabled={locked}
+            aria-expanded={wide ? showPanel : showOverlay} aria-controls={showPanel || showOverlay ? 'positions-panel' : undefined}
             aria-haspopup={wide ? undefined : 'dialog'} title={locked ? t('presets.reason.afterStep') : undefined}
-            onClick={onPositions} data-testid="positions"
+            onClick={(e) => onPositions(e.detail === 0)} data-testid="positions"
           >
             {t('presets.button')}
           </button>
@@ -481,7 +484,6 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
 
       <div className="workspace">
         {menu.on ? <div className="menu-slot" ref={setPanelSlot} /> : null}
-        {showRail ? positionsPanel('rail') : null}
         <div className="main-col">
           {hasRec && gifReason && steps.length > 0 ? <p className="warn" id="gif-reason" role="status" data-testid="gif-reason">{gifReason}</p> : null}
           {nearLimit && recording ? <p className="warn" role="status">{t('rec.warnNearLimit', { count: steps.length, max: config.recording.maxSteps })}</p> : null}
@@ -507,7 +509,9 @@ export function BoardScreen({ renderAccount, save }: { readonly renderAccount?: 
           {playing ? <PlaybackBar playback={playback} steps={steps} pieces={session.board.look.pieces} onClose={() => dispatch({ type: 'closePlayback' })} extra={gifButton} /> : null}
         </div>
 
-        {hasRec ? (
+        {/* ONE right slot of one width: the Positions panel while presets are allowed and open, else the step list of a recording (design-rules N7). */}
+        {showPanel ? positionsPanel('panel') : null}
+        {hasRec && !showPanel ? (
           <StepPanel
             steps={steps} pieces={session.board.look.pieces} active={session.activeStep} editable={recording || mode === 'review'}
             onSelect={(index) => dispatch({ type: 'selectStep', index })}

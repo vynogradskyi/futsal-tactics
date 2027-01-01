@@ -27,6 +27,7 @@ test('AC-S115-2 the Positions menu open on a phone survives a rotation to landsc
   await page.setViewportSize({ width: 844, height: 390 });
   const dlg = page.getByRole('dialog', { name: 'Positions' });
   await expect(dlg).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // the right drawer slides in for 150 ms (STORY-149): measure it in place
   const b = (await dlg.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(844);

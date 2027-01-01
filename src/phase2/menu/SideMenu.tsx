@@ -207,8 +207,8 @@ function MenuBody({ session, groups, view, bottom, strip, layout, onNavigate }: 
     if (layout.recordingForced) return;
     if (layout.expanded) menuStore.write(false);
     else {
-      // The strip beside an open rail below `railOpenMinWidth`: the last action wins, so the rail gives way (design-rules N4).
-      if (layout.railForced) boardMenuActions.closeRail?.();
+      // The strip beside an open Positions panel below `railOpenMinWidth`: the last action wins, so the panel gives way (design-rules N7).
+      if (layout.positionsForced) boardMenuActions.closePositions?.();
       menuStore.write(true);
     }
   };

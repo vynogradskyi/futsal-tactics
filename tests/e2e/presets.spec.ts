@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
-import { PRESETS, presetById, presetLayout, type PresetId } from '@/core/presets';
+import { config } from '@/core/config';
+import { PRESETS, presetById, presetLayout, type BuiltinPresetId } from '@/core/presets';
 import type { PieceId } from '@/core/types';
 import { boardFraction, dragBy, expect, test } from './fixtures';
+import { animationsDone } from './positionsHelpers';
 
-const NAMES: Record<PresetId, string> = {
+const NAMES: Record<BuiltinPresetId, string> = {
   corner: 'Corner', out: 'Out', startAttack: 'Start attack', startDefence: 'Start defence', attack5: 'Attack 5 with GK', defence5: 'Defence against 5',
 };
 
@@ -13,7 +15,7 @@ function expected(view: 'full' | 'half', x: number, y: number, portrait = false)
   return portrait ? { fx: (y + 200) / 2400, fy: (4200 - x) / 4400 } : { fx: (x + 200) / 4400, fy: (y + 200) / 2400 };
 }
 
-async function expectPreset(page: Page, id: PresetId, mirrored = false, except: readonly PieceId[] = []): Promise<void> {
+async function expectPreset(page: Page, id: BuiltinPresetId, mirrored = false, except: readonly PieceId[] = []): Promise<void> {
   const p = presetById(id);
   const l = presetLayout(p, mirrored);
   const view = await page.getByTestId('board').getAttribute('data-view');
@@ -31,35 +33,35 @@ async function expectPreset(page: Page, id: PresetId, mirrored = false, except: 
   }
 }
 
-const card = (page: Page, id: PresetId) => page.getByTestId(`preset-${id}`);
+const card = (page: Page, id: BuiltinPresetId) => page.getByTestId(`preset-${id}`);
 
-test.describe('desktop 1280x720: persistent left rail', () => {
+test.describe('desktop 1280x720: persistent right panel', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('board')).toBeVisible();
   });
 
-  test('AC-S109-1/7 the rail is open by default, lists the six presets with their court pills and sits left of the board', async ({ page }) => {
-    const rail = page.getByTestId('positions-panel');
-    await expect(rail).toBeVisible();
+  test('AC-S109-1/7 the panel is open by default, lists the six presets with their court pills and sits right of the board (STORY-149: was left)', async ({ page }) => {
+    const panelEl = page.getByTestId('positions-panel');
+    await expect(panelEl).toBeVisible();
     await expect(page.getByTestId('positions')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('preset-list').getByRole('button')).toHaveCount(6);
     for (const p of PRESETS) {
       await expect(card(page, p.id)).toContainText(NAMES[p.id]);
       await expect(card(page, p.id)).toContainText(p.view === 'half' ? 'Half court' : 'Full court');
     }
-    const r = await rail.boundingBox();
+    const r = await panelEl.boundingBox();
     const b = await page.getByTestId('board').boundingBox();
     expect(r!.width).toBeCloseTo(300, 0);
-    expect(r!.x + r!.width).toBeLessThanOrEqual(b!.x);
+    expect(r!.x).toBeGreaterThanOrEqual(b!.x + b!.width);
     // The button collapses and reopens it, and the board refits.
     await page.getByTestId('positions').click();
-    await expect(rail).toHaveCount(0);
+    await expect(panelEl).toHaveCount(0);
     await expect(page.getByTestId('positions')).toHaveAttribute('aria-expanded', 'false');
     await page.getByTestId('positions').click();
-    await expect(rail).toBeVisible();
+    await expect(panelEl).toBeVisible();
     await page.getByTestId('positions-close').click();
-    await expect(rail).toHaveCount(0);
+    await expect(panelEl).toHaveCount(0);
     await expect(page.getByTestId('positions')).toBeFocused();
   });
 
@@ -149,11 +151,10 @@ test.describe('desktop 1280x720: persistent left rail', () => {
     await expect(page.getByTestId('preset-snackbar')).toHaveCount(0);
   });
 
-  test('AC-S111-1/2/3 recording: the rail collapses; a preset before the first step is the first frame; after a step the picker is locked until Undo', async ({ page }) => {
+  test('AC-S111-1/2/3 recording: the panel stays; a preset before the first step is the first frame; the first step swaps the step list into its place and the picker is closed until Undo (STORY-149 AC 4)', async ({ page }) => {
     await page.getByTestId('record').click();
-    await expect(page.getByTestId('positions-panel')).toHaveCount(0); // recording start collapses the rail
-    await page.getByTestId('positions').click(); // it can be reopened before the first step
-    await expect(page.getByTestId('positions-panel')).toBeVisible();
+    await expect(page.getByTestId('positions-panel')).toBeVisible(); // recording start keeps the panel in the one right slot (STORY-149; it used to collapse the panel)
+    await expect(page.getByTestId('step-panel')).toHaveCount(0);
     await expect(page.getByTestId('positions-locked')).toHaveCount(0);
 
     // The other court is shown but disabled, and says why.
@@ -169,15 +170,19 @@ test.describe('desktop 1280x720: persistent left rail', () => {
 
     await dragBy(page, 's1-1', 80, 20);
     await expect(page.getByTestId('step-count')).toHaveText('1 step');
-    await expect(page.getByTestId('positions-locked')).toHaveText('Presets are only available before the first step');
-    await expect(card(page, 'startDefence')).toHaveAttribute('aria-disabled', 'true');
+    // The step list took the panel's place (the picker, and with it the locked line and the locked cards, is not on screen any more); the button says why it is closed.
+    await expect(page.getByTestId('positions-panel')).toHaveCount(0);
+    await expect(page.getByTestId('step-panel')).toBeVisible();
     await expect(page.getByTestId('positions')).toBeDisabled();
     await expect(page.getByTestId('positions')).toHaveAttribute('title', 'Presets can only be used before the first step');
-    await card(page, 'startDefence').click({ force: true });
+    await page.getByTestId('positions').click({ force: true }); // aria-disabled, not removed: a press explains itself
+    await expect(page.getByTestId('toast')).toHaveText('Presets can only be used before the first step'); // the same words as the button's title
+    await expect(page.getByTestId('positions-panel')).toHaveCount(0);
     await expectPreset(page, 'startAttack', false, ['s1-1']); // unchanged apart from the piece that was moved
 
-    await page.getByTestId('undo').click(); // removes the first step
+    await page.getByTestId('undo').click(); // removes the first step: the panel comes back in the same place
     await expect(page.getByTestId('step-count')).toHaveText('No steps yet');
+    await expect(page.getByTestId('positions-panel')).toBeVisible();
     await expect(page.getByTestId('positions-locked')).toHaveCount(0);
     await expect(page.getByTestId('positions')).toBeEnabled();
     await card(page, 'startDefence').click();
@@ -190,13 +195,12 @@ test.describe('desktop 1280x720: persistent left rail', () => {
     await expect(page.getByTestId('positions')).toBeDisabled();
     await page.getByTestId('discard').click();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
-    await expect(page.getByTestId('positions-panel')).toBeVisible(); // leaving the recording restores the rail
+    await expect(page.getByTestId('positions-panel')).toBeVisible(); // leaving the recording restores the panel
   });
 
   test('AC-S111-1 playback frame 0 of the recording is the preset', async ({ page }) => {
     await page.getByTestId('record').click();
-    await page.getByTestId('positions').click();
-    await card(page, 'startAttack').click();
+    await card(page, 'startAttack').click(); // the panel stays open while recording starts (STORY-149)
     await dragBy(page, 's1-1', 80, 20);
     await page.getByTestId('stop').click();
     await page.getByTestId('play').click();
@@ -212,7 +216,7 @@ test.describe('desktop 1280x720: persistent left rail', () => {
       .toBeLessThan(0.005);
   });
 
-  test('AC-S109-7 at 1100 px the rail is collapsed by default and the court refits when it opens', async ({ page }) => {
+  test('AC-S109-7 at 1100 px the panel is collapsed by default and the court refits when it opens', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.reload();
     await expect(page.getByTestId('board')).toBeVisible();
@@ -223,12 +227,12 @@ test.describe('desktop 1280x720: persistent left rail', () => {
     await expect.poll(async () => (await page.getByTestId('board').boundingBox())!.width).toBeLessThan(wide);
     const r = (await page.getByTestId('positions-panel').boundingBox())!;
     const b = (await page.getByTestId('board').boundingBox())!;
-    expect(r.x + r.width).toBeLessThanOrEqual(b.x);
+    expect(r.x).toBeGreaterThanOrEqual(b.x + b.width);
   });
 });
 
 test.describe('below 1024 px: a modal drawer or sheet', () => {
-  test('AC-S109-7 iPad portrait (820x1180): a left drawer with a scrim; Esc closes and focus returns; apply closes it', async ({ page }) => {
+  test('AC-S109-7 iPad portrait (820x1180): a right drawer with a scrim; Esc closes and focus returns; apply closes it', async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 1180 });
     await page.goto('/');
     await expect(page.getByTestId('board')).toBeVisible();
@@ -239,9 +243,10 @@ test.describe('below 1024 px: a modal drawer or sheet', () => {
     await expect(dlg).toBeVisible();
     await expect(dlg).toHaveAttribute('aria-modal', 'true');
     await expect(page.getByTestId('positions-close')).toBeFocused();
+    await animationsDone(page); // it slides in for 150 ms
     const box = (await dlg.boundingBox())!;
-    expect(box.x).toBe(0);
-    expect(box.width).toBeCloseTo(360, 0);
+    expect(box.x + box.width).toBe(820); // the right edge (STORY-149: was the left edge, 360 wide)
+    expect(box.width).toBeCloseTo(config.layout.positionsDrawerWidth, 0);
     await page.keyboard.press('Escape');
     await expect(dlg).toHaveCount(0);
     await expect(btn).toBeFocused();
@@ -261,7 +266,7 @@ test.describe('below 1024 px: a modal drawer or sheet', () => {
     await expect(page.getByTestId('positions-close')).toBeFocused();
     for (let i = 0; i < 14; i++) await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
-    await page.mouse.click(700, 600);
+    await page.mouse.click(100, 600); // the scrim, left of the right drawer (it was right of the left drawer)
     await expect(page.getByRole('dialog', { name: 'Positions' })).toHaveCount(0);
   });
 
@@ -283,14 +288,16 @@ test.describe('below 1024 px: a modal drawer or sheet', () => {
     }
   });
 
-  test('AC-S109-7 phone landscape (844x390): a left drawer', async ({ page }) => {
+  test('AC-S109-7 phone landscape (844x390): a right drawer', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/');
     await expect(page.getByTestId('board')).toBeVisible();
     await page.getByTestId('positions').click();
+    await expect(page.getByRole('dialog', { name: 'Positions' })).toBeVisible();
+    await animationsDone(page);
     const box = (await page.getByRole('dialog', { name: 'Positions' }).boundingBox())!;
-    expect(box.x).toBe(0);
-    expect(box.width).toBeCloseTo(360, 0);
+    expect(box.x + box.width).toBe(844);
+    expect(box.width).toBeCloseTo(config.layout.positionsDrawerWidth, 0);
     expect(box.height).toBeCloseTo(390, 0);
   });
 
@@ -321,7 +328,7 @@ test.describe('preset overlaps: the ball never sits on a disc', () => {
     }, { pieceId: id, minD: 36, maxD: 56, ratio: 0.085, ballRatio: 0.6 });
   }
 
-  const CASES: readonly { name: string; id: PresetId; piece: PieceId; mirrored?: boolean }[] = [
+  const CASES: readonly { name: string; id: BuiltinPresetId; piece: PieceId; mirrored?: boolean }[] = [
     { name: 'Out taker', id: 'out', piece: 's1-3' },
     { name: 'Out taker, Right', id: 'out', piece: 's1-3', mirrored: true },
     { name: 'Start attack goalkeeper', id: 'startAttack', piece: 's1-gk' },

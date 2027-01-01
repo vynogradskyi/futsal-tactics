@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { builtinId } from '@/core/presets';
 import { defaultLook, editLabel, normalizeName, normalizeNumber, setGoalkeeper } from '@/core/look';
 import { parseStored, serialize } from '@/core/persist';
 import { PIECE_IDS } from '@/core/pieces';
@@ -101,7 +102,7 @@ describe('labels in the session (AC-S009-6, AC-S008-4)', () => {
     const s = run(initialSession(), { type: 'editLabel', id: 's1-1', number: '10', name: 'Pat' }, { type: 'setGoalkeeper', id: 's2-2' });
     const look = s.board.look;
     expect(run(s, { type: 'reset' }).board.look).toBe(look);
-    expect(run(s, { type: 'applyPreset', id: 'corner', mirrored: false }).board.look).toBe(look);
+    expect(run(s, { type: 'applyPreset', id: builtinId('corner'), mirrored: false }).board.look).toBe(look);
     expect(run(s, { type: 'setView', view: 'half' }, { type: 'reset' }).board.look).toBe(look);
   });
 

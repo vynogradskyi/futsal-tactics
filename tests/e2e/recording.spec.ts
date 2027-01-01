@@ -55,10 +55,10 @@ test('AC-S024-2/7 add mode puts several drags into one step and resets on Stop',
 });
 
 test('AC-S027-2 Undo removes the step and the piece goes back', async ({ page }) => {
-  // Starting a recording opens the step panel and the board is re-laid out a moment later, so pixel positions measured
+  // Starting a recording may re-lay the board out a moment later (the step list takes the right slot at the first step, a closed slot opens), so pixel positions measured
   // before and after differ for reasons that have nothing to do with Undo. The fraction of the drawn board does not.
   await page.getByTestId('record').click();
-  await expect(page.getByTestId('step-list')).toBeVisible();
+  await expect(page.getByTestId('rec-indicator')).toBeVisible();
   const before = await boardFraction(page, 's1-1');
   await dragBy(page, 's1-1', 80, 20);
   await expect(count(page)).toHaveText('1 step');

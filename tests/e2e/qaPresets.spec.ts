@@ -102,10 +102,9 @@ test('AC-S109-4 hostile: twenty presets in a row, one Undo returns exactly the b
   await expect(page.getByTestId('preset-snackbar')).toHaveCount(0);
 });
 
-test('AC-S109-8 the first step locks the open rail without moving the court; playback hides it and closing playback brings it back', async ({ page }) => {
+test('AC-S109-8 the first step swaps the step list into the place of the open panel without moving the court; playback hides it and closing playback brings it back (STORY-149: the panel used to stay and lock)', async ({ page }) => {
   await page.getByTestId('record').click();
-  await page.getByTestId('positions').click(); // reopened before the first step
-  await expect(page.getByTestId('positions-panel')).toBeVisible();
+  await expect(page.getByTestId('positions-panel')).toBeVisible(); // recording keeps the panel open (STORY-149)
   const settledBox = async () => {
     let prev = '';
     for (let i = 0; i < 40; i++) {
@@ -118,7 +117,8 @@ test('AC-S109-8 the first step locks the open rail without moving the court; pla
   };
   const before = await settledBox();
   await dragBy(page, 's1-1', 70, 30);
-  await expect(page.getByTestId('positions-locked')).toBeVisible();
+  await expect(page.getByTestId('step-panel')).toBeVisible();
+  await expect(page.getByTestId('positions-panel')).toHaveCount(0);
   const after = await settledBox();
   expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);

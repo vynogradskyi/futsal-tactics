@@ -84,19 +84,25 @@ export const config = {
     minHitRadius: 24,
     liftScale: 1.12,
     toastMs: 3500,
-    /** Positions menu: persistent left rail from this viewport width, open by default from the second one (DS R36). */
+    /**
+     * Positions panel (STORY-149, design-rules N7): a persistent panel in the right slot from `railMinWidth` (a modal drawer or sheet below), open by default from
+     * `railOpenMinWidth` (DS R36; the names are kept, only the side changed).
+     */
     railMinWidth: 1024,
     railOpenMinWidth: 1280,
+    /** The right slot: ONE column of this width holds either the Positions panel or the step list, so swapping them never moves the court (N7 a). */
+    sideSlotWidth: 300,
+    /** The Positions drawer below `railMinWidth`: at most this wide (and 62 vw), plus the right safe area (N7 b). */
+    positionsDrawerWidth: 320,
+    positionsDrawerMaxVw: 62,
     /**
      * Side menu of a signed-in person (STORY-139, 150; design-rules N1, N4): a persistent panel from `menuMinWidth` (a drawer below), expanded by default
-     * from `menuOpenMinWidth` (owner, 2026-12-29), else the icon strip. Widths in px. The Positions rail is `railWidth` minus the strip while the strip is
-     * beside it from `menuMinWidth` to `railOpenMinWidth` - 1 (derived in the board, not a number of its own).
+     * from `menuOpenMinWidth` (owner, 2026-12-29), else the icon strip. Widths in px. Below `railOpenMinWidth` an open Positions panel keeps the menu on the strip (N7).
      */
     menuMinWidth: 1024,
     menuOpenMinWidth: 1440,
     menuWidth: 232,
     menuStripWidth: 56,
-    railWidth: 300,
     /** Label editor: gap between the piece and the popover. */
     popoverGap: 6,
     focusInset: 4,

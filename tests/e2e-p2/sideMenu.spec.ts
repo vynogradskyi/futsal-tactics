@@ -4,7 +4,7 @@ import { ACCOUNT_CHUNK, clippedIn, dragBy, expect, goInApp, menuGo, openMenu, pa
 
 /**
  * STORY-150, the side menu shell (fake build, synthetic people only): the panel and its strip from `menuMinWidth`, the drawer below it, the header
- * button, the items of each person, the stored collapse choice, the board columns beside the Positions rail, keyboard, texts and the guest.
+ * button, the items of each person, the stored collapse choice, the board columns beside the Positions panel (right slot since STORY-149), keyboard, texts and the guest.
  * Widths come from `config.layout`, never from numbers written here.
  */
 const L = config.layout;
@@ -357,7 +357,7 @@ test.describe('the panel, the strip and the stored choice (TC-STORY-150-04)', ()
   });
 });
 
-test.describe('recording, the Positions rail and the columns (TC-STORY-150-05, 11)', () => {
+test.describe('recording, the Positions panel and the columns (TC-STORY-150-05, 11; moved to the right slot by STORY-149)', () => {
   const record = async (page: Page): Promise<void> => {
     await page.getByTestId('record').click();
     await expect(page.getByTestId('rec-indicator')).toBeVisible();
@@ -413,27 +413,27 @@ test.describe('recording, the Positions rail and the columns (TC-STORY-150-05, 1
     await expect(page.getByTestId('rec-indicator')).toBeVisible();
   });
 
-  test('AC15 the board column: 924 at 1280 with the strip and the rail, 748 with the panel expanded, 908 at 1440, 724 at 1024 with the rail 244 beside the strip', async ({ page }) => {
+  test('AC15 the board column: 924 at 1280 with the strip and the Positions panel, 748 with the menu expanded, 908 at 1440, 668 at 1024 with the panel open (slot 300, STORY-149)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
     await signIn(page, 'playerA1');
-    await expect(page.getByTestId('positions-panel')).toBeVisible(); // open by default from railOpenMinWidth
-    await expect.poll(() => mainCol(page)).toBe(1280 - L.menuStripWidth - L.railWidth); // 924
+    await expect(page.getByTestId('positions-panel')).toBeVisible(); // open by default from railOpenMinWidth, on the right
+    await expect.poll(() => mainCol(page)).toBe(1280 - L.menuStripWidth - L.sideSlotWidth); // 924
     await page.getByTestId('menu-collapse').click();
     await expect(page.getByTestId('side-menu')).toHaveAttribute('data-state', 'expanded');
-    await expect.poll(() => mainCol(page)).toBe(1280 - L.menuWidth - L.railWidth); // 748
+    await expect.poll(() => mainCol(page)).toBe(1280 - L.menuWidth - L.sideSlotWidth); // 748
     await page.setViewportSize({ width: 1440, height: 900 });
     await choose(page, true);
-    await expect.poll(() => mainCol(page)).toBe(1440 - L.menuWidth - L.railWidth); // 908
+    await expect.poll(() => mainCol(page)).toBe(1440 - L.menuWidth - L.sideSlotWidth); // 908
     await page.setViewportSize({ width: 1024, height: 768 });
     await choose(page, false);
     await expect(page.getByTestId('positions-panel')).toHaveCount(0);
-    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth); // the rail is closed: the strip only
+    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth); // the panel is closed: the strip only
     await page.getByTestId('positions').click();
     await expect(page.getByTestId('positions-panel')).toBeVisible();
-    expect(Math.round((await page.getByTestId('positions-panel').boundingBox())!.width)).toBe(L.railWidth - L.menuStripWidth); // 244
-    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth - (L.railWidth - L.menuStripWidth)); // 724: the floor of design-rules N4
-    // the rail's content fits its 244 px: no sideways scroll inside it
+    expect(Math.round((await page.getByTestId('positions-panel').boundingBox())!.width)).toBe(L.sideSlotWidth); // 300
+    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth - L.sideSlotWidth); // 668: accepted, OQ-2, PD-42 (was 724 with the rail on the left)
+    // the panel's content fits its width: no sideways scroll inside it
     expect(await page.getByTestId('positions-panel').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
@@ -443,32 +443,32 @@ test.describe('recording, the Positions rail and the columns (TC-STORY-150-05, 1
     await signIn(page, 'playerA1');
     await record(page);
     await expect(page.getByTestId('side-menu')).toHaveAttribute('data-state', 'strip');
-    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth - L.railWidth); // 668
+    await expect.poll(() => mainCol(page)).toBe(1024 - L.menuStripWidth - L.sideSlotWidth); // 668
   });
 
-  test('AC15 N4 at 1100 with the panel expanded: Positions takes the panel to the strip and the rail opens at 244; closing the rail brings the panel back; Expand with the rail open closes the rail', async ({ page }) => {
+  test('AC15 N7 at 1100 with the menu expanded: Positions takes the menu to the strip and the panel opens at 300; closing the panel brings the menu back; Expand with the panel open closes the panel', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.goto('/');
     await signIn(page, 'playerA1');
     await choose(page, true);
     const menu = page.getByTestId('side-menu');
-    const rail = page.getByTestId('positions-panel');
+    const panelEl = page.getByTestId('positions-panel');
     await expect(menu).toHaveAttribute('data-state', 'expanded');
     await page.getByTestId('positions').click();
-    await expect(rail).toBeVisible();
+    await expect(panelEl).toBeVisible();
     await expect(menu).toHaveAttribute('data-state', 'strip');
-    expect(Math.round((await rail.boundingBox())!.width)).toBe(L.railWidth - L.menuStripWidth);
+    expect(Math.round((await panelEl.boundingBox())!.width)).toBe(L.sideSlotWidth);
     expect(await stored(page)).toBe('true'); // the choice was not changed
-    await expect.poll(() => mainCol(page)).toBe(1100 - L.railWidth); // the strip and the rail at 244 share the 300 of the left budget (N4)
-    await page.getByTestId('positions').click(); // close the rail
-    await expect(rail).toHaveCount(0);
+    await expect.poll(() => mainCol(page)).toBe(1100 - L.menuStripWidth - L.sideSlotWidth); // 744: the strip on the left, the slot on the right (N7)
+    await page.getByTestId('positions').click(); // close the panel
+    await expect(panelEl).toHaveCount(0);
     await expect(menu).toHaveAttribute('data-state', 'expanded');
-    // the other way: the rail open beside the strip, then Expand: the last action wins and the rail gives way
+    // the other way: the panel open beside the strip, then Expand: the last action wins and the panel gives way
     await page.getByTestId('positions').click();
     await expect(menu).toHaveAttribute('data-state', 'strip');
     await page.getByTestId('menu-collapse').focus(); // (Safari does not focus a button on a click)
     await page.keyboard.press('Enter');
-    await expect(rail).toHaveCount(0);
+    await expect(panelEl).toHaveCount(0);
     await expect(menu).toHaveAttribute('data-state', 'expanded');
     await expect(page.getByTestId('menu-collapse')).toBeFocused(); // focus stays on the control that was pressed
   });
