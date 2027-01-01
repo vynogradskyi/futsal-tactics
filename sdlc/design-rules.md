@@ -57,7 +57,7 @@ The view (Admin, or a team name) matters only for a person with two or more view
 
 ### N4. Positions rail and the menu from 1024 to 1279 px (D6)
 
-Status: INTERIM. When STORY-149 ships, the column order, the 244 px rail, the left budget and the recording rules below are replaced by N7 (the Positions panel moves to the right, there is no rail on the left). The menu widths, `menuOpenMinWidth` and the strip rules stay. Until then this section is what is built.
+Status: REPLACED by N7 on 2027-01-01 (STORY-149 is live; the Positions panel is in the right slot, no rail on the left); kept as the record. The menu widths, `menuOpenMinWidth` and the strip rules stay. Was: INTERIM. When STORY-149 ships, the column order, the 244 px rail, the left budget and the recording rules below are replaced by N7 (the Positions panel moves to the right, there is no rail on the left). The menu widths, `menuOpenMinWidth` and the strip rules stay. Until then this section is what is built.
 
 - Column order, left to right: menu (panel or strip), Positions rail, board, step list. The menu is the outer column because it is global navigation; the Positions rail is a board tool next to the board. When STORY-149 moves Positions to the right, the order becomes menu, board, step list, Positions.
 - Floor (STORY-139 AC 18): the board column is never narrower than at 1024x768 with only the rail open: 1024 - 300 = 724 px (step list closed).
