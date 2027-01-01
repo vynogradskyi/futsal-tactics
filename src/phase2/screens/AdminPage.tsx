@@ -75,7 +75,7 @@ function NameField({ value, onChange, label, help, kind }: { readonly kind: 'cre
   return (
     <div className="p2-field">
       <label htmlFor={ids.f}>{label}</label>
-      <input id={ids.f} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={ids.h} autoComplete="off" maxLength={teamsConfig.teamNameMax * 2} data-testid={`${kind}-name-input`} />
+      <input id={ids.f} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={ids.h} autoComplete="off" maxLength={teamsConfig.teamNameMax * 2} data-testid={`${kind}-name-input`} {...(kind === 'rename' ? { 'data-autofocus': true } : {})} />
       <small id={ids.h}>
         {help} <span data-testid={`${kind}-name-counter`}>{tp('admin.create.counter', { used, max: teamsConfig.teamNameMax })}</span>
       </small>
@@ -216,8 +216,9 @@ function RenameDialog({ team, onClose, onRename }: { readonly team: Team; readon
   return (
     <ConfirmDialog
       testId="rename-dialog"
+      form
       title={tp('admin.rename.title', { name: team.name })}
-      confirmLabel={tp('admin.rename.save')}
+      confirmLabel={tp('dialog.save')}
       disabled={!v.ok}
       onClose={onClose}
       onConfirm={async () => {

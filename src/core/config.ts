@@ -122,6 +122,14 @@ export const config = {
     settingsSheetMaxVhLow: 40,
     settingsSheetLowHeight: 600,
     settingsSheetPeek: 56,
+    /**
+     * Form dialogs (STORY-156, design-rules N9): a fixed header (x, title, Save), a message strip and one scrolling body. From 600 px wide the box is at most 90 dvh high, and
+     * at a viewport height of `settingsSheetLowHeight` px or less 100 dvh minus `dialogMaxGap`; the body keeps at least `dialogBodyMin` px with a two-line strip showing;
+     * the header is at least `dialogHeaderMin` px (44 px targets plus 6 px padding each side).
+     */
+    dialogMaxGap: 16,
+    dialogBodyMin: 160,
+    dialogHeaderMin: 56,
   },
 
   /** How long an "Undo" snackbar (preset, reset, first entry into Half) stays (DS 6.7, 8.17). */

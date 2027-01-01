@@ -29,7 +29,7 @@ import { useServices, useWatch } from '../session';
 import { NoAccessAdmin } from '../screens/NoAccessAdmin';
 import { NotFound } from '../screens/pages';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Modal } from '../ui/Modal';
+import { FormDialog } from '../ui/FormDialog';
 import { PageFrame } from '../ui/PageFrame';
 import { TagChips } from '../ui/TagChips';
 import { TagEditor } from '../ui/TagEditor';
@@ -358,9 +358,23 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
   };
 
   return (
-    <Modal titleId={ids.title} onClose={busy ? () => undefined : requestClose} testId="edit-dialog">
-      <h2 id={ids.title}>{tp('edit.title')}</h2>
-      <form className="p2-form" noValidate onSubmit={(e) => (e.preventDefault(), void submit())}>
+    <FormDialog
+        titleId={ids.title} title={tp('edit.title')} testId="edit-dialog" cancelTestId="edit-cancel" saveTestId="edit-save" errorTestId="edit-error"
+        error={shownError ? tp(shownError) : null} busy={busy} saveDisabled={!valid || !plain} onCancel={requestClose} onSubmit={() => void submit()}
+        extra={asking ? (
+          <ConfirmDialog
+            testId="edit-discard" title={tp('edit.discard.title')} confirmLabel={tp('edit.discard.yes')} cancelLabel={tp('edit.discard.keep')} danger
+            returnFocus={() => document.querySelector<HTMLElement>('[data-testid="edit-name"]')}
+            onClose={() => setAsking(false)}
+            onConfirm={async () => {
+              onClose();
+              return null;
+            }}
+          >
+            <p>{tp('edit.discard.body')}</p>
+          </ConfirmDialog>
+        ) : null}
+      >
         <div className="p2-field">
           <label htmlFor={ids.name}>{tp('edit.name')}</label>
           <input id={ids.name} value={name} maxLength={teamsConfig.tacticTitleMax} onChange={(e) => setName(e.target.value)} aria-invalid={!valid} autoComplete="off" data-autofocus data-testid="edit-name" />
@@ -399,26 +413,7 @@ function EditDialog({ team, tactic, pieces, onClose, onSaved }: {
           </div>
         ))}
         <p className="p2-sub">{tp('edit.court')}</p>
-        <p role="alert" className="p2-warn" data-testid="edit-error">{shownError ? tp(shownError) : ''}</p>
-        <div className="row-end">
-          <button type="button" className="btn" onClick={requestClose} disabled={busy} data-testid="edit-cancel">{tp('dialog.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={busy || !valid || !plain} data-testid="edit-save">{busy ? tp('dialog.working') : tp('edit.save')}</button>
-        </div>
-      </form>
-      {asking ? (
-        <ConfirmDialog
-          testId="edit-discard" title={tp('edit.discard.title')} confirmLabel={tp('edit.discard.yes')} cancelLabel={tp('edit.discard.keep')} danger
-          returnFocus={() => document.querySelector<HTMLElement>('[data-testid="edit-name"]')}
-          onClose={() => setAsking(false)}
-          onConfirm={async () => {
-            onClose();
-            return null;
-          }}
-        >
-          <p>{tp('edit.discard.body')}</p>
-        </ConfirmDialog>
-      ) : null}
-    </Modal>
+    </FormDialog>
   );
 }
 

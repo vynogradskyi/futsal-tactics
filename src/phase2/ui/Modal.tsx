@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FOCUSABLE, expiryControls, holdInert, isTopLayer, popLayer, pushLayer, releaseInert } from '@/features/shell/pageLock';
 
@@ -9,6 +9,9 @@ interface Props {
   readonly testId?: string;
   /** Where focus goes on close instead of the opener (for a dialog whose opener is gone by then, as after a delete); null keeps the default. */
   readonly returnFocus?: () => HTMLElement | null;
+  /** A modifier class for the box (the form dialogs' frame, STORY-156) and the custom properties it reads. */
+  readonly className?: string;
+  readonly style?: CSSProperties;
 }
 
 /** The account control of the top bar (the Log in button or the account menu button): where focus goes when the opener is gone. */
@@ -18,7 +21,7 @@ const ACCOUNT_CONTROL = '[data-account-control]';
  * A modal dialog (DS 8.6): the page behind is inert, focus moves in, Tab stays inside, Escape and a press on the scrim close it, and
  * focus goes back to the control that opened it (or to the account control when that control is gone, as after a login).
  */
-export function Modal({ titleId, onClose, children, testId, returnFocus }: Props) {
+export function Modal({ titleId, onClose, children, testId, returnFocus, className, style }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -68,7 +71,7 @@ export function Modal({ titleId, onClose, children, testId, returnFocus }: Props
   return createPortal(
     <>
       <div className="scrim" onClick={() => onClose()} />
-      <div ref={box} className="settings p2-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
+      <div ref={box} className={`settings p2-dialog${className ? ` ${className}` : ''}`} style={style} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-testid={testId}>
         {children}
       </div>
     </>,

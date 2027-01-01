@@ -136,6 +136,7 @@ export const enPhase2 = {
   'copy.copied': 'Copied',
   'copy.failed': 'Could not copy. Select the link and copy it by hand.',
   'dialog.cancel': 'Cancel',
+  'dialog.save': 'Save',
   'dialog.working': 'Working…',
 
   // team screen (DS 8.11)
@@ -243,7 +244,6 @@ export const enPhase2 = {
   'admin.lastAdmin': 'The last team admin cannot be removed, by anyone, including the Admin. Appoint another team admin first, or delete the team.',
   'admin.byDesign': 'An Admin who becomes a team admin through someone else\'s link, or who is a player of a team and promotes himself, reads that team\'s tactics by design. Your Admin role alone gives no access.',
   'admin.rename.title': 'Rename {name}',
-  'admin.rename.save': 'Save name',
   'admin.rename.done': 'The team was renamed.',
   'admin.delete.title': 'Delete {name} permanently?',
   'admin.delete.warning': 'This cannot be undone. The team, all its tactics, comments and files, and all its memberships are deleted for good. There is no trash and no restore.',
@@ -363,7 +363,6 @@ export const enPhase2 = {
   'tactic.tags': 'Tags',
   'edit.tags.legacy': 'A tag of this tactic was made under older rules and cannot be saved. Remove it and try again.',
   'edit.toDraft': 'Teammates lose access to it at once.',
-  'edit.save': 'Save changes',
   'edit.titleHint': 'An empty title shows the title generated from the moves. A saved step always has a caption.',
   'edit.badText': 'Some text has characters that cannot be saved (invisible or direction marks). Remove them and try again.',
   'edit.discard.title': 'Discard your changes?',
@@ -414,7 +413,6 @@ export const enPhase2 = {
   'save.again.yes': 'Save another copy',
   'save.numberless': '{count, plural, one {# piece has} other {# pieces have}} no number in the saved tactic. Only numbers of 1 to 3 digits are saved.',
   'save.preview': 'Preview',
-  'save.submit': 'Save',
   'save.err.generic': 'Could not save. Your board is untouched. Try again.',
   'save.err.offline': 'You are offline. Your board stays on this device. Try again when you are back online.',
   'save.err.quota': 'A limit of tactics was reached: {team} shared in this team, or {max} of your own, drafts included. Delete one and try again.',

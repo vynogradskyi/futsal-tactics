@@ -13,6 +13,7 @@ import { useActiveTeam } from '../data';
 import { webRand } from '../requestKey';
 import { useAccount, useServices } from '../session';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { FormDialog } from '../ui/FormDialog';
 import { Modal } from '../ui/Modal';
 import { TagEditor } from '../ui/TagEditor';
 import { fmtDate } from './format';
@@ -187,6 +188,7 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   const [tags, setTags] = useState<readonly string[]>([]);
   const [tagsPending, setTagsPending] = useState(false);
   const tagInput = useRef<HTMLInputElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Phase2Key | null>(null);
   const inFlight = useRef(false);
@@ -234,7 +236,8 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
 
   const submit = async (): Promise<void> => {
     setTouched(true);
-    if (!valid || inFlight.current) return; // a second press while one is on its way creates nothing
+    if (!valid) return void nameInput.current?.focus(); // a refused Save shows the reason at the field and moves there (the body scrolls to it, STORY-156)
+    if (inFlight.current) return; // a second press while one is on its way creates nothing
     // Text left in the tag field that is not a valid tag: its message is already shown; nothing is saved without it being dealt with.
     if (tagsPending) return void tagInput.current?.focus();
     if (!online) return void setError('save.err.offline');
@@ -255,65 +258,54 @@ function SaveDialog({ session, getSession, onClose, onSaved }: {
   };
 
   return (
-    <Modal titleId={ids.title} onClose={busy ? () => undefined : close} testId="save-dialog">
-      <h2 id={ids.title}>{tp('save.title')}</h2>
-      <form
-        className="p2-form"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="p2-field">
-          <label htmlFor={ids.name}>{tp('save.name')}</label>
-          <input
-            id={ids.name} value={name} maxLength={teamsConfig.tacticTitleMax} autoComplete="off" required data-autofocus data-testid="save-name"
-            aria-invalid={showName} aria-describedby={showName ? ids.err : undefined}
-            onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)}
-          />
-          <small data-testid="save-name-counter">{tp('save.name.counter', { used: name.length, max: teamsConfig.tacticTitleMax })}</small>
-          <small id={ids.err} role={showName ? 'alert' : undefined} data-testid="save-name-error">{showName ? tp(plain ? 'save.name.required' : 'save.name.chars') : ''}</small>
-        </div>
+    <FormDialog
+      titleId={ids.title} title={tp('save.title')} testId="save-dialog" cancelTestId="save-cancel" saveTestId="save-submit" errorTestId="save-error"
+      error={error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error, { max: teamsConfig.maxTacticsPerAuthor, team: teamsConfig.maxTacticsPerTeam }) : null}
+      busy={busy} onCancel={close} onSubmit={() => void submit()}
+    >
+      <div className="p2-field">
+        <label htmlFor={ids.name}>{tp('save.name')}</label>
+        <input
+          id={ids.name} value={name} maxLength={teamsConfig.tacticTitleMax} autoComplete="off" required ref={nameInput} data-autofocus data-testid="save-name"
+          aria-invalid={showName} aria-describedby={showName ? ids.err : undefined}
+          onChange={(e) => setName(e.target.value)} onBlur={() => setTouched(true)}
+        />
+        <small data-testid="save-name-counter">{tp('save.name.counter', { used: name.length, max: teamsConfig.tacticTitleMax })}</small>
+        <small id={ids.err} role={showName ? 'alert' : undefined} data-testid="save-name-error">{showName ? tp(plain ? 'save.name.required' : 'save.name.chars') : ''}</small>
+      </div>
 
-        <TagEditor tags={tags} onChange={setTags} onPending={setTagsPending} inputRef={tagInput} testId="save-tags" />
+      <TagEditor tags={tags} onChange={setTags} onPending={setTagsPending} inputRef={tagInput} testId="save-tags" />
 
-        <div className="p2-field">
-          <label htmlFor={ids.team}>{tp('save.team')}</label>
-          {teams.length > 1 ? (
-            <select id={ids.team} value={teamId} onChange={(e) => setTeamSel(e.target.value)} data-testid="save-team">
-              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          ) : (
-            <p id={ids.team} data-testid="save-team">{team.name}</p>
-          )}
-        </div>
+      <div className="p2-field">
+        <label htmlFor={ids.team}>{tp('save.team')}</label>
+        {teams.length > 1 ? (
+          <select id={ids.team} value={teamId} onChange={(e) => setTeamSel(e.target.value)} data-testid="save-team">
+            {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        ) : (
+          <p id={ids.team} data-testid="save-team">{team.name}</p>
+        )}
+      </div>
 
-        <fieldset className="p2-radios" aria-labelledby={ids.vis}>
-          <legend id={ids.vis}>{tp('save.vis')}</legend>
-          <label className="p2-radio">
-            <input type="radio" name="visibility" checked={visibility === 'private'} onChange={() => setVisibility('private')} data-testid="save-vis-private" />
-            <span><strong>{tp('save.vis.private')}</strong><small>{tp('save.vis.private.desc')}</small></span>
-          </label>
-          <label className="p2-radio">
-            <input type="radio" name="visibility" checked={visibility === 'team'} onChange={() => setVisibility('team')} data-testid="save-vis-team" />
-            <span><strong>{tp('save.vis.team')}</strong><small>{tp('save.vis.team.desc', { team: team.name })}</small></span>
-          </label>
-        </fieldset>
+      <fieldset className="p2-radios" aria-labelledby={ids.vis}>
+        <legend id={ids.vis}>{tp('save.vis')}</legend>
+        <label className="p2-radio">
+          <input type="radio" name="visibility" checked={visibility === 'private'} onChange={() => setVisibility('private')} data-testid="save-vis-private" />
+          <span><strong>{tp('save.vis.private')}</strong><small>{tp('save.vis.private.desc')}</small></span>
+        </label>
+        <label className="p2-radio">
+          <input type="radio" name="visibility" checked={visibility === 'team'} onChange={() => setVisibility('team')} data-testid="save-vis-team" />
+          <span><strong>{tp('save.vis.team')}</strong><small>{tp('save.vis.team.desc', { team: team.name })}</small></span>
+        </label>
+      </fieldset>
 
-        {mapped.numberless > 0 ? <p className="note" role="status" data-testid="save-numberless">{tp('save.numberless', { count: mapped.numberless })}</p> : null}
+      {mapped.numberless > 0 ? <p className="note" role="status" data-testid="save-numberless">{tp('save.numberless', { count: mapped.numberless })}</p> : null}
 
-        <div className="p2-preview">
-          <small>{tp('save.preview')}</small>
-          <Thumb content={mapped.content} theme={settings.theme} label={tp('lib.thumb.alt', { title: title || tp('save.title') })} />
-        </div>
+      <div className="p2-preview">
+        <small>{tp('save.preview')}</small>
+        <Thumb content={mapped.content} theme={settings.theme} label={tp('lib.thumb.alt', { title: title || tp('save.title') })} />
+      </div>
 
-        <p role="alert" className="p2-warn" data-testid="save-error">{error ? tp(error === 'save.err.gone' && expired ? 'session.expired' : error, { max: teamsConfig.maxTacticsPerAuthor, team: teamsConfig.maxTacticsPerTeam }) : ''}</p>
-        <div className="row-end">
-          <button type="button" className="btn" onClick={close} disabled={busy} data-testid="save-cancel">{tp('dialog.cancel')}</button>
-          <button type="submit" className="btn primary" disabled={busy} aria-busy={busy} data-testid="save-submit">{busy ? tp('dialog.working') : tp('save.submit')}</button>
-        </div>
-      </form>
-    </Modal>
+    </FormDialog>
   );
 }

@@ -125,3 +125,4 @@ One line per completed task: date, ID, what was done (up to 100 characters). New
 2027-01-01 ops: manual access fix, the Admin made team admin of the first team (one atomic Firestore commit, owner go; audit accept + promote with source manual-operator); STORY-155 parked
 2027-01-01 fix: invitation row names the invitation and its date, not a link ending (BUG-005, on review)
 2027-01-01 fix: board clears when the tactic it was saved as is deleted (BUG-006, on review)
+2027-01-01 feat: form dialogs get a fixed header with x, title and Save (STORY-156, on review)
